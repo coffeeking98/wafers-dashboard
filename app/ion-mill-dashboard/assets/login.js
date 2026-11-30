@@ -8,7 +8,7 @@
         var isPassword = input.getAttribute('type') === 'password';
         input.setAttribute('type', isPassword ? 'text' : 'password');
         icon.textContent = isPassword ? 'visibility_off' : 'visibility';
-      });
+      });;
     })();
 
     document.getElementById("login-error").hidden =
