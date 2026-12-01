@@ -304,17 +304,18 @@ async function startDashboard() {
     find("#ehp-pressure").textContent = pct(record.p1_prob ?? null);
     const unit = find("#ehp-pressure-unit");
     unit.hidden = record.p2_prob == null;
-    unit.textContent = `· 24h ${pct(record.p2_prob)}`;
+    unit.textContent = `· 24시간 안 ${pct(record.p2_prob)}`;
     find("#ehp-chart-area").hidden = false;
     loadTrend(record);
     loadAlarmCard(record);
+    maintenanceLog?.setTool(record.id, record.alarm?.alarm_id ?? null);
     const descriptions = {
-      hold: "판단에 필요한 데이터가 부족해 압력 수치와 추이를 표시하지 않습니다.",
-      normal: "예측 위험도가 경보 임계값 아래입니다.",
+      hold: "30분 넘게 가동을 멈춰서 판단을 잠시 쉬고 있어요.",
+      normal: "위험이 낮아요. 정상 가동 중이에요.",
       "low-pressure": "냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.",
       "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다.",
       "helium-leak": "냉각 압력은 정상 범위입니다. 별도 헬륨 누설 신호에 따른 관찰 예시입니다.",
-      "cooling-loss": "모델이 냉각 손실 위험을 예측해 경보가 활성 상태입니다.",
+      "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요. 아래 '점검할 것'을 확인하세요.",
     };
     const noteKey = record.fault ?? record.status;
     find("#ehp-detail-note").textContent =
@@ -325,6 +326,8 @@ async function startDashboard() {
   // 위험도 추이: 대시보드 서버 → core API /api/tools/{id}/predictions (최근 24h, 10분 간격)
   const trendCache = new Map();
 
+  // 정비 기록 패널 (maintenance-log.js): 장비 배치도·상세 아래
+  const maintenanceLog = window.wafersMaintenanceLog?.mount(root);
   let replay = null; // replay.js 핸들: minutes() = null(장비별 마지막 시점) 또는 재생 경과(분)
 
   // ── 알람 카드: 활성 경보의 원인 부위·권장 조치 (core /api/alarms/{id}) ──
@@ -338,9 +341,9 @@ async function startDashboard() {
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   const tierLabel = {
-    P1_new: "6시간 내 냉각 손실 위험",
-    P1_escalation: "6시간 내 냉각 손실 위험 (24h 경보 중 승격)",
-    P2_new: "24시간 내 냉각 손실 위험",
+    P1_new: "6시간 안에 냉각 고장 가능성",
+    P1_escalation: "6시간 안에 냉각 고장 가능성 (위험 높아짐)",
+    P2_new: "24시간 안에 냉각 고장 가능성",
   };
 
   async function loadAlarmCard(record) {
@@ -369,12 +372,12 @@ async function startDashboard() {
     alarmCard.innerHTML = `
       <header style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap">
         <strong>🔔 ${escapeHtml(alarm.tool_id)} · ${escapeHtml(tierLabel[alarm.alarm_tier] ?? alarm.alarm_tier)}</strong>
-        <span style="font-variant-numeric:tabular-nums">${pct(alarm.alarm_prob)} <small style="opacity:.7">/ 임계 ${pct(alarm.threshold_used)}</small></span>
+        <span style="font-variant-numeric:tabular-nums">${pct(alarm.alarm_prob)} <small style="opacity:.7">/ 기준 ${pct(alarm.threshold_used)}</small></span>
       </header>
-      <p style="margin:0;font-size:.85em;opacity:.8">발령 ${escapeHtml(fired)} · 12시간 유지${parent ? ` · 상위 경보 #${escapeHtml(parent.alarm_id)}` : ""}
-        · 판단 근거 고장이력 ${Math.round(alarm.history_abs_share_pct ?? 0)}% / 센서 ${Math.round(alarm.sensor_abs_share_pct ?? 0)}%</p>
+      <p style="margin:0;font-size:.85em;opacity:.8">경보 시각 ${escapeHtml(fired)} · 12시간 동안 유지
+        · 판단 근거: 과거 고장 기록 ${Math.round(alarm.history_abs_share_pct ?? 0)}% / 센서 ${Math.round(alarm.sensor_abs_share_pct ?? 0)}%</p>
       <section>
-        <h3 style="margin:0 0 6px;font-size:.9em">추정 원인 부위</h3>
+        <h3 style="margin:0 0 6px;font-size:.9em">의심되는 부위</h3>
         <ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px">
           ${top.map((s) => `<li>
             <div style="display:flex;justify-content:space-between;font-size:.9em"><span>${escapeHtml(s.subsystem)}</span><span>${s.risk_share_pct.toFixed(1)}%</span></div>
@@ -383,15 +386,15 @@ async function startDashboard() {
         </ul>
       </section>
       <section>
-        <h3 style="margin:0 0 6px;font-size:.9em">권장 점검</h3>
+        <h3 style="margin:0 0 6px;font-size:.9em">점검할 것</h3>
         <ol style="margin:0;padding-left:18px;display:grid;gap:4px;font-size:.9em">
           ${top.filter((s) => s.top_action).map((s) => `<li>${escapeHtml(s.top_action)}</li>`).join("")}
         </ol>
       </section>
       <details>
-        <summary style="cursor:pointer;font-size:.9em">세부 원인 (위험 ${risks.length} · 보호 ${protective.length})</summary>
+        <summary style="cursor:pointer;font-size:.9em">자세히 보기 (위험 요인 ${risks.length} · 안심 요인 ${protective.length})</summary>
         <table style="width:100%;margin-top:6px;font-size:.82em;border-collapse:collapse">
-          <thead><tr style="text-align:left;opacity:.7"><th>요인</th><th>값</th><th style="text-align:right">기여</th></tr></thead>
+          <thead><tr style="text-align:left;opacity:.7"><th>항목</th><th>값</th><th style="text-align:right">영향</th></tr></thead>
           <tbody>
             ${[...risks, ...protective].map((c) => `<tr>
               <td>${c.direction === "risk" ? "▲" : "▽"} ${escapeHtml(c.feature_kr)}</td>
@@ -532,6 +535,15 @@ async function startDashboard() {
   refreshFilter();
   new ResizeObserver(renderTrend).observe(chart);
 
+  // 한 페이지 구성: 설비 화면에 정비 기록 → 운영 알림 → 위험도 추이·상태 분포를 이어서 배치
+  if (document.documentElement.dataset.workspaceView === "equipment") {
+    const telemetry = document.querySelector("#telemetry");
+    const triage = document.querySelector("#triage");
+    root.after(triage, telemetry);
+    triage.dataset.workspacePanel = "equipment";
+    telemetry.dataset.workspacePanel = "equipment";
+  }
+
   // 재생 막대: 상단 헤더 한 줄 (replay.js, 모든 화면 공용)
   replay = window.wafersReplay.mount({
     header: document.querySelector("header.lab-header"),
@@ -657,19 +669,19 @@ renderFleetPie();
         moduleStatusPriority: "Priority Inspection",
         moduleStatusHold: "Assessment Pending",
         moduleRiskScoreNote: "Number on each module · risk probability (0–1)",
-        moduleDetailPressure: "Cooling-loss Risk",
-        moduleDetailDeviation: "6h cooling-loss probability (P1)",
-        moduleChartNormalRange: "Below P1 threshold",
-        moduleChartWatch: "P2 threshold",
-        moduleChartInspect: "P1 threshold",
+        moduleDetailPressure: "Cooling Failure Risk",
+        moduleDetailDeviation: "Chance of cooling failure within 6 hours",
+        moduleChartNormalRange: "Safe zone",
+        moduleChartWatch: "24h alarm line",
+        moduleChartInspect: "6h alarm line",
         moduleChartNow: "Now",
         moduleDetailNotes: {
-          hold: "There is not enough data to show the pressure reading or trend.",
-          normal: "Predicted risk is below the alarm thresholds.",
+          hold: "Idle for 30+ minutes, so the assessment is paused.",
+          normal: "Risk is low. Running normally.",
           "low-pressure": "Cooling pressure fell below the lower inspection threshold.",
           "high-pressure": "Cooling pressure exceeded the upper watch threshold.",
           "helium-leak": "Cooling pressure is within the normal range. A separate helium leak signal triggered monitoring.",
-          "cooling-loss": "The model predicts cooling-loss risk and an alarm is active.",
+          "cooling-loss": "High cooling failure risk — an alarm is on. Check the items below.",
         },
         demodata: "Test data",
         ionmillprocessroute: "Ion-Mill-Process-Route",
@@ -713,19 +725,19 @@ renderFleetPie();
         moduleStatusPriority: "우선 점검",
         moduleStatusHold: "판단 보류",
         moduleRiskScoreNote: "모듈 숫자 · 위험 확률(0–1)",
-        moduleDetailPressure: "냉각 손실 위험도",
-        moduleDetailDeviation: "6시간 내 냉각 손실 확률 (P1)",
-        moduleChartNormalRange: "P1 임계 미만",
-        moduleChartWatch: "P2 임계",
-        moduleChartInspect: "P1 임계",
+        moduleDetailPressure: "냉각 고장 위험",
+        moduleDetailDeviation: "6시간 안에 냉각 고장이 날 확률",
+        moduleChartNormalRange: "안전 구간",
+        moduleChartWatch: "24시간 경보선",
+        moduleChartInspect: "6시간 경보선",
         moduleChartNow: "지금",
         moduleDetailNotes: {
-          hold: "판단에 필요한 데이터가 부족해 압력 수치와 추이를 표시하지 않습니다.",
-          normal: "예측 위험도가 경보 임계값 아래입니다.",
+          hold: "30분 넘게 가동을 멈춰서 판단을 잠시 쉬고 있어요.",
+          normal: "위험이 낮아요. 정상 가동 중이에요.",
           "low-pressure": "냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.",
           "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다.",
           "helium-leak": "냉각 압력은 정상 범위입니다. 별도 헬륨 누설 신호에 따른 관찰 예시입니다.",
-          "cooling-loss": "모델이 냉각 손실 위험을 예측해 경보가 활성 상태입니다.",
+          "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요. 아래 '점검할 것'을 확인하세요.",
         },
         demodata: "테스트 데이터",
         ionmillprocessroute: "이온 밀 공정 통로",
