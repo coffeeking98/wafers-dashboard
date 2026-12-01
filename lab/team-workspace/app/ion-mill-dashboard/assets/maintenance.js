@@ -72,9 +72,8 @@
   const dialog = byId("maintenance-cutaway");
   const tabs = [...document.querySelectorAll("[data-view]")];
   const filters = document.querySelectorAll("[data-filter]");
-  const themeButtons = document.querySelectorAll("[data-theme-choice]");
   const statusOrder = { priority: 0, watch: 1, hold: 2, normal: 3 };
-  let language = wafersLab.language();
+  const language = wafersLab.language();
   let records = [];
   let queueRecords = [];
   let selected;
@@ -89,9 +88,6 @@
   function applyLanguage() {
     document.documentElement.lang = language;
     document.title = `WAFERS — ${copy("heading")}`;
-    const languageButton = byId("maintenance-language");
-    languageButton.textContent = language === "ko" ? "English" : "한국어";
-    languageButton.lang = language === "ko" ? "en" : "ko";
     document.querySelectorAll("[data-copy]").forEach((element) => {
       element.textContent = copy(element.dataset.copy);
     });
@@ -107,13 +103,6 @@
       mapScroll.scrollLeft = scrollLeft;
       renderDetails();
     }
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    themeButtons.forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.themeChoice === theme));
-    });
   }
 
   function renderQueue() {
@@ -373,18 +362,6 @@
   }
 
   applyLanguage();
-  applyTheme(document.documentElement.dataset.theme);
-  byId("maintenance-language").addEventListener("click", () => {
-    language = language === "ko" ? "en" : "ko";
-    wafersLab.write("language", language);
-    applyLanguage();
-    document.dispatchEvent(new Event("workspace-language"));
-  });
-  themeButtons.forEach((button) => button.addEventListener("click", () => {
-    const theme = button.dataset.themeChoice;
-    wafersLab.write("theme", theme);
-    applyTheme(theme);
-  }));
   tabs.forEach((tab, index) => {
     tab.addEventListener("click", () => setView(tab.dataset.view));
     tab.addEventListener("keydown", (event) => {

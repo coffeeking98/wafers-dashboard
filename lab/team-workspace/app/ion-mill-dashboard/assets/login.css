@@ -44,6 +44,52 @@
     gap: 1.4rem;
 }
 
+.lab-quick-login[hidden] {
+    display: none;
+}
+
+.lab-quick-login {
+    display: grid;
+    gap: .55rem;
+    padding-top: .75rem;
+    border-top: 1px solid #29384a;
+}
+
+.lab-quick-login h2 {
+    color: #aabbd0;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.lab-quick-login-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .5rem;
+}
+
+.lab-quick-login-actions button {
+    min-height: 2.5rem;
+    padding: .4rem .45rem;
+    border: 1px solid #3a4e66;
+    border-radius: 5px;
+    background: #171f2b;
+    color: #d9f5f7;
+    font: inherit;
+    font-size: .82rem;
+    cursor: pointer;
+}
+
+.lab-quick-login-actions button:hover,
+.lab-quick-login-actions button:focus-visible {
+    border-color: #20c9d2;
+    background: #1d303a;
+}
+
+.lab-quick-login-actions button:focus-visible {
+    outline: 2px solid #20c9d2;
+    outline-offset: 2px;
+}
+
 .lab-login-hint {
     margin: 0;
     padding-top: .75rem;

@@ -6,80 +6,25 @@ async function startDashboard() {
   }
   if (!response.ok) throw new Error("Demo fleet request failed");
   const demo = await response.json();
-  function renderCounts() {
-    const counts = { ...demo, alerts: demo.counts.priority + demo.counts.watch };
-    document.querySelectorAll("[data-lab-count]").forEach((element) => {
-      element.textContent = counts[element.dataset.labCount];
-    });
-  }
-  renderCounts();
-  document.addEventListener("fleetupdate", renderCounts);
-  function renderAlarmKpi() {
-    document.querySelector("#lab-delivery-rate").textContent = String(demo.activeAlarms ?? 0);
-    const latency = document.querySelector("#lab-latency");
-    if (latency) latency.textContent = wafersLabCopy[wafersLab.language()].labLatency(demo.alarmsLast24h ?? 0);
-  }
-  renderAlarmKpi();
-  document.addEventListener("fleetupdate", renderAlarmKpi);
 
 (() => {
   const root = document.querySelector("#equipment-heatmap");
   const find = (selector) => root.querySelector(selector);
   const statuses = { normal: "정상", watch: "관찰 강화", priority: "우선 점검", hold: "판단 보류" };
-  const faultKeys = {
-    "low-pressure": "labFaultLow",
-    "high-pressure": "labFaultHigh",
-    "helium-leak": "labFaultLeak",
-    "cooling-loss": "labFaultCooling",
-  };
-  const { normal: normalLimit, watch: watchLimit, priority: priorityLimit } = demoPressureLimits;
   const chart = find("#ehp-trend");
   const detail = find(".ehp-detail");
-  const floorScroll = find(".ehp-floor-scroll");
-  const equipmentList = find("#ops-equipment-list");
-  const equipmentModes = root.querySelectorAll("[data-equipment-mode]");
-  const filterBar = find("#lab-module-filters");
-  const search = find("#lab-module-search");
-  const results = find("#lab-module-result");
-  const triageList = document.querySelector("#lab-triage-list");
-  const triageSummary = document.querySelector("#lab-triage-summary");
+  const isEquipmentView = document.documentElement.dataset.workspaceView === "equipment";
   const records = [];
-  const filterButtons = new Map();
-  const alertEntries = [];
-  const reviewed = new Set();
-  try {
-    const saved = JSON.parse(wafersLab.read("reviewed") ?? "[]");
-    if (Array.isArray(saved)) saved.forEach((id) => reviewed.add(id));
-  } catch {}
-  let activeFilter = "all";
   let selected = null;
-
-  equipmentModes.forEach(button => button.addEventListener("click", () => {
-    const showList = button.dataset.equipmentMode === "list";
-    equipmentList.hidden = !showList;
-    floorScroll.hidden = showList;
-    equipmentModes.forEach(mode => mode.setAttribute("aria-pressed", String(mode === button)));
-    refreshFilter();
-  }));
-
-  function format(value, decimals = 2) {
-    return value.toFixed(decimals).replace("-", "−");
-  }
 
   function makeModule(record) {
     const button = document.createElement("button");
-    const score = record.status === "hold" ? "보류" : record.score.toFixed(2);
     button.type = "button";
     button.className = "ehp-module";
     button.dataset.module = record.id;
     button.dataset.status = record.status;
     button.setAttribute("aria-pressed", "false");
-    button.setAttribute("aria-label", `${record.id}, ${statuses[record.status]}${record.status === "hold" ? "" : `, 위험 점수 ${score}`}`);
-    const name = document.createElement("span");
-    name.textContent = record.module;
-    const value = document.createElement("small");
-    value.textContent = score;
-    button.append(name, value);
+    button.textContent = record.module;
     record.button = button;
     button.addEventListener("click", () => select(record));
     return button;
@@ -87,38 +32,31 @@ async function startDashboard() {
 
   function renderFloor() {
     let initial;
+    const left = find("#ehp-floor-left");
+    const right = find("#ehp-floor-right");
+    const split = Math.ceil(demo.toolCount / 2);
     const requested = new URLSearchParams(location.search).get("module") ?? "03M01";
     const modulesByTool = buildDemoModules(demo);
     for (let number = 1; number <= demo.toolCount; number++) {
       const toolId = String(number).padStart(2, "0");
       const modules = modulesByTool.slice((number - 1) * demo.modulesPerTool, number * demo.modulesPerTool);
-      const tool = document.createElement("div");
+      const tool = document.createElement("li");
       tool.className = "ehp-tool";
-      const highlighted = modules.find((record) => record.fault);
-      if (highlighted) tool.dataset.status = highlighted.status;
 
-      const label = document.createElement("h3");
+      const label = document.createElement("span");
       label.className = "ehp-tool-name";
       label.textContent = `TOOL ${toolId}`;
-      const core = document.createElement("div");
-      core.className = "ehp-tool-core";
-      core.setAttribute("aria-hidden", "true");
-      const group = document.createElement("div");
-      group.className = "ehp-modules";
-      group.setAttribute("role", "group");
-      group.setAttribute("aria-label", `TOOL ${toolId}`);
-      for (const record of modules) {
+      const buttons = modules.map((record) => {
         records.push(record);
-        group.append(makeModule(record));
         if (record.id === requested) initial = record;
-      }
-      tool.append(label, core, group);
-      find(number <= Math.ceil(demo.toolCount / 2) ? "#ehp-row-top" : "#ehp-row-bottom").append(tool);
+        return makeModule(record);
+      });
+      tool.append(...buttons.slice(0, 1), label, ...buttons.slice(1));
+      (number <= split ? left : right).append(tool);
     }
     select(initial ?? records[0]);
   }
 
-  
   let detailMessages = { ...wafersLabCopy.ko };
 
   const detailStatusKeys = {
@@ -132,7 +70,7 @@ async function startDashboard() {
     detailMessages = event.detail;
     detail.lang = document.documentElement.lang;
     refreshLabels();
-    refreshFilter();
+    refreshStatusSummary();
     if (selected) select(selected);
   });
 
@@ -141,152 +79,102 @@ async function startDashboard() {
   }
 
   function refreshLabels() {
-    filterBar.setAttribute("aria-label", detailMessages.labFilterGroup);
-    search.placeholder = detailMessages.labSearch;
-    search.setAttribute("aria-label", detailMessages.labSearch);
-    for (const [status, button] of filterButtons) {
-      button.firstElementChild.textContent = status === "all"
-        ? detailMessages.labAll
-        : detailMessages[detailStatusKeys[status]] ?? statuses[status];
-    }
     for (const record of records) {
-      const held = record.status === "hold";
-      const score = held ? detailMessages.labHoldScore : record.score.toFixed(2);
-      record.button.querySelector("small").textContent = score;
-      const scoreLabel = held ? "" : `, ${detailMessages.labRiskScore} ${score}`;
-      record.button.setAttribute("aria-label", `${record.id}, ${statusLabel(record)}${scoreLabel}`);
+      record.button.setAttribute("aria-label", `${record.id}, ${statusLabel(record)}`);
     }
-    for (const { record, status, fault, open, mark, checked } of alertEntries) {
-      status.textContent = statusLabel(record);
-      fault.textContent = detailMessages[faultKeys[record.fault]];
-      open.textContent = detailMessages.labTriageShow;
-      open.setAttribute("aria-label", record.id + " · " + detailMessages.labTriageShow);
-      checked.textContent = detailMessages.labTriageViewed;
-      mark.setAttribute("aria-label", record.id + " · " + detailMessages.labTriageViewed);
-    }
-    refreshReviewedCount();
   }
 
-  function refreshFilter() {
-    const query = search.value.trim().toUpperCase().replace(/[\s-]/g, "");
-    const matches = records.filter((record) => {
-      const idMatches = record.id.includes(query) || ("TOOL" + record.tool).includes(query);
-      const statusMatches = activeFilter === "all" || record.status === activeFilter;
-      const matched = idMatches && statusMatches;
-      record.button.disabled = !matched;
-      return matched;
-    });
-    for (const [status, button] of filterButtons) {
-      button.setAttribute("aria-pressed", String(status === activeFilter));
-    }
-    results.textContent = matches.length
-      ? detailMessages.labMatchCount(matches.length, records.length)
-      : detailMessages.labNoModules;
-    if (selected?.button.disabled && matches.length) {
-      select(matches[0]);
-      if (!floorScroll.hidden) revealOnFloor(matches[0]);
-    }
-    if (!equipmentList.hidden) {
-      equipmentList.replaceChildren();
-      for (const record of matches) {
-        const row = document.createElement("li");
+  const statusSummary = document.querySelector(".equipment-status-summary");
+  const statusTriggers = statusSummary.querySelectorAll("[data-status-summary]");
+  const statusPopover = statusSummary.querySelector("#equipment-status-popover");
+  const statusTitle = statusSummary.querySelector("#equipment-status-popover-title");
+  const statusList = statusSummary.querySelector("#equipment-status-modules");
+  const statusEmpty = statusSummary.querySelector("#equipment-status-empty");
+  let openStatusTrigger = null;
+
+  function refreshStatusSummary() {
+    if (!isEquipmentView) return;
+
+    for (const trigger of statusTriggers) {
+      const matches = records.filter((record) => record.status === trigger.dataset.statusSummary);
+      trigger.querySelector("[data-status-count]").textContent = matches.length;
+      if (trigger !== openStatusTrigger) continue;
+
+      statusTitle.textContent = detailMessages.labStatusModules(trigger.querySelector("span").textContent);
+      const focused = statusList.contains(document.activeElement) ? document.activeElement.dataset.module : null;
+      const scrollTop = statusList.scrollTop;
+      const rows = matches.map((record) => {
+        const item = document.createElement("li");
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "lab-action";
         button.dataset.module = record.id;
-        button.setAttribute("aria-pressed", String(record === selected));
-        const module = document.createElement("strong");
-        module.textContent = record.id;
-        const status = document.createElement("span");
-        status.textContent = statusLabel(record);
-        button.append(module, status);
-        button.addEventListener("click", () => select(record));
-        row.append(button);
-        equipmentList.append(row);
+        if (record === selected) button.setAttribute("aria-current", "true");
+        const score = document.createElement("span");
+        score.textContent = record.score.toFixed(2);
+        button.append(record.id, score);
+        item.append(button);
+        return item;
+      });
+      statusList.replaceChildren(...rows);
+      statusList.scrollTop = scrollTop;
+      statusEmpty.hidden = matches.length !== 0;
+      if (focused) {
+        const replacement = rows.find((item) => item.firstElementChild.dataset.module === focused)?.firstElementChild;
+        (replacement ?? statusPopover).focus({ preventScroll: true });
       }
     }
   }
 
-  function revealOnFloor(record) {
-    const viewport = floorScroll.getBoundingClientRect();
-    const module = record.button.getBoundingClientRect();
-    if (module.left < viewport.left) {
-      floorScroll.scrollLeft += module.left - viewport.left - 8;
-    } else if (module.right > viewport.right) {
-      floorScroll.scrollLeft += module.right - viewport.right + 8;
-    }
+  function closeStatusPopover(restoreFocus = false) {
+    const trigger = openStatusTrigger;
+    trigger.setAttribute("aria-expanded", "false");
+    openStatusTrigger = null;
+    statusPopover.hidden = true;
+    if (restoreFocus) trigger.focus();
   }
 
-  function buildFilters() {
-    for (const status of ["all", "priority", "watch", "normal", "hold"]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "lab-filter";
-      const count = document.createElement("strong");
-      count.textContent = status === "all" ? demo.total : demo.counts[status];
-      button.append(document.createElement("span"), count);
-      button.addEventListener("click", () => {
-        activeFilter = status;
-        refreshFilter();
+  if (isEquipmentView) {
+    for (const trigger of statusTriggers) {
+      trigger.addEventListener("click", () => {
+        if (trigger === openStatusTrigger) {
+          closeStatusPopover(true);
+          return;
+        }
+        if (openStatusTrigger) closeStatusPopover();
+        openStatusTrigger = trigger;
+        trigger.setAttribute("aria-expanded", "true");
+        statusPopover.hidden = false;
+        refreshStatusSummary();
+        statusList.scrollTop = 0;
+        (statusList.querySelector("button") ?? statusPopover).focus({ preventScroll: true });
       });
-      filterButtons.set(status, button);
-      filterBar.append(button);
     }
-    search.addEventListener("input", refreshFilter);
-  }
 
-  function refreshReviewedCount() {
-    const checked = alertEntries.filter(({ record }) => reviewed.has(record.id)).length;
-    triageSummary.textContent = detailMessages.labReviewedCount(checked, alertEntries.length);
-  }
+    statusList.addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-module]");
+      if (!button) return;
+      const record = records.find((item) => item.id === button.dataset.module);
+      closeStatusPopover();
+      select(record);
 
-  function buildTriage() {
-    const flagged = records.filter((record) => record.fault);
-    flagged.sort((a, b) => Number(b.status === "priority") - Number(a.status === "priority") || b.score - a.score);
-    for (const record of flagged) {
-      const entry = document.createElement("li");
-      entry.className = "lab-triage-entry";
-      entry.dataset.status = record.status;
-      entry.dataset.reviewed = String(reviewed.has(record.id));
-      const heading = document.createElement("header");
-      const id = document.createElement("strong");
-      id.textContent = record.id;
-      const status = document.createElement("span");
-      heading.append(id, status);
-      const fault = document.createElement("p");
-      const actions = document.createElement("footer");
-      const open = document.createElement("button");
-      open.type = "button";
-      open.className = "lab-action";
-      open.addEventListener("click", () => {
-        location.assign(`/equipment?module=${encodeURIComponent(record.id)}`);
-      });
-      const label = document.createElement("label");
-      const mark = document.createElement("input");
-      mark.type = "checkbox";
-      mark.checked = reviewed.has(record.id);
-      mark.addEventListener("change", () => {
-        if (mark.checked) reviewed.add(record.id);
-        else reviewed.delete(record.id);
-        entry.dataset.reviewed = String(mark.checked);
-        wafersLab.write("reviewed", JSON.stringify(Array.from(reviewed)));
-        refreshReviewedCount();
-      });
-      const checked = document.createElement("span");
-      label.append(mark, checked);
-      actions.append(open, label);
-      entry.append(heading, fault, actions);
-      triageList.append(entry);
-      alertEntries.push({ record, status, fault, open, mark, checked });
-    }
+      detail.focus({ preventScroll: true });
+      if (matchMedia("(max-width: 900px)").matches) detail.scrollIntoView({ block: "start" });
+    });
+
+    document.addEventListener("click", (event) => {
+      if (openStatusTrigger && !statusSummary.contains(event.target)) closeStatusPopover();
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented || !openStatusTrigger) return;
+      event.preventDefault();
+      closeStatusPopover(true);
+    });
   }
 
   function select(record) {
     selected?.button.setAttribute("aria-pressed", "false");
     selected = record;
-    equipmentList.querySelectorAll("button").forEach(button => {
-      button.setAttribute("aria-pressed", String(button.dataset.module === record.id));
-    });
     const workLink = find("[data-equipment-work]");
     workLink.hidden = !record.fault;
     workLink.href = `/maintenance-work?module=${encodeURIComponent(record.id)}`;
@@ -296,8 +184,7 @@ async function startDashboard() {
       `${record.id} · ${detailMessages.moduleDetailPressure ?? "냉각 손실 위험도"}`;
 
     const badge = find("#ehp-detail-status");
-    badge.textContent =
-      detailMessages[detailStatusKeys[record.status]] ?? statuses[record.status];
+    badge.textContent = statusLabel(record);
     badge.dataset.status = record.status;
     // 실데이터: 큰 숫자 = P1(6h) 확률, 보조 = P2(24h) 확률
     const pct = (value) => value == null ? "—" : (value * 100).toFixed(1) + "%";
@@ -315,7 +202,7 @@ async function startDashboard() {
       "low-pressure": "냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.",
       "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다.",
       "helium-leak": "냉각 압력은 정상 범위입니다. 별도 헬륨 누설 신호에 따른 관찰 예시입니다.",
-      "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요. 아래 '점검할 것'을 확인하세요.",
+      "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요.",
     };
     const noteKey = record.fault ?? record.status;
     find("#ehp-detail-note").textContent =
@@ -326,54 +213,72 @@ async function startDashboard() {
   // 위험도 추이: 대시보드 서버 → core API /api/tools/{id}/predictions (최근 24h, 10분 간격)
   const trendCache = new Map();
 
-  // 정비 기록 패널 (maintenance-log.js): 장비 배치도·상세 아래
-  const maintenanceLog = window.wafersMaintenanceLog?.mount(root);
+  const maintenanceLog = isEquipmentView ? window.wafersMaintenanceLog?.mount(root) : null;
+
   let replay = null; // replay.js 핸들: minutes() = null(장비별 마지막 시점) 또는 재생 경과(분)
 
-  // ── 알람 카드: 활성 경보의 원인 부위·권장 조치 (core /api/alarms/{id}) ──
+  // 활성 경보의 원인 부위와 권장 조치 (core /api/alarms/{id})
   const alarmCache = new Map();
-  const alarmCard = document.createElement("div");
-  alarmCard.className = "ehp-alarm-card";
-  alarmCard.hidden = true;
-  alarmCard.style.cssText = "margin-top:12px;padding:12px 14px;border:1px solid var(--status);border-radius:10px;display:grid;gap:10px";
-  find("#ehp-detail-note").after(alarmCard);
+  const alarmDetails = find("#equipment-alarm-details");
+  const alarmSummary = alarmDetails.querySelector("[data-alarm-summary]");
+  const alarmBody = alarmDetails.querySelector("[data-alarm-body]");
+  let currentAlarmKey = null;
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   const tierLabel = {
-    P1_new: "6시간 안에 냉각 고장 가능성",
-    P1_escalation: "6시간 안에 냉각 고장 가능성 (위험 높아짐)",
-    P2_new: "24시간 안에 냉각 고장 가능성",
+    P1_new: "6시간 냉각 고장 위험",
+    P1_escalation: "6시간 냉각 고장 위험 상승",
+    P2_new: "24시간 냉각 고장 위험",
   };
+  const alarmProbability = (value) => value == null ? "—" : `${(value * 100).toFixed(1)}%`;
+
+  function renderAlarmSummary(alarm) {
+    const tier = tierLabel[alarm.alarm_tier] ?? alarm.alarm_tier;
+    alarmSummary.textContent = [
+      detailMessages.labAlarmActive,
+      tier,
+      alarm.alarm_prob == null ? null : alarmProbability(alarm.alarm_prob),
+    ].filter(Boolean).join(" · ");
+  }
 
   async function loadAlarmCard(record) {
     const alarmId = record.alarm?.alarm_id;
-    if (!alarmId) {
-      alarmCard.hidden = true;
-      return;
-    }
+    const key = alarmId ? `${record.id}:${alarmId}` : null;
+    if (key === currentAlarmKey) return;
+    currentAlarmKey = key;
+    alarmDetails.open = false;
+    alarmDetails.hidden = !alarmId;
+    alarmSummary.textContent = "";
+    alarmBody.textContent = "";
+    if (!alarmId) return;
+
+    renderAlarmSummary(record.alarm);
+    alarmBody.textContent = detailMessages.labAlarmLoading;
     if (!alarmCache.has(alarmId)) {
-      alarmCache.set(alarmId, fetch(`/api/alarms/${alarmId}`, { cache: "no-store" })
+      alarmCache.set(alarmId, fetch(`/api/alarms/${encodeURIComponent(alarmId)}`, { cache: "no-store" })
         .then((response) => response.ok ? response.json() : null)
         .catch(() => null));
     }
     const data = await alarmCache.get(alarmId);
-    if (selected !== record || !data) return;
+    if (currentAlarmKey !== key) return;
+    if (!data) {
+      alarmCache.delete(alarmId);
+      alarmBody.textContent = detailMessages.labAlarmLoadError;
+      return;
+    }
     renderAlarmCard(data);
   }
 
-  function renderAlarmCard({ alarm, subsystems, causes, parent }) {
-    const pct = (v, d = 1) => v == null ? "—" : `${(v * 100).toFixed(d)}%`;
+  function renderAlarmCard({ alarm, subsystems, causes }) {
+    renderAlarmSummary(alarm);
     const top = subsystems.filter((s) => s.risk_share_pct >= 1).slice(0, 3);
     const risks = causes.filter((c) => c.direction === "risk").slice(0, 5);
     const protective = causes.filter((c) => c.direction === "protective").slice(0, 2);
     const fired = alarm.fired_ts.slice(11, 16);
     const value = (v) => v == null ? "—" : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2);
-    alarmCard.innerHTML = `
-      <header style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap">
-        <strong>🔔 ${escapeHtml(alarm.tool_id)} · ${escapeHtml(tierLabel[alarm.alarm_tier] ?? alarm.alarm_tier)}</strong>
-        <span style="font-variant-numeric:tabular-nums">${pct(alarm.alarm_prob)} <small style="opacity:.7">/ 기준 ${pct(alarm.threshold_used)}</small></span>
-      </header>
+    alarmBody.innerHTML = `
+      <p class="equipment-alarm-threshold">경보 확률 ${alarmProbability(alarm.alarm_prob)} · 기준 ${alarmProbability(alarm.threshold_used)}</p>
       <p style="margin:0;font-size:.85em;opacity:.8">경보 시각 ${escapeHtml(fired)} · 12시간 동안 유지
         · 판단 근거: 과거 고장 기록 ${Math.round(alarm.history_abs_share_pct ?? 0)}% / 센서 ${Math.round(alarm.sensor_abs_share_pct ?? 0)}%</p>
       <section>
@@ -391,8 +296,8 @@ async function startDashboard() {
           ${top.filter((s) => s.top_action).map((s) => `<li>${escapeHtml(s.top_action)}</li>`).join("")}
         </ol>
       </section>
-      <details>
-        <summary style="cursor:pointer;font-size:.9em">자세히 보기 (위험 요인 ${risks.length} · 안심 요인 ${protective.length})</summary>
+      <section>
+        <h3 style="margin:0;font-size:.9em">위험 요인 ${risks.length} · 안심 요인 ${protective.length}</h3>
         <table style="width:100%;margin-top:6px;font-size:.82em;border-collapse:collapse">
           <thead><tr style="text-align:left;opacity:.7"><th>항목</th><th>값</th><th style="text-align:right">영향</th></tr></thead>
           <tbody>
@@ -403,8 +308,7 @@ async function startDashboard() {
             </tr>`).join("")}
           </tbody>
         </table>
-      </details>`;
-    alarmCard.hidden = false;
+      </section>`;
   }
 
   async function loadTrend(record) {
@@ -509,19 +413,8 @@ async function startDashboard() {
       });
       record.button.dataset.status = record.status;
     }
-    root.querySelectorAll(".ehp-tool").forEach((tool) => {
-      const flagged = records.find((r) => r.fault && tool.contains(r.button));
-      if (flagged) tool.dataset.status = flagged.status;
-      else delete tool.dataset.status;
-    });
-    for (const [status, button] of filterButtons) {
-      button.querySelector("strong").textContent = status === "all" ? demo.total : demo.counts[status];
-    }
-    triageList.replaceChildren();
-    alertEntries.length = 0;
-    buildTriage();
     refreshLabels();
-    refreshFilter();
+    refreshStatusSummary();
     trendCache.clear();
     if (selected) select(selected);
     document.dispatchEvent(new CustomEvent("fleetupdate"));
@@ -529,20 +422,9 @@ async function startDashboard() {
 
   renderFloor();
   detail.tabIndex = -1;
-  buildFilters();
-  buildTriage();
   refreshLabels();
-  refreshFilter();
+  refreshStatusSummary();
   new ResizeObserver(renderTrend).observe(chart);
-
-  // 한 페이지 구성: 설비 화면에 정비 기록 → 운영 알림 → 위험도 추이·상태 분포를 이어서 배치
-  if (document.documentElement.dataset.workspaceView === "equipment") {
-    const telemetry = document.querySelector("#telemetry");
-    const triage = document.querySelector("#triage");
-    root.after(triage, telemetry);
-    triage.dataset.workspacePanel = "equipment";
-    telemetry.dataset.workspacePanel = "equipment";
-  }
 
   // 재생 막대: 상단 헤더 한 줄 (replay.js, 모든 화면 공용)
   replay = window.wafersReplay.mount({
@@ -552,7 +434,7 @@ async function startDashboard() {
     onSelect: (id) => {
       const target = records.find((r) => r.id === id);
       if (!target) return;
-      if (document.documentElement.dataset.workspaceView !== "equipment") {
+      if (!isEquipmentView) {
         location.assign(`/equipment?module=${encodeURIComponent(id)}`);
         return;
       }
@@ -628,28 +510,7 @@ function renderFleetPie() {
                 renderFleetPie.describe = describeFleet;
                 describeFleet();
               }
-renderFleetPie();
-
-
-(function () {
-      var root = document.documentElement;           // <html> 요소
-      var buttons = document.querySelectorAll('[data-theme-btn]'); // 테마 버튼들
-
-      function applyTheme(theme) {
-        root.setAttribute('data-theme', theme);      // CSS 변수 세트 교체 → 전체 색 변경
-        wafersLab.write("theme", theme);
-        buttons.forEach(function (btn) {
-          btn.setAttribute('aria-pressed', String(btn.dataset.themeBtn === theme)); // 현재 테마 버튼만 활성 표시
-        });
-        document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: theme } })); // 다른 스크립트(히트맵 등)용 알림
-      }
-
-      buttons.forEach(function (btn) {
-        btn.addEventListener('click', function () { applyTheme(btn.dataset.themeBtn); }); // 클릭 시 해당 테마 적용
-      });
-
-      applyTheme(root.getAttribute('data-theme') || 'dark'); // 초기 상태를 버튼 표시에 동기화
-    })();
+if (document.documentElement.dataset.workspaceView === "overview") renderFleetPie();
 
 
 (() => {
@@ -658,7 +519,6 @@ renderFleetPie();
         enterprise: "Enterprise",
         operations: "Operation",
         overview: "Overview",
-        equipment: "Equipment Layout",
         last24h: "Last 24 Hours",
         last7d: "Last 7 Days",
         last30d: "Last 30 Days",
@@ -668,7 +528,6 @@ renderFleetPie();
         moduleStatusWatch: "Increased Monitoring",
         moduleStatusPriority: "Priority Inspection",
         moduleStatusHold: "Assessment Pending",
-        moduleRiskScoreNote: "Number on each module · risk probability (0–1)",
         moduleDetailPressure: "Cooling Failure Risk",
         moduleDetailDeviation: "Chance of cooling failure within 6 hours",
         moduleChartNormalRange: "Safe zone",
@@ -684,13 +543,7 @@ renderFleetPie();
           "cooling-loss": "High cooling failure risk — an alarm is on. Check the items below.",
         },
         demodata: "Test data",
-        ionmillprocessroute: "Ion-Mill-Process-Route",
-        multiSeriesTelemetryTrend: "Fleet Risk Trend", thresholdLabel: "threshold",
-        telemetrySummary24h: "Last 24 hours · fleet average / max 6h cooling-loss probability and alarms per hour",
-        telemetrySummary7d: "7-day power load, thermal index, and harmonic vibration",
-        telemetrySummary30d: "30-day power load, thermal index, and harmonic vibration",
         equipmentStatus: "Equipment Status",
-        livefleetdistribution: "Live-Fleet distribution",
         running: "Running",
         standby: "Stand-By",
         warning: "Warning",
@@ -705,16 +558,12 @@ renderFleetPie();
         nominal: "Nominal",
         VP: "VP Operations",
         logout: "Log out",
-        load: "Avg P1 risk",
-        thermal: "Max P1 risk",
-        vibration: "Alarms / h",
 
       },
       ko: {
         enterprise: "운영 팀",
         operations: "운영 관리",
         overview: "운영 현황",
-        equipment: "장비 배치도",
         last24h: "최근 24시간",
         last7d: "최근 7일",
         last30d: "최근 30일",
@@ -724,7 +573,6 @@ renderFleetPie();
         moduleStatusWatch: "관찰 강화",
         moduleStatusPriority: "우선 점검",
         moduleStatusHold: "판단 보류",
-        moduleRiskScoreNote: "모듈 숫자 · 위험 확률(0–1)",
         moduleDetailPressure: "냉각 고장 위험",
         moduleDetailDeviation: "6시간 안에 냉각 고장이 날 확률",
         moduleChartNormalRange: "안전 구간",
@@ -740,13 +588,7 @@ renderFleetPie();
           "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요. 아래 '점검할 것'을 확인하세요.",
         },
         demodata: "테스트 데이터",
-        ionmillprocessroute: "이온 밀 공정 통로",
-        multiSeriesTelemetryTrend: "설비 위험도 추이", thresholdLabel: "임계",
-        telemetrySummary24h: "최근 24시간 · 전체 설비 평균/최대 6시간 냉각 손실 확률과 시간당 경보 수",
-        telemetrySummary7d: "최근 7일 전력 부하, 열 지수 및 고조파 진동",
-        telemetrySummary30d: "최근 30일 전력 부하, 열 지수 및 고조파 진동",
         equipmentStatus: "설비 상태",
-        livefleetdistribution: "실시간 설비 분포",
         running: "가동 중",
         standby: "대기 중",
         warning: "주의 요망",
@@ -761,109 +603,41 @@ renderFleetPie();
         nominal: "정상",
         VP: "운영 책임자",
         logout: "로그아웃",
-        load: "평균 P1 위험",
-        thermal: "최대 P1 위험",
-        vibration: "시간당 경보",
 
       },
     };
 
-    const button = document.querySelector("#language-toggle");
-    let language = wafersLab.language();
-      const telemetryRange = document.querySelector("#time-range");
-const telemetrySummary = document.querySelector("#telemetry-summary");
-const telemetryChart = document.querySelector("#telemetry-chart");
+    const language = wafersLab.language();
+    const messages = { ...translations[language], ...wafersLabCopy[language] };
+    const kpis = document.querySelector(".lab-kpis");
 
-// 설비 위험도 추이 (실데이터): core /api/fleet/trend — 전체 설비 평균·최대 P1(6h) 확률과 시간당 경보 수
-let telemetryData = null;
-let telemetryKey = null;
-
-async function loadTelemetry() {
-  const replay = demo.replayMinutes ?? null;
-  const key = String(replay);
-  if (key === telemetryKey && telemetryData) return renderTelemetry();
-  telemetryKey = key;
-  const query = replay === null ? "" : `&replay_minutes=${replay}`;
-  try {
-    const response = await fetch(`/api/fleet/trend?hours=24&step_minutes=60${query}`, { cache: "no-store" });
-    telemetryData = response.ok ? await response.json() : null;
-  } catch {
-    telemetryData = null;
-  }
-  renderTelemetry();
-}
-
-function renderTelemetry() {
-  const messages = translations[language];
-  telemetrySummary.textContent = messages.telemetrySummary24h;
-  telemetryChart.setAttribute("aria-label", messages.telemetrySummary24h);
-  const data = telemetryData;
-  if (!data) return;
-  const left = 36, right = 665, top = 20, bottom = 134;
-  const points = data.points;
-  const values = points.flatMap((p) => [p.p1_max, p.p1_avg]).filter((v) => v != null);
-  const max = Math.min(1, Math.max(0.3, data.thr_p1 * 1.5, ...values.map((v) => v * 1.1)));
-  const maxAlarms = Math.max(3, ...points.map((p) => p.alarms));
-  const x = (i) => left + (right - left) * (points.length === 1 ? 1 : i / (points.length - 1));
-  const y = (v) => bottom - (bottom - top) * (v / max);
-  const pct = (v) => `${Math.round(v * 100)}%`;
-  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => {
-    const v = max * f;
-    return `<line x1="${left}" x2="${right}" y1="${y(v)}" y2="${y(v)}" style="stroke: rgb(var(--c-grid))" stroke-width="1"/>
-      <text x="30" y="${y(v) + 3}" text-anchor="end" style="fill: rgb(var(--c-on-surface-muted))" font-family="Source Code Pro, monospace" font-size="9">${pct(v)}</text>`;
-  }).join("");
-  const barWidth = Math.max(2, (right - left) / points.length * 0.5);
-  const bars = points.map((p, i) => p.alarms ? `<rect x="${x(i) - barWidth / 2}" y="${bottom - (bottom - top) * 0.6 * p.alarms / maxAlarms}" width="${barWidth}" height="${(bottom - top) * 0.6 * p.alarms / maxAlarms}" fill="#F59E0B" opacity=".55"><title>${p.alarms}</title></rect>` : "").join("");
-  const line = (key, color, width, dash = "") => {
-    const coords = points.map((p, i) => p[key] == null ? null : `${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).filter(Boolean);
-    return coords.length ? `<polyline fill="none" stroke="${color}" stroke-width="${width}" ${dash ? `stroke-dasharray="${dash}"` : ""} points="${coords.join(" ")}"/>` : "";
-  };
-  const thr = `<line x1="${left}" x2="${right}" y1="${y(data.thr_p1)}" y2="${y(data.thr_p1)}" stroke="#EF4444" stroke-width="1" stroke-dasharray="3 3"/>
-    <text x="${right}" y="${y(data.thr_p1) - 3}" text-anchor="end" fill="#EF4444" font-family="Source Code Pro, monospace" font-size="9">P1 ${messages.thresholdLabel} ${pct(data.thr_p1)}</text>`;
-  const unit = language === "ko" ? "시간" : "h";
-  const ticks = [24, 18, 12, 6, 0].map((h) => {
-    const xi = left + (right - left) * (1 - h / 24);
-    return `<text x="${xi}" y="156" text-anchor="middle" style="fill: rgb(var(--c-on-surface-muted))" font-family="Source Code Pro, monospace" font-size="9">${h === 0 ? messages.moduleChartNow : `−${h}${unit}`}</text>`;
-  }).join("");
-  telemetryChart.innerHTML = `${grid}${bars}${thr}${line("p1_avg", "#22C5C7", 2)}${line("p1_max", "#60A5FA", 1.75, "4 2")}<g id="telemetry-time-axis">${ticks}</g>`;
-}
-
-document.addEventListener("fleetupdate", loadTelemetry);
-    function applyLanguage() {
-      document.documentElement.lang = language;
-      const messages = { ...translations[language], ...wafersLabCopy[language] };
-
-      for (const element of document.querySelectorAll("[data-i18n]")) {
-        const text = messages[element.dataset.i18n];
-        if (text !== undefined) element.textContent = text;
+    function renderKpis() {
+      const counts = {
+        total: demo.total,
+        monitored: demo.monitored,
+        alerts: demo.counts.priority + demo.counts.watch,
+      };
+      for (const element of kpis.querySelectorAll("[data-lab-count]")) {
+        element.textContent = counts[element.dataset.labCount];
       }
-
-      button.textContent = language === "en" ? "한국어" : "English";
-      button.lang = language === "en" ? "ko" : "en";
-      document.querySelector("#lab-tool-summary").textContent = messages.labTools(demo.toolCount);
-      document.querySelector("#lab-coverage").textContent = messages.labCoverage(Math.round(100 * demo.monitored / demo.total));
-      document.querySelector("#lab-priority-summary").textContent = messages.labPriorityCount(demo.counts.priority);
-      document.querySelector("#lab-latency").textContent = messages.labLatency(demo.alarmsLast24h ?? 0);
-      if (telemetryData) renderTelemetry(); else loadTelemetry();
-      document.dispatchEvent(new CustomEvent("dashboardlanguagechange", {
-        detail: messages,
-      }));
+      kpis.querySelector("#lab-tool-summary").textContent = messages.labTools(demo.toolCount);
+      kpis.querySelector("#lab-coverage").textContent = messages.labCoverage(Math.round(100 * demo.monitored / demo.total));
+      kpis.querySelector("#lab-priority-summary").textContent = messages.labPriorityCount(demo.counts.priority);
+      kpis.querySelector("#lab-delivery-rate").textContent = String(demo.activeAlarms ?? 0);
+      kpis.querySelector("#lab-latency").textContent = messages.labLatency(demo.alarmsLast24h ?? 0);
     }
 
-    document.addEventListener("fleetupdate", () => {
-      const messages = { ...translations[language], ...wafersLabCopy[language] };
-      document.querySelector("#lab-coverage").textContent = messages.labCoverage(Math.round(100 * demo.monitored / demo.total));
-      document.querySelector("#lab-priority-summary").textContent = messages.labPriorityCount(demo.counts.priority);
-    });
+    if (kpis) {
+      renderKpis();
+      document.addEventListener("fleetupdate", renderKpis);
+    }
 
-    button.addEventListener("click", () => {
-      language = language === "en" ? "ko" : "en";
-      wafersLab.write("language", language);
-      applyLanguage();
-      document.dispatchEvent(new Event("workspace-language"));
-    });
-
-    applyLanguage();
+    document.documentElement.lang = language;
+    for (const element of document.querySelectorAll("[data-i18n]")) {
+      const text = messages[element.dataset.i18n];
+      if (text !== undefined) element.textContent = text;
+    }
+    document.dispatchEvent(new CustomEvent("dashboardlanguagechange", { detail: messages }));
   })();
 }
 

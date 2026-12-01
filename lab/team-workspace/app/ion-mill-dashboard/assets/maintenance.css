@@ -80,7 +80,7 @@ html[data-theme="light"] .maintenance {
   gap: .65rem 1rem; padding: .75rem clamp(1rem, 2.3vw, 1.75rem); min-height: 4.25rem;
   background: rgb(var(--c-sidebar)); border-bottom: 1px solid var(--border);
 }
-.workspace-title, .workspace-controls, .theme-controls {
+.workspace-title, .workspace-controls {
   display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
 }
 .workspace-title h1 { font-size: clamp(1.15rem, 1.7vw, 1.45rem); font-weight: 700; letter-spacing: -.04em; }

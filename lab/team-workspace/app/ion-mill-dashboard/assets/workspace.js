@@ -3,7 +3,7 @@
     ko: {
       overview: "현황", equipment: "설비", work: "정비 업무", workLink: "정비 업무 보기",
       operationsHome: "결재와 운영 현황", maintenanceHome: "오늘의 업무",
-      operationsEquipment: "설비 현황", maintenanceEquipment: "설비 목록 및 진단",
+      maintenanceEquipment: "설비 목록 및 진단",
       review: "검토 필요", pending: "결재 대기", rejected: "반려",
       approved: "승인 · 정비 예정", completed: "정비 완료", returned: "가동 복귀",
       overdue: "검토 기한 초과", scheduled14: "14일 내 확정 정비", scheduled7: "7일 내 확정 정비",
@@ -29,7 +29,7 @@
     en: {
       overview: "Overview", equipment: "Equipment", work: "Maintenance Work", workLink: "View maintenance work",
       operationsHome: "Approvals and Operations", maintenanceHome: "Today's Work",
-      operationsEquipment: "Equipment Status", maintenanceEquipment: "Equipment and Diagnosis",
+      maintenanceEquipment: "Equipment and Diagnosis",
       review: "Needs Review", pending: "Awaiting Approval", rejected: "Returned for Revision",
       approved: "Approved · Scheduled", completed: "Maintenance Complete", returned: "Back in Service",
       overdue: "Overdue Reviews", scheduled14: "Scheduled in 14 Days", scheduled7: "Scheduled in 7 Days",
@@ -56,7 +56,7 @@
 
   const root = document.getElementById("workspace-content");
   const view = document.documentElement.dataset.workspaceView;
-  const maintenance = document.body.dataset.workspaceRole === "maintenance";
+  const maintenanceLayout = document.body.dataset.workspaceLayout === "maintenance";
   const params = new URLSearchParams(location.search);
   const filters = ["all", "mine", "pending", "rejected", "approved", "completed", "closed"];
   let filter = filters.includes(params.get("filter")) ? params.get("filter") : "all";
@@ -89,8 +89,8 @@
 
   function updateHeadings() {
     const heading = ({
-      overview: maintenance ? "maintenanceHome" : "operationsHome",
-      equipment: maintenance ? "maintenanceEquipment" : "operationsEquipment",
+      overview: maintenanceLayout ? "maintenanceHome" : "operationsHome",
+      equipment: maintenanceLayout ? "maintenanceEquipment" : "overview",
       work: "work",
     })[view];
     document.querySelector("[data-workspace-title]").textContent = t(heading);
@@ -105,7 +105,7 @@
   }
 
   function activeForRole(order) {
-    if (maintenance) return order.owner === state.account && ["review", "rejected", "approved"].includes(order.status);
+    if (state.role === "maintenance") return order.owner === state.account && ["review", "rejected", "approved"].includes(order.status);
     return ["pending", "completed"].includes(order.status);
   }
 
@@ -142,7 +142,7 @@
     const rejected = orders.filter(order => order.status === "rejected");
     const completed = orders.filter(order => order.status === "completed");
     const overdue = orders.filter(order => order.status === "review" && order.due_on < state.today);
-    const kpis = maintenance
+    const kpis = maintenanceLayout
       ? [
         ["overdue", overdue.length, "danger", linkToWork(null, "mine")],
         ["rejected", rejected.length, "rejected", linkToWork(null, "rejected")],
@@ -159,7 +159,7 @@
       `<a class="ws-card" data-ws-tone="${tone}" href="${html(href)}"><span class="ws-muted">${t(key)}</span><strong>${count}</strong></a>`
     ).join("")}</div>`;
 
-    if (!maintenance) {
+    if (!maintenanceLayout) {
       return cards + `<div class="ws-split">${panel("decisions", rows(pending))}
         <div class="ws-stack">${panel("returns", rows(completed))}${panel("schedule", rows(within(7), true))}</div></div>`;
     }
@@ -320,8 +320,7 @@
     }
   });
 
-  document.addEventListener("workspace-language", render);
-  if (!maintenance) document.addEventListener("dashboardlanguagechange", updateHeadings);
+  if (!maintenanceLayout) document.addEventListener("dashboardlanguagechange", updateHeadings);
   render();
   if (view !== "equipment") load();
 })();
