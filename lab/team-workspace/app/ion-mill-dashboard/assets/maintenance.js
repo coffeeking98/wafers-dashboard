@@ -4,27 +4,28 @@
       skip: "본문으로 이동", brand: "설비·정비팀", navigation: "정비 화면",
       demoMaintainer: "정비 담당자", logout: "로그아웃", queue: "설비 목록",
       layout: "장비 배치도", heading: "설비·정비 대시보드",
-      demo: "데모 데이터", timeWindow: "최근 24시간", theme: "화면 테마",
+      demo: "테스트 데이터", timeWindow: "최근 24시간", theme: "화면 테마",
       themeLight: "라이트 테마", themeDark: "다크 테마",
       loading: "정비 데이터를 불러오는 중입니다.", loadError: "정비 데이터를 불러오지 못했습니다. 페이지를 새로고침해 주세요.",
       summary: "점검 요약", priority: "우선 점검", priorityHint: "임계값 이탈",
       watch: "관찰 강화", watchHint: "추이 관찰 필요", progress: "조치 중",
-      progressHint: "정비 진행 중", hold: "판단 보류", holdHint: "계측 데이터 부족",
+      progressHint: "정비 진행 중", hold: "판단 보류", holdHint: "30분 이상 비가동",
       waiting: "조치 대기", workspace: "점검 목록과 장비 배치도", views: "설비 보기",
       search: "설비 또는 모듈 ID 검색", filters: "점검 상태 필터", all: "전체",
       mapScroll: "설비 배치도 스크롤 영역", legend: "장비 상태 범례", normal: "정상",
-      pressure: "냉각 압력 편차", trend: "최근 24시간 압력 추이", normalRange: "정상 범위",
-      watchLimit: "관찰 임계값", priorityLimit: "점검 임계값",
-      component: "점검 대상", openCutaway: "절개도 열기", cutaway: "이온 밀 챔버 절개도", close: "닫기",
+      pressure: "6시간 내 냉각 손실 확률 (P1)", trend: "최근 24시간 위험도 추이", normalRange: "P1 임계 미만",
+      watchLimit: "P2 임계", priorityLimit: "P1 임계",
+      component: "추정 원인 부위", openCutaway: "절개도 열기", cutaway: "이온 밀 챔버 절개도", close: "닫기",
       aisle: "이온 밀 공정 통로", now: "현재", empty: "조건에 맞는 모듈이 없습니다.",
       detected: "감지", risk: "위험 점수",
       queueCount: (shown, total) => `모듈 ${shown} / ${total}개`,
-      mapCount: (tools, modules) => `설비 ${tools}대 · 모듈 ${modules}개 · 숫자는 데모 위험 점수(0–1)`,
-      chartDescription: (id, pressure) => `${id} 최근 24시간 냉각 압력 추이, 현재 ${pressure} 시그마`,
-      issues: { normal: "냉각 압력 정상", hold: "냉각 압력 데이터 부족", "low-pressure": "냉각 압력 저하", "high-pressure": "냉각 압력 상승", "helium-leak": "헬륨 누설 의심" },
+      mapCount: (tools, modules) => `설비 ${tools}대 · 모듈 ${modules}개 · 숫자는 위험 확률(0–1)`,
+      chartDescription: (id, value) => `${id} 최근 24시간 냉각 손실 위험 확률, 현재 P1 ${value}`,
+      issues: { normal: "위험도 정상", hold: "비가동 · 판단 보류", "cooling-loss": "냉각 손실 위험", "low-pressure": "냉각 압력 저하", "high-pressure": "냉각 압력 상승", "helium-leak": "헬륨 누설 의심" },
       notes: {
-        normal: "현재 냉각 압력이 같은 레시피·스텝의 정상 범위에 있습니다.",
-        hold: "냉각 압력 표본이 부족합니다. 센서 데이터 수집 상태를 확인하세요.",
+        normal: "예측 위험도가 경보 임계값 아래입니다.",
+        hold: "마지막 식각 후 30분 이상 비가동이라 모델 판단을 보류합니다.",
+        "cooling-loss": "모델이 냉각 손실 위험을 예측해 경보가 활성 상태입니다.",
         "low-pressure": "냉각 압력이 하한 점검 임계값을 벗어났습니다. 냉각 회로의 압력 센서를 우선 확인하세요.",
         "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다. 추이를 관찰하고 냉각 펌프를 확인하세요.",
         "helium-leak": "냉각 압력은 정상 범위입니다. 헬륨 누설 의심 신호가 발생해 밀봉 링을 확인해야 합니다.",
@@ -35,27 +36,28 @@
       skip: "Skip to content", brand: "Maintenance Team", navigation: "Maintenance navigation",
       demoMaintainer: "Maintainer", logout: "Log out", queue: "Equipment List",
       layout: "Equipment Layout", heading: "Equipment Maintenance",
-      demo: "Demo data", timeWindow: "Last 24 hours", theme: "Display theme",
+      demo: "Test data", timeWindow: "Last 24 hours", theme: "Display theme",
       themeLight: "Light theme", themeDark: "Dark theme",
       loading: "Loading maintenance data.", loadError: "Maintenance data could not be loaded. Refresh the page to try again.",
       summary: "Inspection summary", priority: "Priority", priorityHint: "Inspection threshold crossed",
       watch: "Watch", watchHint: "Trend monitoring needed", progress: "In Progress",
-      progressHint: "Maintenance underway", hold: "On Hold", holdHint: "Insufficient sensor data",
+      progressHint: "Maintenance underway", hold: "On Hold", holdHint: "Idle for 30+ minutes",
       waiting: "Awaiting action", workspace: "Inspection queue and equipment layout", views: "Equipment views",
       search: "Search tool or module ID", filters: "Filter by inspection status", all: "All",
       mapScroll: "Scrollable equipment map", legend: "Equipment status key", normal: "Normal",
-      pressure: "Cooling pressure deviation", trend: "24-hour pressure trend", normalRange: "Normal range",
-      watchLimit: "Watch threshold", priorityLimit: "Inspection threshold",
-      component: "Component to inspect", openCutaway: "Open cutaway", cutaway: "Ion Mill Chamber Cutaway", close: "Close",
+      pressure: "6h cooling-loss probability (P1)", trend: "24-hour risk trend", normalRange: "Below P1 threshold",
+      watchLimit: "P2 threshold", priorityLimit: "P1 threshold",
+      component: "Likely cause", openCutaway: "Open cutaway", cutaway: "Ion Mill Chamber Cutaway", close: "Close",
       aisle: "Ion mill bay aisle", now: "Now", empty: "No modules match these filters.",
       detected: "Detected", risk: "Risk score",
       queueCount: (shown, total) => `${shown} of ${total} modules`,
-      mapCount: (tools, modules) => `${tools} tools · ${modules} modules · Numbers show demo risk scores (0–1)`,
-      chartDescription: (id, pressure) => `${id} cooling pressure over the last 24 hours, currently ${pressure} sigma`,
-      issues: { normal: "Cooling pressure normal", hold: "Insufficient pressure data", "low-pressure": "Low cooling pressure", "high-pressure": "High cooling pressure", "helium-leak": "Suspected helium leak" },
+      mapCount: (tools, modules) => `${tools} tools · ${modules} modules · Numbers show risk probability (0–1)`,
+      chartDescription: (id, value) => `${id} cooling-loss risk over the last 24 hours, currently P1 ${value}`,
+      issues: { normal: "Risk normal", hold: "Idle · assessment pending", "cooling-loss": "Cooling loss risk", "low-pressure": "Low cooling pressure", "high-pressure": "High cooling pressure", "helium-leak": "Suspected helium leak" },
       notes: {
-        normal: "Cooling pressure is within the normal range for this recipe and step.",
-        hold: "Cooling pressure samples are missing. Check sensor data collection.",
+        normal: "Predicted risk is below the alarm thresholds.",
+        hold: "Idle for 30+ minutes since the last etch, so the model withholds judgment.",
+        "cooling-loss": "The model predicts cooling-loss risk and an alarm is active.",
         "low-pressure": "Cooling pressure fell below the lower inspection threshold. Check the cooling circuit pressure sensor first.",
         "high-pressure": "Cooling pressure crossed the upper watch threshold. Monitor the trend and check the cooling pump.",
         "helium-leak": "Cooling pressure is in range. Inspect the sealing ring for a suspected helium leak.",
@@ -217,51 +219,57 @@
     });
   }
 
-  function renderChart(record) {
+  // 위험도 추이 (core /api/tools/{id}/predictions) · 알람 원인 (core /api/alarms/{id})
+  const trendCache = new Map();
+  const alarmCache = new Map();
+  const cached = (cache, key, url) => {
+    if (!cache.has(key)) {
+      cache.set(key, fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+    }
+    return cache.get(key);
+  };
+  const pct = (v, d = 1) => (v == null ? "–" : `${(v * 100).toFixed(d)}%`);
+
+  async function renderChart(record) {
     const chart = byId("pressure-chart");
-    const { normal, watch, priority } = demoPressureLimits;
-    const upper = record.fault === "high-pressure";
-    const sign = upper ? 1 : -1;
-    const lowerBound = upper ? -1 : -3;
-    const upperBound = upper ? 3 : 1;
-    const left = 33;
-    const right = 456;
-    const top = 14;
-    const bottom = 161;
-    const y = (value) => bottom - (value - lowerBound) / (upperBound - lowerBound) * (bottom - top);
-    const x = (fraction) => left + fraction * (right - left);
-    const line = (value, className) => `<line class="${className}" x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}"/>`;
-    const ticks = Array.from({ length: 5 }, (_, index) => {
-      const value = upperBound - index;
-      return `${line(value, "grid-line")}<text x="23" y="${y(value) + 4}" text-anchor="end">${value}</text>`;
-    });
-    const times = ["−24 h", "−18 h", "−12 h", "−6 h", copy("now")];
-    const timesMarkup = times.map((label, index) => {
-      const anchor = index === 0 ? "start" : index === times.length - 1 ? "end" : "middle";
-      return `<text x="${x(index / (times.length - 1))}" y="187" text-anchor="${anchor}">${label}</text>`;
-    });
-    const points = record.series.map((value, index) => {
-      return `${x(index / (record.series.length - 1)).toFixed(1)},${y(value).toFixed(1)}`;
-    }).join(" ");
-    chart.innerHTML = `
-      <rect class="normal-band" x="${left}" y="${y(normal)}" width="${right - left}" height="${y(-normal) - y(normal)}"/>
-      ${ticks.join("")}
-      ${line(watch * sign, "watch-line")}
-      ${line(priority * sign, "priority-line")}
-      <polyline class="trend-line" points="${points}"/>
-      <circle class="trend-end" cx="${right}" cy="${y(record.pressure)}" r="4"/>
-      ${timesMarkup.join("")}`;
-    chart.setAttribute("aria-label", copy("chartDescription")(record.id, pressureText(record.pressure)));
-    byId("watch-value").textContent = `${pressureText(watch * sign)} σ`;
-    byId("priority-value").textContent = `${pressureText(priority * sign)} σ`;
+    const minutes = replay?.minutes() ?? null;
+    const query = minutes === null ? "" : `&replay_minutes=${minutes}`;
+    const trend = await cached(trendCache, `${record.id}:${minutes}`,
+      `/api/tools/${encodeURIComponent(record.id)}/predictions?hours=24${query}`);
+    if (selected !== record) return;
+    if (!trend) { chart.innerHTML = ""; return; }
+    chart.innerHTML = riskTrendMarkup(trend, { width: 470, height: 199, left: 40, right: 456, top: 14, bottom: 161 }, copy("now"));
+    const last = trend.points.at(-1);
+    chart.setAttribute("aria-label", copy("chartDescription")(record.id, pct(last?.p1, 0)));
+    byId("watch-value").textContent = pct(trend.thr_p2);
+    byId("priority-value").textContent = pct(trend.thr_p1);
+    byId("normal-value").textContent = `< ${pct(trend.thr_p1)}`;
+  }
+
+  async function renderComponent(record) {
+    const card = byId("inspection-component");
+    const alarmId = record.alarm?.alarm_id;
+    card.hidden = true;
+    record.cutaway = null;
+    if (!alarmId) return;
+    const data = await cached(alarmCache, alarmId, `/api/alarms/${alarmId}`);
+    if (selected !== record || !data) return;
+    const risky = data.subsystems.filter((s) => s.risk_share_pct > 0);
+    const top = risky[0];
+    if (!top) return;
+    const sensorTop = risky.find((s) => s.group === "sensor") ?? top;
+    record.cutaway = { part: SUBSYSTEM_PART[sensorTop.subsystem] ?? "sensor", subsystem: sensorTop.subsystem };
+    byId("component-value").textContent = `${top.subsystem} · ${top.risk_share_pct.toFixed(1)}%`;
+    const note = copy("notes")["cooling-loss"];
+    byId("module-note").textContent = top.top_action ? `${note} → ${top.top_action}` : note;
+    card.hidden = false;
   }
 
   function renderDetails() {
     const record = selected;
     const key = recordKey(record);
     const severity = byId("severity-badge");
-    const hasReading = Number.isFinite(record.pressure);
-    const component = copy("components")[record.fault];
+    const live = record.p1_prob !== undefined;
 
     byId("module-heading").textContent = record.id;
     severity.dataset.tone = record.status;
@@ -269,15 +277,20 @@
     const workLink = document.querySelector("[data-equipment-work]");
     workLink.hidden = !record.fault;
     workLink.href = `/maintenance-work?module=${encodeURIComponent(record.id)}`;
-    byId("module-issue").textContent = copy("issues")[key];
+    byId("module-issue").textContent = copy("issues")[key] ?? key;
     byId("pressure-reading").dataset.tone = record.status;
-    byId("pressure-value").textContent = hasReading ? pressureText(record.pressure) : "–";
-    byId("pressure-unit").hidden = !hasReading;
-    byId("maintenance-graph").hidden = !hasReading;
-    if (hasReading) renderChart(record);
-    byId("module-note").textContent = copy("notes")[key];
-    byId("inspection-component").hidden = !component;
-    byId("component-value").textContent = component ?? "";
+    byId("pressure-value").textContent = live ? pct(record.p1_prob) : "–";
+    const unit = byId("pressure-unit");
+    unit.hidden = !live || record.p2_prob == null;
+    unit.textContent = ` · 24h ${pct(record.p2_prob)}`;
+    byId("maintenance-graph").hidden = !live;
+    byId("module-note").textContent = copy("notes")[key] ?? "";
+    if (live) {
+      renderChart(record);
+      renderComponent(record);
+    } else {
+      byId("inspection-component").hidden = true;
+    }
   }
 
   function setView(view) {
@@ -313,32 +326,45 @@
     byId("open-cutaway").focus();
   }
 
-  async function start() {
-    const feedback = byId("data-feedback");
-    try {
-      const response = await fetch("/api/maintenance-layout", { cache: "no-store" });
-      if (response.status === 401) {
-        location.replace("/login");
-        return;
-      }
-      if (!response.ok) throw new Error("Demo fleet unavailable");
-      const fleet = await response.json();
-      records = buildDemoModules(fleet);
-      queueRecords = [...records].sort((a, b) => (
-        statusOrder[a.status] - statusOrder[b.status] || (b.detectedAt ?? "").localeCompare(a.detectedAt ?? "")
-      ));
-      const requested = new URLSearchParams(location.search).get("module") ?? "04M02";
-      selected = records.find((record) => record.id === requested) ?? queueRecords[0];
-      renderQueue();
-      renderMap();
-      renderDetails();
-      feedback.hidden = true;
-      byId("maintenance-workspace").hidden = false;
-    } catch {
-      feedback.dataset.copy = "loadError";
-      feedback.dataset.error = "";
-      feedback.textContent = copy("loadError");
-    }
+  let replay = null;
+
+  function applyFleet(fleet) {
+    const keep = selected?.id;
+    records = buildDemoModules(fleet);
+    queueRecords = [...records].sort((a, b) => (
+      statusOrder[a.status] - statusOrder[b.status] || (b.detectedAt ?? "").localeCompare(a.detectedAt ?? "")
+    ));
+    const requested = keep ?? new URLSearchParams(location.search).get("module");
+    selected = records.find((record) => record.id === requested) ?? queueRecords[0];
+    trendCache.clear();
+    const mapScroll = map.parentElement;
+    const scrollLeft = mapScroll.scrollLeft;
+    renderQueue();
+    renderMap();
+    mapScroll.scrollLeft = scrollLeft;
+    renderDetails();
+    byId("data-feedback").hidden = true;
+    byId("maintenance-workspace").hidden = false;
+  }
+
+  function start() {
+    // 재생 막대는 상단 헤더 한 줄 (모든 화면 공용). 설비 화면에서는 첫 조회도 재생 막대가 담당.
+    const equipmentView = document.documentElement.dataset.workspaceView === "equipment";
+    replay = window.wafersReplay.mount({
+      header: document.querySelector("header.workspace-header"),
+      endpoint: "/api/maintenance-layout",
+      onUpdate: equipmentView ? applyFleet : null,
+      onSelect: (id) => {
+        if (!equipmentView) {
+          location.assign(`/equipment?module=${encodeURIComponent(id)}`);
+          return;
+        }
+        selected = records.find((record) => record.id === id) ?? selected;
+        updateSelection();
+        renderDetails();
+        byId("module-details").scrollIntoView({ behavior: "smooth", block: "start" });
+      },
+    });
   }
 
   applyLanguage();
@@ -370,12 +396,12 @@
   queue.addEventListener("click", selectFrom);
   map.addEventListener("click", selectFrom);
   byId("open-cutaway").addEventListener("click", () => {
-    const component = copy("components")[selected.fault];
-    if (!component) return;
-    byId("cutaway-description").textContent = `${selected.id} · ${component}`;
+    const cutaway = selected.cutaway;
+    if (!cutaway) return;
+    byId("cutaway-description").textContent = `${selected.id} · ${cutaway.subsystem}`;
     frame = document.createElement("iframe");
     frame.title = copy("cutaway");
-    frame.src = `./ion-mill.html?${new URLSearchParams({ embed: "1", fault: selected.fault, lang: language })}`;
+    frame.src = `./ion-mill.html?${new URLSearchParams({ embed: "1", part: cutaway.part, desc: cutaway.subsystem, lang: language })}`;
     const frameContainer = byId("cutaway-frame");
     frameContainer.replaceChildren(frame);
     dialog.showModal();
@@ -401,5 +427,5 @@
     if (event.persisted) location.reload();
   });
 
-  if (document.documentElement.dataset.workspaceView === "equipment") start();
+  start();
 })();

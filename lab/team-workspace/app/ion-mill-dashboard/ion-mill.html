@@ -533,9 +533,17 @@
       "high-pressure": { key: "pump", description: "압력 과다" },
       "helium-leak": { key: "seal", description: "헬륨 누설" },
     };
-    const faultKey = new URLSearchParams(location.search).get("fault");
+    const query = new URLSearchParams(location.search);
+    const faultKey = query.get("fault");
     const embedded = document.documentElement.dataset.embedded === "true";
-    const lockedFault = embedded && Object.hasOwn(faults, faultKey) ? faults[faultKey] : null;
+    // 실데이터: 경보 원인 부위에서 정한 부품(part)과 설명(desc)으로 고정 표시
+    const partKey = query.get("part");
+    const lockedPart = parts.some((part) => part.key === partKey)
+      ? { key: partKey, description: (query.get("desc") ?? "").slice(0, 80) || "추정 원인 부위" }
+      : null;
+    const lockedFault = embedded
+      ? (lockedPart ?? (Object.hasOwn(faults, faultKey) ? faults[faultKey] : null))
+      : null;
     if (lockedFault) {
       document.documentElement.dataset.lockedFault = "true";
       if (new URLSearchParams(location.search).get("lang") === "en") {
@@ -547,7 +555,7 @@
           "helium-leak": "Suspected helium leak",
         };
         parts.forEach((part, index) => { part.name = partNames[index]; });
-        lockedFault.description = faultDescriptions[faultKey];
+        if (!lockedPart) lockedFault.description = faultDescriptions[faultKey];
         document.documentElement.lang = "en";
         document.title = "Ion Mill Chamber Cutaway";
         document.querySelector(".drawing").setAttribute("aria-label", document.title);

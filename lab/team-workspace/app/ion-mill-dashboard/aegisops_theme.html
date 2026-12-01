@@ -46,7 +46,7 @@
       </div>
 
       <div class="lab-profile p-md border-t border-border-subtle flex items-center justify-between gap-sm">
-        <span class="font-label text-label-xs text-on-surface-variant" data-i18n="labDemoOperator">Demo operator</span>
+        <span class="font-label text-label-xs text-on-surface-variant" data-i18n="labDemoOperator">Operator</span>
         <form method="post" action="/logout">
           <button type="submit" data-i18n="logout" class="lab-action">Log out</button>
         </form>
@@ -59,7 +59,7 @@
       <header class="lab-header px-xl border-b border-border-subtle bg-sidebar flex items-center justify-between gap-md shrink-0">
         <div class="flex flex-wrap items-center gap-sm">
           <h1 data-workspace-title class="font-headline text-headline-md text-on-surface">결재와 운영 현황</h1>
-          <span class="lab-badge" data-i18n="labDemoLabel">Demo data</span>
+          <span class="lab-badge" data-i18n="labDemoLabel">Test data</span>
         </div>
 
         <div class="lab-header-actions flex items-center gap-md">
@@ -100,7 +100,7 @@
       <!-- Main Dashboard Content -->
       <main class="lab-main p-xl flex flex-col gap-lg" id="overview">
         <div id="workspace-content" data-workspace-panel="workflow"></div>
-        <p data-workspace-panel="monitoring" id="lab-error" class="lab-error" role="alert" hidden>데모 데이터를 불러올 수 없습니다. 새로고침 후 다시 시도하세요.</p>
+        <p data-workspace-panel="monitoring" id="lab-error" class="lab-error" role="alert" hidden>데이터를 불러올 수 없습니다. 새로고침 후 다시 시도하세요.</p>
         <section aria-label="KPI Summary" class="lab-kpis" data-workspace-panel="equipment">
           <dl class="lab-kpi">
             <dt data-i18n="labTotalModules">Total modules</dt>
@@ -115,7 +115,7 @@
             <dd><strong class="lab-kpi-value" data-lab-count="alerts">–</strong><small id="lab-priority-summary">–</small></dd>
           </dl>
           <dl class="lab-kpi lab-kpi--delivery">
-            <dt data-i18n="labDelivery">Demo delivery rate</dt>
+            <dt data-i18n="labDelivery">Active alarms</dt>
             <dd><strong class="lab-kpi-value" id="lab-delivery-rate">–</strong><small id="lab-latency">–</small></dd>
           </dl>
         </section>
@@ -187,7 +187,7 @@
             <section class="ehp-card" aria-labelledby="equipment-heading">
               <header class="ehp-heading">
                 <h2 id="equipment-heading" data-i18n="labEquipmentHeading">설비 현황</h2>
-                <span data-i18n="demodata">데모 데이터</span>
+                <span data-i18n="demodata">테스트 데이터</span>
               </header>
               <div class="lab-module-filters" role="group" aria-label="Equipment view">
                 <button type="button" class="lab-filter" data-equipment-mode="map" aria-pressed="true" data-i18n="equipment">장비 배치도</button>
@@ -214,7 +214,7 @@
                 <li data-status="priority" data-i18n="moduleStatusPriority">우선 점검</li>
                 <li data-status="hold" data-i18n="moduleStatusHold">판단 보류</li>
               </ul>
-              <p class="ehp-score-key" data-i18n="moduleRiskScoreNote">모듈 숫자 · 데모 위험 점수(0–1)</p>
+              <p class="ehp-score-key" data-i18n="moduleRiskScoreNote">모듈 숫자 · 위험 확률(0–1)</p>
             </section>
 
             <section class="ehp-card ehp-detail" aria-labelledby="ehp-detail-title" data-status="priority">
@@ -266,6 +266,7 @@
   </div>
   <script defer src="./assets/lab-strings.js"></script>
   <script defer src="./assets/lab-fleet.js"></script>
+  <script defer src="./assets/replay.js"></script>
   <script defer src="./assets/dashboard.js"></script>
   <script defer src="./assets/workspace.js"></script>
 </body></html>

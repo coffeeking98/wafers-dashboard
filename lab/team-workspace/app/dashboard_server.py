@@ -1,14 +1,20 @@
 """Serve the role-based WAFERS preview and its synthetic fleet data."""
 import json
 import os
+import re
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from secrets import compare_digest, token_urlsafe
 from typing import Annotated, Literal
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request as UrlRequest
+from urllib.request import urlopen
 
-from fastapi import FastAPI, Form, Request
+from fastapi import FastAPI, Form, Query, Request
+from fastapi import Path as PathParam
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
@@ -49,7 +55,14 @@ work_orders = WorkOrders(DB_PATH)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    work_orders.initialize(FLEET["cases"], maintenance_id)
+    if DATA_SOURCE == "demo":
+        work_orders.initialize(FLEET["cases"], maintenance_id)
+    else:
+        # 메인 DB: 진행 중 작업지시가 없는 장비마다 최근 경보로 작업지시 생성 (멱등)
+        try:
+            core_post("/api/work-orders/sync", {"owner": maintenance_id})
+        except CoreApiError as error:
+            print(f"[warn] work order sync skipped: {error}", flush=True)
     yield
 
 
@@ -61,6 +74,93 @@ app.add_middleware(
     max_age=3600,
 )
 app.mount("/assets", StaticFiles(directory=DEMO_DIR / "assets"), name="assets")
+
+
+# 실제 데이터: wafers-core API (docs/API_DASHBOARD.md). WAFERS_DATA_SOURCE=demo 이면 demo_fleet.json 사용.
+CORE_API = os.environ.get("WAFERS_CORE_API", "http://127.0.0.1:8000").rstrip("/")
+DATA_SOURCE = os.environ.get("WAFERS_DATA_SOURCE", "core")
+
+
+class CoreApiError(RuntimeError):
+    pass
+
+
+def core_get(path: str) -> dict:
+    try:
+        with urlopen(f"{CORE_API}{path}", timeout=10) as response:
+            return json.load(response)
+    except (URLError, TimeoutError, ValueError) as error:
+        raise CoreApiError(f"core API unavailable: {path}") from error
+
+
+class CoreApiRejected(RuntimeError):
+    """core API가 4xx로 거절 (detail을 화면에 그대로 전달)."""
+
+    def __init__(self, status_code: int, detail: str):
+        super().__init__(detail)
+        self.status_code = status_code
+        self.detail = detail
+
+
+def core_post(path: str, payload: dict) -> dict:
+    request = UrlRequest(
+        f"{CORE_API}{path}",
+        data=json.dumps(payload, default=str).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            return json.load(response)
+    except HTTPError as error:
+        if 400 <= error.code < 500:
+            try:
+                detail = json.load(error).get("detail", "saveError")
+            except ValueError:
+                detail = "saveError"
+            raise CoreApiRejected(error.code, detail if isinstance(detail, str) else "saveError") from error
+        raise CoreApiError(f"core API error: {path}") from error
+    except (URLError, TimeoutError, ValueError) as error:
+        raise CoreApiError(f"core API unavailable: {path}") from error
+
+
+def live_fleet(replay_minutes: int | None = None) -> dict:
+    """core API의 /api/fleet/summary + /api/tools 를 기존 데모 응답 형태로 변환."""
+    query = "" if replay_minutes is None else "?" + urlencode({"replay_minutes": replay_minutes})
+    summary = core_get("/api/fleet/summary" + query)
+    tools = core_get("/api/tools" + query)["tools"]
+    cases = {}
+    for tool in tools:
+        alarm = tool["active_alarm"]
+        cases[tool["tool_id"]] = {
+            "status": tool["status"],
+            "fault": tool["fault"],
+            "score": tool["score"] or 0.0,
+            "pressure": None,  # 냉각압력 값은 화면에서 제거 (API_DASHBOARD.md §4)
+            "p1_prob": tool["p1_prob"],
+            "p2_prob": tool["p2_prob"],
+            "detectedAt": alarm["fired_ts"][11:16] if alarm else None,
+            "alarm": alarm,
+            "asOf": tool["as_of"],
+        }
+    return {
+        "mode": "live",
+        "modelVersion": summary["model_version"],
+        "replayMinutes": summary.get("replayMinutes"),
+        "replayMaxMinutes": summary.get("replayMaxMinutes"),
+        "toolCount": len(tools) // FLEET["modulesPerTool"],
+        "modulesPerTool": FLEET["modulesPerTool"],
+        "total": summary["total"],
+        "monitored": summary["monitored"],
+        "counts": summary["counts"],
+        "activeAlarms": summary["activeAlarms"],
+        "alarmsLast24h": summary["alarmsLast24h"],
+        "cases": cases,
+    }
+
+
+def core_unavailable() -> JSONResponse:
+    return JSONResponse({"detail": "core_api_unavailable"}, status_code=502, headers=NO_STORE)
 
 
 def demo_summary() -> dict:
@@ -85,19 +185,33 @@ def demo_summary() -> dict:
 
 @app.get("/api/demo-status")
 def demo_status() -> JSONResponse:
-    return JSONResponse(demo_summary(), headers=NO_STORE)
+    if DATA_SOURCE == "demo":
+        return JSONResponse(demo_summary(), headers=NO_STORE)
+    try:
+        fleet = live_fleet()
+    except CoreApiError:
+        return core_unavailable()
+    fleet.pop("cases")
+    return JSONResponse(fleet, headers=NO_STORE)
 
 
 def current_account(request: Request) -> Account | None:
     return accounts.get(request.session.get("user_id"))
 
 
-def fleet_layout(request: Request, role: Role) -> JSONResponse:
+def fleet_layout(request: Request, role: Role, replay_minutes: int | None = None) -> JSONResponse:
     account = current_account(request)
     if account is None:
         return JSONResponse({"detail": "Sign in required"}, status_code=401, headers=NO_STORE)
     if account.role != role:
         return JSONResponse({"detail": "Team access required"}, status_code=403, headers=NO_STORE)
+
+    # 운영·정비 설비 화면 모두 실데이터 (WAFERS_DATA_SOURCE=demo 일 때만 demo_fleet.json)
+    if DATA_SOURCE != "demo":
+        try:
+            return JSONResponse(live_fleet(replay_minutes), headers=NO_STORE)
+        except CoreApiError:
+            return core_unavailable()
 
     cases = FLEET["cases"]
     if role == "operations":
@@ -117,13 +231,65 @@ def fleet_layout(request: Request, role: Role) -> JSONResponse:
 
 
 @app.get("/api/operations-layout")
-def operations_layout(request: Request) -> JSONResponse:
-    return fleet_layout(request, "operations")
+def operations_layout(
+    request: Request, replay_minutes: Annotated[int | None, Query(ge=0, le=10_000_000)] = None
+) -> JSONResponse:
+    return fleet_layout(request, "operations", replay_minutes)
 
 
 @app.get("/api/maintenance-layout")
-def maintenance_layout(request: Request) -> JSONResponse:
-    return fleet_layout(request, "maintenance")
+def maintenance_layout(
+    request: Request, replay_minutes: Annotated[int | None, Query(ge=0, le=10_000_000)] = None
+) -> JSONResponse:
+    return fleet_layout(request, "maintenance", replay_minutes)
+
+
+@app.get("/api/fleet/trend")
+def fleet_trend(
+    request: Request,
+    hours: Annotated[int, Query(ge=1, le=720)] = 24,
+    step_minutes: Annotated[int, Query(ge=10, le=1440)] = 60,
+    replay_minutes: Annotated[int | None, Query(ge=0, le=10_000_000)] = None,
+) -> JSONResponse:
+    if current_account(request) is None:
+        return JSONResponse({"detail": "Sign in required"}, status_code=401, headers=NO_STORE)
+    params = {"hours": hours, "step_minutes": step_minutes}
+    if replay_minutes is not None:
+        params["replay_minutes"] = replay_minutes
+    try:
+        return JSONResponse(core_get(f"/api/fleet/trend?{urlencode(params)}"), headers=NO_STORE)
+    except CoreApiError:
+        return core_unavailable()
+
+
+@app.get("/api/tools/{tool_id}/predictions")
+def tool_predictions(
+    tool_id: Annotated[str, PathParam(pattern=r"^\d{2}M\d{2}$")],
+    request: Request,
+    hours: Annotated[float, Query(gt=0, le=720)] = 24,
+    step_minutes: Annotated[int, Query(ge=10, le=1440)] = 10,
+    replay_minutes: Annotated[int | None, Query(ge=0, le=10_000_000)] = None,
+) -> JSONResponse:
+    if current_account(request) is None:
+        return JSONResponse({"detail": "Sign in required"}, status_code=401, headers=NO_STORE)
+    params = {"hours": hours, "step_minutes": step_minutes}
+    if replay_minutes is not None:
+        params["replay_minutes"] = replay_minutes
+    query = urlencode(params)
+    try:
+        return JSONResponse(core_get(f"/api/tools/{tool_id}/predictions?{query}"), headers=NO_STORE)
+    except CoreApiError:
+        return core_unavailable()
+
+
+@app.get("/api/alarms/{alarm_id}")
+def alarm_detail(alarm_id: Annotated[int, PathParam(ge=1)], request: Request) -> JSONResponse:
+    if current_account(request) is None:
+        return JSONResponse({"detail": "Sign in required"}, status_code=401, headers=NO_STORE)
+    try:
+        return JSONResponse(core_get(f"/api/alarms/{alarm_id}"), headers=NO_STORE)
+    except CoreApiError:
+        return core_unavailable()
 
 
 class WorkChange(BaseModel):
@@ -133,9 +299,33 @@ class WorkChange(BaseModel):
     scheduled_on: date | None = None
 
 
+def live_work_snapshot() -> dict:
+    """메인 DB 작업지시 + 현재 활성 경보(최근 이상 알림)."""
+    snapshot = core_get("/api/work-orders")
+    fleet = live_fleet()
+    alerts = [
+        {"module_id": module_id, "fault": case["fault"], "severity": case["status"], "time": case["detectedAt"]}
+        for module_id, case in fleet["cases"].items() if case.get("fault") and case.get("detectedAt")
+    ]
+    for order in snapshot["orders"]:
+        order["pressure"] = None
+    return {
+        **snapshot,
+        "module_total": fleet["total"],
+        "alerts": sorted(alerts, key=lambda alert: alert["time"], reverse=True),
+    }
+
+
 def workspace_data(request: Request, account: Account) -> JSONResponse:
+    if DATA_SOURCE == "demo":
+        snapshot = work_orders.snapshot(FLEET)
+    else:
+        try:
+            snapshot = live_work_snapshot()
+        except CoreApiError:
+            return core_unavailable()
     return JSONResponse({
-        **work_orders.snapshot(FLEET),
+        **snapshot,
         "role": account.role,
         "account": request.session["user_id"],
         "token": request.session["workflow_token"],
@@ -159,13 +349,28 @@ def change_work_order(module_id: str, change: WorkChange, request: Request) -> J
     expected_token = request.session.get("workflow_token", "")
     if not expected_token or not compare_digest(token.encode(), expected_token.encode()):
         return JSONResponse({"detail": "invalid_token"}, status_code=403, headers=NO_STORE)
+    if DATA_SOURCE == "demo":
+        try:
+            work_orders.transition(
+                module_id, change.action, request.session["user_id"], account.role,
+                change.version, change.note, change.scheduled_on,
+            )
+        except WorkOrderError as error:
+            return JSONResponse({"detail": str(error)}, status_code=error.status_code, headers=NO_STORE)
+        return workspace_data(request, account)
+    if not re.fullmatch(r"\d{2}M\d{2}", module_id):
+        return JSONResponse({"detail": "order_missing"}, status_code=404, headers=NO_STORE)
     try:
-        work_orders.transition(
-            module_id, change.action, request.session["user_id"], account.role,
-            change.version, change.note, change.scheduled_on,
-        )
-    except WorkOrderError as error:
-        return JSONResponse({"detail": str(error)}, status_code=error.status_code, headers=NO_STORE)
+        # actor/role은 브라우저 입력이 아니라 서버 세션 값으로 전달
+        core_post(f"/api/work-orders/{module_id}/transition", {
+            **change.model_dump(),
+            "actor": request.session["user_id"],
+            "role": account.role,
+        })
+    except CoreApiRejected as error:
+        return JSONResponse({"detail": error.detail}, status_code=error.status_code, headers=NO_STORE)
+    except CoreApiError:
+        return core_unavailable()
     return workspace_data(request, account)
 
 
