@@ -13,19 +13,19 @@
       waiting: "조치 대기", workspace: "점검 목록과 장비 배치도", views: "설비 보기",
       search: "설비 또는 모듈 ID 검색", filters: "점검 상태 필터", all: "전체",
       mapScroll: "설비 배치도 스크롤 영역", legend: "장비 상태 범례", normal: "정상",
-      pressure: "6시간 내 냉각 손실 확률 (P1)", trend: "최근 24시간 위험도 추이", normalRange: "P1 임계 미만",
-      watchLimit: "P2 임계", priorityLimit: "P1 임계",
-      component: "추정 원인 부위", openCutaway: "절개도 열기", cutaway: "이온 밀 챔버 절개도", close: "닫기",
+      pressure: "6시간 안에 냉각 고장이 날 확률", trend: "최근 24시간 고장 위험 변화", normalRange: "안전 구간",
+      watchLimit: "24시간 경보선", priorityLimit: "6시간 경보선",
+      component: "의심되는 부위", openCutaway: "절개도 열기", cutaway: "이온 밀 챔버 절개도", close: "닫기",
       aisle: "이온 밀 공정 통로", now: "현재", empty: "조건에 맞는 모듈이 없습니다.",
       detected: "감지", risk: "위험 점수",
       queueCount: (shown, total) => `모듈 ${shown} / ${total}개`,
       mapCount: (tools, modules) => `설비 ${tools}대 · 모듈 ${modules}개 · 숫자는 위험 확률(0–1)`,
       chartDescription: (id, value) => `${id} 최근 24시간 냉각 손실 위험 확률, 현재 P1 ${value}`,
-      issues: { normal: "위험도 정상", hold: "비가동 · 판단 보류", "cooling-loss": "냉각 손실 위험", "low-pressure": "냉각 압력 저하", "high-pressure": "냉각 압력 상승", "helium-leak": "헬륨 누설 의심" },
+      issues: { normal: "위험도 정상", hold: "비가동 · 판단 보류", "cooling-loss": "냉각 고장 위험", "low-pressure": "냉각 압력 저하", "high-pressure": "냉각 압력 상승", "helium-leak": "헬륨 누설 의심" },
       notes: {
-        normal: "예측 위험도가 경보 임계값 아래입니다.",
-        hold: "마지막 식각 후 30분 이상 비가동이라 모델 판단을 보류합니다.",
-        "cooling-loss": "모델이 냉각 손실 위험을 예측해 경보가 활성 상태입니다.",
+        normal: "위험이 낮아요. 정상 가동 중이에요.",
+        hold: "30분 넘게 가동을 멈춰서 판단을 잠시 쉬고 있어요.",
+        "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요.",
         "low-pressure": "냉각 압력이 하한 점검 임계값을 벗어났습니다. 냉각 회로의 압력 센서를 우선 확인하세요.",
         "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다. 추이를 관찰하고 냉각 펌프를 확인하세요.",
         "helium-leak": "냉각 압력은 정상 범위입니다. 헬륨 누설 의심 신호가 발생해 밀봉 링을 확인해야 합니다.",
@@ -282,9 +282,10 @@
     byId("pressure-value").textContent = live ? pct(record.p1_prob) : "–";
     const unit = byId("pressure-unit");
     unit.hidden = !live || record.p2_prob == null;
-    unit.textContent = ` · 24h ${pct(record.p2_prob)}`;
+    unit.textContent = ` · 24시간 안 ${pct(record.p2_prob)}`;
     byId("maintenance-graph").hidden = !live;
     byId("module-note").textContent = copy("notes")[key] ?? "";
+    maintenanceLog?.setTool(record.id, record.alarm?.alarm_id ?? null);
     if (live) {
       renderChart(record);
       renderComponent(record);
@@ -327,6 +328,10 @@
   }
 
   let replay = null;
+  // 정비 기록 패널 (maintenance-log.js): 설비 목록·상세 아래
+  const maintenanceLog = document.documentElement.dataset.workspaceView === "equipment"
+    ? window.wafersMaintenanceLog?.mount(byId("maintenance-main"))
+    : null;
 
   function applyFleet(fleet) {
     const keep = selected?.id;

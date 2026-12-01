@@ -4,7 +4,7 @@ import os
 import re
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from secrets import compare_digest, token_urlsafe
 from typing import Annotated, Literal
@@ -28,7 +28,8 @@ APP_DIR = Path(__file__).resolve().parent
 DEMO_DIR = APP_DIR / "ion-mill-dashboard"
 FLEET = json.loads((APP_DIR / "demo_fleet.json").read_text(encoding="utf-8"))
 Role = Literal["operations", "maintenance"]
-HOME = {"operations": "/dashboard", "maintenance": "/maintenance"}
+# 한 페이지 구성: 로그인 후 두 팀 모두 설비 화면이 첫 화면
+HOME = {"operations": "/equipment", "maintenance": "/equipment"}
 NO_STORE = {"Cache-Control": "no-store"}
 password_hasher = PasswordHash.recommended()
 
@@ -103,11 +104,15 @@ class CoreApiRejected(RuntimeError):
 
 
 def core_post(path: str, payload: dict) -> dict:
+    return core_send("POST", path, payload)
+
+
+def core_send(method: str, path: str, payload: dict | None = None) -> dict:
     request = UrlRequest(
         f"{CORE_API}{path}",
-        data=json.dumps(payload, default=str).encode(),
+        data=None if payload is None else json.dumps(payload, default=str).encode(),
         headers={"Content-Type": "application/json"},
-        method="POST",
+        method=method,
     )
     try:
         with urlopen(request, timeout=10) as response:
@@ -290,6 +295,76 @@ def alarm_detail(alarm_id: Annotated[int, PathParam(ge=1)], request: Request) ->
         return JSONResponse(core_get(f"/api/alarms/{alarm_id}"), headers=NO_STORE)
     except CoreApiError:
         return core_unavailable()
+
+
+# ── 정비 기록 (설비 화면): 저장·수정·삭제. 작성자는 로그인 세션 사용자, 변경 요청은 X-Workflow-Token 확인 ──
+class MaintenanceLogIn(BaseModel):
+    tool_id: Annotated[str, Field(pattern=r"^\d{2}M\d{2}$")]
+    alarm_id: Annotated[int | None, Field(ge=1)] = None
+    logged_at: datetime
+    log_type: Literal["depart", "arrive", "inspect", "done", "other"]
+    content: Annotated[str, Field(max_length=1000)] = ""
+
+
+def _log_guard(request: Request) -> JSONResponse | None:
+    if current_account(request) is None:
+        return JSONResponse({"detail": "sign_in"}, status_code=401, headers=NO_STORE)
+    token = request.headers.get("X-Workflow-Token", "")
+    expected = request.session.get("workflow_token", "")
+    if not expected or not compare_digest(token.encode(), expected.encode()):
+        return JSONResponse({"detail": "invalid_token"}, status_code=403, headers=NO_STORE)
+    return None
+
+
+def _core_call(method: str, path: str, payload: dict | None = None, status_code: int = 200) -> JSONResponse:
+    try:
+        return JSONResponse(core_send(method, path, payload), status_code=status_code, headers=NO_STORE)
+    except CoreApiRejected as error:
+        return JSONResponse({"detail": error.detail}, status_code=error.status_code, headers=NO_STORE)
+    except CoreApiError:
+        return core_unavailable()
+
+
+@app.get("/api/maintenance-logs")
+def list_maintenance_logs(
+    request: Request, tool_id: Annotated[str, Query(pattern=r"^\d{2}M\d{2}$")]
+) -> JSONResponse:
+    if current_account(request) is None:
+        return JSONResponse({"detail": "sign_in"}, status_code=401, headers=NO_STORE)
+    try:
+        data = core_get(f"/api/maintenance-logs?{urlencode({'tool_id': tool_id})}")
+    except CoreApiError:
+        return core_unavailable()
+    return JSONResponse(
+        {**data, "account": request.session["user_id"], "token": request.session["workflow_token"]},
+        headers=NO_STORE,
+    )
+
+
+@app.post("/api/maintenance-logs")
+def create_maintenance_log(body: MaintenanceLogIn, request: Request) -> JSONResponse:
+    if (denied := _log_guard(request)) is not None:
+        return denied
+    return _core_call("POST", "/api/maintenance-logs",
+                      {**body.model_dump(), "author": request.session["user_id"]}, status_code=201)
+
+
+@app.put("/api/maintenance-logs/{log_id}")
+def update_maintenance_log(
+    log_id: Annotated[int, PathParam(ge=1)], body: MaintenanceLogIn, request: Request
+) -> JSONResponse:
+    if (denied := _log_guard(request)) is not None:
+        return denied
+    payload = body.model_dump(include={"logged_at", "log_type", "content"})
+    return _core_call("PUT", f"/api/maintenance-logs/{log_id}",
+                      {**payload, "author": request.session["user_id"]})
+
+
+@app.delete("/api/maintenance-logs/{log_id}")
+def delete_maintenance_log(log_id: Annotated[int, PathParam(ge=1)], request: Request) -> JSONResponse:
+    if (denied := _log_guard(request)) is not None:
+        return denied
+    return _core_call("DELETE", f"/api/maintenance-logs/{log_id}")
 
 
 class WorkChange(BaseModel):

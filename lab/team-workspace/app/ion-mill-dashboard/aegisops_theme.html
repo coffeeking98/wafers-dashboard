@@ -18,6 +18,12 @@
   <link rel="stylesheet" href="./assets/compiled-tailwind.css">
   <link rel="stylesheet" href="./assets/lab-dashboard.css">
   <link rel="stylesheet" href="./assets/workspace.css">
+  <style>
+    /* 한 페이지 구성: 좌측 메뉴 숨김 (로그아웃은 상단 헤더) */
+    .lab-sidebar, .maintenance-sidebar { display: none !important; }
+    .header-logout { display: inline-flex; }
+    .header-logout button { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  </style>
 </head>
 <body class="bg-background text-on-surface font-body antialiased" data-workspace-role="operations">
   <div class="lab-shell flex bg-background text-on-surface" style="min-height: 100vh;">
@@ -87,13 +93,16 @@
           <div role="group" aria-label="화면 테마 선택" class="theme-switch">
             <button type="button" class="theme-btn" data-theme-btn="light" aria-pressed="false" title="밝은 화면">
               <span class="material-symbols-outlined text-[14px]" aria-hidden="true">light_mode</span>
-              <span>Light</span>
             </button>
             <button type="button" class="theme-btn" data-theme-btn="dark" aria-pressed="true" title="어두운 화면">
               <span class="material-symbols-outlined text-[14px]" aria-hidden="true">dark_mode</span>
-              <span>Dark</span>
             </button>
           </div>
+          <form method="post" action="/logout" class="header-logout">
+            <button type="submit" class="rounded-sm bg-panel border border-border-subtle px-md py-xs font-label text-label-md text-on-surface" title="로그아웃" aria-label="로그아웃">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+            </button>
+          </form>
         </div>
       </header>
 
@@ -267,6 +276,7 @@
   <script defer src="./assets/lab-strings.js"></script>
   <script defer src="./assets/lab-fleet.js"></script>
   <script defer src="./assets/replay.js"></script>
+  <script defer src="./assets/maintenance-log.js"></script>
   <script defer src="./assets/dashboard.js"></script>
   <script defer src="./assets/workspace.js"></script>
 </body></html>

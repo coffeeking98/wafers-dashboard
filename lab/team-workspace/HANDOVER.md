@@ -36,6 +36,7 @@ docker compose up -d --build
 # 스키마: 모델 테이블 8개 + 작업지시 테이블
 Get-Content db/sql/001_schema_plain.sql | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 Get-Content db/sql/002_work_orders.sql  | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+Get-Content db/sql/003_maintenance_logs.sql | docker compose exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 # 백필 (conda env: wafers)
 conda env create -f environment.yml
 conda run -n wafers pip install -r db/load/requirements.txt
@@ -73,6 +74,7 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 | 장비 상세 위험도 차트 | `/api/tools/{id}/predictions` (최근 24h, P1 실선·P2 점선·임계선·경보 시점) | ✅ |
 | 알람 카드 (원인 부위·권장 점검·세부 원인) | `/api/alarms/{id}` (TreeSHAP 18피처) | ✅ |
 | 정비팀 절개도 | 경보 원인 부위 → 부품 강조 (`lab-fleet.js` `SUBSYSTEM_PART`) | ✅ |
+| 정비 기록 (설비 화면, 장비 선택 시) | `/api/maintenance-logs` 저장·수정·삭제 (메인 DB `maintenance_logs`) | — |
 | 정비 업무 (작업지시·결재) | `/api/work-orders` (메인 DB `work_orders`) | ❌ (§6-1) |
 | 현황 상단 결재 카드 4개 | 작업지시 집계 | ❌ (§6-1) |
 
@@ -102,6 +104,7 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 | `api/app/work_orders.py` (신규) | 작업지시: `GET /api/work-orders`, `POST /api/work-orders/sync`, `POST /api/work-orders/{tool_id}/transition` |
 | `api/app/main.py` | 위 두 라우터 등록 |
 | `db/sql/002_work_orders.sql` (신규) | `work_orders`, `work_history` 테이블 |
+| `db/sql/003_maintenance_logs.sql`, `api/app/maintenance_logs.py` (신규) | 정비 기록 테이블·API (`GET/POST /api/maintenance-logs`, `PUT/DELETE /api/maintenance-logs/{id}`) |
 | `docs/API_DASHBOARD.md` (신규) | API 명세·결정 사항 |
 
 ### wafers-dashboard (`lab/team-workspace/`)
@@ -109,6 +112,7 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 |---|---|
 | `app/dashboard_server.py` | core API 프록시 (로그인·역할 확인), 작업지시를 메인 DB로, 서버 시작 시 작업지시 동기화 |
 | `preview.py` | `--host` 옵션 (같은 망 공유) |
+| `assets/maintenance-log.js` (신규) | 정비 기록 패널 (시간·구분·내용 저장/수정/삭제, 작성자=로그인 계정) |
 | `assets/replay.js` (신규) | 공용 재생 막대 (헤더 한 줄, sessionStorage로 메뉴 이동 시 유지, 경보 알림) |
 | `assets/dashboard.js` | 운영 화면: 실데이터, 위험도 차트, 알람 카드, 위험도 추이 차트 |
 | `assets/maintenance.js` | 정비 화면: 실데이터, 위험도 차트, 원인 부위, 절개도 연동 |
@@ -120,6 +124,7 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 ---
 
 ## 5. 결정 사항
+- 한 페이지 구성: 좌측 메뉴 숨김, 로그인 후 두 팀 모두 `/equipment`가 첫 화면 (`/dashboard`, `/maintenance-work`는 주소로만 접근).
 - 냉각 압력 값(σ) 표시 제거 → 위험 확률(P1/P2)로 대체.
 - 로그인·역할(운영/정비)은 대시보드 서버 세션 유지, core API는 내부 호출만.
 - 작업지시는 메인 DB. 작업 처리자(actor/역할)는 브라우저 값이 아니라 서버 세션 값으로 기록.
