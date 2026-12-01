@@ -6,12 +6,21 @@ async function startDashboard() {
   }
   if (!response.ok) throw new Error("Demo fleet request failed");
   const demo = await response.json();
-  const alerts = demo.counts.priority + demo.counts.watch;
-  const counts = { ...demo, alerts };
-  document.querySelectorAll("[data-lab-count]").forEach((element) => {
-    element.textContent = counts[element.dataset.labCount];
-  });
-  document.querySelector("#lab-delivery-rate").textContent = demo.deliveryPercent.toFixed(2) + "%";
+  function renderCounts() {
+    const counts = { ...demo, alerts: demo.counts.priority + demo.counts.watch };
+    document.querySelectorAll("[data-lab-count]").forEach((element) => {
+      element.textContent = counts[element.dataset.labCount];
+    });
+  }
+  renderCounts();
+  document.addEventListener("fleetupdate", renderCounts);
+  function renderAlarmKpi() {
+    document.querySelector("#lab-delivery-rate").textContent = String(demo.activeAlarms ?? 0);
+    const latency = document.querySelector("#lab-latency");
+    if (latency) latency.textContent = wafersLabCopy[wafersLab.language()].labLatency(demo.alarmsLast24h ?? 0);
+  }
+  renderAlarmKpi();
+  document.addEventListener("fleetupdate", renderAlarmKpi);
 
 (() => {
   const root = document.querySelector("#equipment-heatmap");
@@ -21,6 +30,7 @@ async function startDashboard() {
     "low-pressure": "labFaultLow",
     "high-pressure": "labFaultHigh",
     "helium-leak": "labFaultLeak",
+    "cooling-loss": "labFaultCooling",
   };
   const { normal: normalLimit, watch: watchLimit, priority: priorityLimit } = demoPressureLimits;
   const chart = find("#ehp-trend");
@@ -283,22 +293,28 @@ async function startDashboard() {
     record.button.setAttribute("aria-pressed", "true");
     detail.dataset.status = record.status;
     find("#ehp-detail-title").textContent =
-      `${record.id} · ${detailMessages.moduleDetailPressure ?? "냉각 압력"}`;
+      `${record.id} · ${detailMessages.moduleDetailPressure ?? "냉각 손실 위험도"}`;
 
     const badge = find("#ehp-detail-status");
     badge.textContent =
       detailMessages[detailStatusKeys[record.status]] ?? statuses[record.status];
     badge.dataset.status = record.status;
-    const held = record.pressure === null;
-    find("#ehp-pressure").textContent = held ? "—" : format(record.pressure);
-    find("#ehp-pressure-unit").hidden = held;
-    find("#ehp-chart-area").hidden = held;
+    // 실데이터: 큰 숫자 = P1(6h) 확률, 보조 = P2(24h) 확률
+    const pct = (value) => value == null ? "—" : (value * 100).toFixed(1) + "%";
+    find("#ehp-pressure").textContent = pct(record.p1_prob ?? null);
+    const unit = find("#ehp-pressure-unit");
+    unit.hidden = record.p2_prob == null;
+    unit.textContent = `· 24h ${pct(record.p2_prob)}`;
+    find("#ehp-chart-area").hidden = false;
+    loadTrend(record);
+    loadAlarmCard(record);
     const descriptions = {
       hold: "판단에 필요한 데이터가 부족해 압력 수치와 추이를 표시하지 않습니다.",
-      normal: "최근 24시간 냉각 압력은 데모 정상 범위 안에 있습니다.",
+      normal: "예측 위험도가 경보 임계값 아래입니다.",
       "low-pressure": "냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.",
       "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다.",
       "helium-leak": "냉각 압력은 정상 범위입니다. 별도 헬륨 누설 신호에 따른 관찰 예시입니다.",
+      "cooling-loss": "모델이 냉각 손실 위험을 예측해 경보가 활성 상태입니다.",
     };
     const noteKey = record.fault ?? record.status;
     find("#ehp-detail-note").textContent =
@@ -306,43 +322,206 @@ async function startDashboard() {
     renderTrend();
   }
 
+  // 위험도 추이: 대시보드 서버 → core API /api/tools/{id}/predictions (최근 24h, 10분 간격)
+  const trendCache = new Map();
+
+  let replay = null; // replay.js 핸들: minutes() = null(장비별 마지막 시점) 또는 재생 경과(분)
+
+  // ── 알람 카드: 활성 경보의 원인 부위·권장 조치 (core /api/alarms/{id}) ──
+  const alarmCache = new Map();
+  const alarmCard = document.createElement("div");
+  alarmCard.className = "ehp-alarm-card";
+  alarmCard.hidden = true;
+  alarmCard.style.cssText = "margin-top:12px;padding:12px 14px;border:1px solid var(--status);border-radius:10px;display:grid;gap:10px";
+  find("#ehp-detail-note").after(alarmCard);
+
+  const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  const tierLabel = {
+    P1_new: "6시간 내 냉각 손실 위험",
+    P1_escalation: "6시간 내 냉각 손실 위험 (24h 경보 중 승격)",
+    P2_new: "24시간 내 냉각 손실 위험",
+  };
+
+  async function loadAlarmCard(record) {
+    const alarmId = record.alarm?.alarm_id;
+    if (!alarmId) {
+      alarmCard.hidden = true;
+      return;
+    }
+    if (!alarmCache.has(alarmId)) {
+      alarmCache.set(alarmId, fetch(`/api/alarms/${alarmId}`, { cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null));
+    }
+    const data = await alarmCache.get(alarmId);
+    if (selected !== record || !data) return;
+    renderAlarmCard(data);
+  }
+
+  function renderAlarmCard({ alarm, subsystems, causes, parent }) {
+    const pct = (v, d = 1) => v == null ? "—" : `${(v * 100).toFixed(d)}%`;
+    const top = subsystems.filter((s) => s.risk_share_pct >= 1).slice(0, 3);
+    const risks = causes.filter((c) => c.direction === "risk").slice(0, 5);
+    const protective = causes.filter((c) => c.direction === "protective").slice(0, 2);
+    const fired = alarm.fired_ts.slice(11, 16);
+    const value = (v) => v == null ? "—" : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2);
+    alarmCard.innerHTML = `
+      <header style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap">
+        <strong>🔔 ${escapeHtml(alarm.tool_id)} · ${escapeHtml(tierLabel[alarm.alarm_tier] ?? alarm.alarm_tier)}</strong>
+        <span style="font-variant-numeric:tabular-nums">${pct(alarm.alarm_prob)} <small style="opacity:.7">/ 임계 ${pct(alarm.threshold_used)}</small></span>
+      </header>
+      <p style="margin:0;font-size:.85em;opacity:.8">발령 ${escapeHtml(fired)} · 12시간 유지${parent ? ` · 상위 경보 #${escapeHtml(parent.alarm_id)}` : ""}
+        · 판단 근거 고장이력 ${Math.round(alarm.history_abs_share_pct ?? 0)}% / 센서 ${Math.round(alarm.sensor_abs_share_pct ?? 0)}%</p>
+      <section>
+        <h3 style="margin:0 0 6px;font-size:.9em">추정 원인 부위</h3>
+        <ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px">
+          ${top.map((s) => `<li>
+            <div style="display:flex;justify-content:space-between;font-size:.9em"><span>${escapeHtml(s.subsystem)}</span><span>${s.risk_share_pct.toFixed(1)}%</span></div>
+            <div style="height:6px;border-radius:3px;background:rgb(var(--c-on-surface-muted) / .25)"><div style="height:100%;width:${Math.min(100, s.risk_share_pct)}%;border-radius:3px;background:var(--status)"></div></div>
+          </li>`).join("")}
+        </ul>
+      </section>
+      <section>
+        <h3 style="margin:0 0 6px;font-size:.9em">권장 점검</h3>
+        <ol style="margin:0;padding-left:18px;display:grid;gap:4px;font-size:.9em">
+          ${top.filter((s) => s.top_action).map((s) => `<li>${escapeHtml(s.top_action)}</li>`).join("")}
+        </ol>
+      </section>
+      <details>
+        <summary style="cursor:pointer;font-size:.9em">세부 원인 (위험 ${risks.length} · 보호 ${protective.length})</summary>
+        <table style="width:100%;margin-top:6px;font-size:.82em;border-collapse:collapse">
+          <thead><tr style="text-align:left;opacity:.7"><th>요인</th><th>값</th><th style="text-align:right">기여</th></tr></thead>
+          <tbody>
+            ${[...risks, ...protective].map((c) => `<tr>
+              <td>${c.direction === "risk" ? "▲" : "▽"} ${escapeHtml(c.feature_kr)}</td>
+              <td style="font-variant-numeric:tabular-nums">${value(c.feature_value)}</td>
+              <td style="text-align:right;font-variant-numeric:tabular-nums">${c.direction === "risk" ? "+" : "−"}${c.abs_share_pct.toFixed(1)}%</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </details>`;
+    alarmCard.hidden = false;
+  }
+
+  async function loadTrend(record) {
+    const replayMinutes = replay?.minutes() ?? null;
+    const key = `${record.id}:${replayMinutes}`;
+    if (!trendCache.has(key)) {
+      const replay = replayMinutes === null ? "" : `&replay_minutes=${replayMinutes}`;
+      trendCache.set(key, fetch(`/api/tools/${encodeURIComponent(record.id)}/predictions?hours=24${replay}`, { cache: "no-store" })
+        .then((response) => response.ok ? response.json() : null)
+        .catch(() => null));
+    }
+    const trend = await trendCache.get(key);
+    if (selected !== record) return;
+    record.trend = trend;
+    renderTrend();
+  }
+
   function renderTrend() {
-    if (!selected?.series.length) return;
+    const trend = selected?.trend;
+    if (!trend) {
+      chart.innerHTML = "";
+      return;
+    }
     const width = chart.clientWidth;
     const height = chart.clientHeight;
     if (width < 130 || height < 90) return;
 
-    const high = selected.fault === "high-pressure";
-    const direction = high ? 1 : -1;
-    const [min, max] = high ? [-1, 3] : [-3, 1];
-    const left = 25, right = width - 11, top = 10, bottom = height - 24;
-    const y = (value) => top + (max - value) / (max - min) * (bottom - top);
-    const x = (fraction) => left + (right - left) * fraction;
+    const end = Date.parse(trend.as_of);
+    const span = trend.hours * 3600 * 1000;
+    const values = trend.points.flatMap((p) => [p.p1, p.p2]).filter((v) => v != null);
+    const max = Math.min(1, Math.max(0.4, trend.thr_p2 * 1.4, ...values.map((v) => v * 1.1)));
+    const left = 34, right = width - 11, top = 10, bottom = height - 24;
+    const y = (value) => top + (max - value) / max * (bottom - top);
+    const x = (ts) => left + (right - left) * Math.max(0, Math.min(1, 1 - (end - ts) / span));
+    const pct = (value) => `${Math.round(value * 100)}%`;
 
     chart.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    chart.setAttribute("aria-label", detailMessages.labChartDescription(selected.id, format(selected.pressure)));
-    const grid = [];
-    for (let value = min; value <= max; value++) {
-      grid.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" class="ehp-grid-line"/>
-        <text x="${left - 5}" y="${y(value) + 3.5}" text-anchor="end">${format(value, 0)}</text>`);
-    }
+    const last = trend.points.at(-1);
+    chart.setAttribute("aria-label", detailMessages.labChartDescription(selected.id, last?.p1 == null ? "—" : pct(last.p1)));
 
-    const limits = [[watchLimit, "watch"], [priorityLimit, "priority"]];
+    const grid = [];
+    const stepValue = max > 0.6 ? 0.25 : 0.1;
+    for (let value = 0; value <= max + 1e-9; value += stepValue) {
+      grid.push(`<line x1="${left}" x2="${right}" y1="${y(value)}" y2="${y(value)}" class="ehp-grid-line"/>
+        <text x="${left - 5}" y="${y(value) + 3.5}" text-anchor="end">${pct(value)}</text>`);
+    }
+    // 관찰선 = P2(24h) 임계, 점검선 = P1(6h) 임계
+    const limits = [[trend.thr_p2, "watch"], [trend.thr_p1, "priority"]];
     const markers = limits.map(([limit, name]) => {
-      const level = direction * limit;
-      find(`#ehp-${name}-label`).textContent = `${format(level)} σ`;
-      return `<line x1="${left}" x2="${right}" y1="${y(level)}" y2="${y(level)}" class="ehp-limit ehp-limit-${name}"/>`;
+      find(`#ehp-${name}-label`).textContent = `${(limit * 100).toFixed(1)}%`;
+      return `<line x1="${left}" x2="${right}" y1="${y(limit)}" y2="${y(limit)}" class="ehp-limit ehp-limit-${name}"/>`;
     });
-    const labels = ["−24h", "−18h", "−12h", "−6h", detailMessages.moduleChartNow ?? "지금"].map((label, index) => {
+    const alarmMarks = trend.alarms.map((alarm) => {
+      const ax = x(Date.parse(alarm.fired_ts));
+      return `<line x1="${ax}" x2="${ax}" y1="${top}" y2="${bottom}" stroke="rgb(var(--c-accent-red))" stroke-width="1" stroke-dasharray="2 3"><title>${alarm.alarm_tier}</title></line>`;
+    });
+    const hours = trend.hours;
+    const labels = [1, 0.75, 0.5, 0.25, 0].map((fraction, index) => {
       const anchor = index === 0 ? "start" : index === 4 ? "end" : "middle";
-      return `<text x="${x(index / 4)}" y="${height - 7}" text-anchor="${anchor}">${label}</text>`;
+      const text = fraction === 0 ? (detailMessages.moduleChartNow ?? "지금") : `−${Math.round(hours * fraction)}h`;
+      return `<text x="${x(end - span * fraction)}" y="${height - 7}" text-anchor="${anchor}">${text}</text>`;
     });
-    const points = selected.series.map((value, index) =>
-      `${x(index / (selected.series.length - 1)).toFixed(2)},${y(value).toFixed(2)}`).join(" ");
-    chart.innerHTML = `<rect class="ehp-range" x="${left}" y="${y(normalLimit)}" width="${right - left}" height="${y(-normalLimit) - y(normalLimit)}"/>
-      ${grid.join("")}${markers.join("")}${labels.join("")}
-      <polyline class="ehp-trace" points="${points}"/>
-      <circle cx="${right}" cy="${y(selected.pressure)}" r="3.2" fill="var(--status)"/>`;
+    // 10분 이상 끊긴 구간은 선을 분리
+    const line = (key) => {
+      const segments = [];
+      let current = [];
+      let prev = null;
+      for (const point of trend.points) {
+        const ts = Date.parse(point.ts);
+        if (point[key] == null || (prev !== null && ts - prev > trend.step_minutes * 60 * 1000 * 1.5)) {
+          if (current.length) segments.push(current);
+          current = [];
+        }
+        if (point[key] != null) current.push(`${x(ts).toFixed(2)},${y(point[key]).toFixed(2)}`);
+        prev = ts;
+      }
+      if (current.length) segments.push(current);
+      return segments.map((segment) => segment.join(" "));
+    };
+    const p2Lines = line("p2").map((points) =>
+      `<polyline class="ehp-trace" points="${points}" style="stroke:rgb(var(--c-on-surface-muted));stroke-dasharray:4 3;opacity:.8"/>`);
+    const p1Lines = line("p1").map((points) => `<polyline class="ehp-trace" points="${points}"/>`);
+    chart.innerHTML = `<rect class="ehp-range" x="${left}" y="${y(trend.thr_p1)}" width="${right - left}" height="${y(0) - y(trend.thr_p1)}"/>
+      ${grid.join("")}${markers.join("")}${alarmMarks.join("")}${labels.join("")}
+      ${p2Lines.join("")}${p1Lines.join("")}
+      ${last?.p1 == null ? "" : `<circle cx="${x(Date.parse(last.ts))}" cy="${y(last.p1)}" r="3.2" fill="var(--status)"/>`}`;
+  }
+
+  // ── 재생(A안): 미리 계산된 예측·경보를 장비별 테스트 시작 + 경과 시간으로 재생 ──
+  function applyFleet(next) {
+    Object.assign(demo, next);
+    for (const record of records) {
+      const c = next.cases[record.id] ?? {};
+      Object.assign(record, {
+        status: c.status ?? "normal",
+        fault: c.fault ?? null,
+        score: c.score ?? 0,
+        p1_prob: c.p1_prob ?? null,
+        p2_prob: c.p2_prob ?? null,
+        alarm: c.alarm ?? null,
+        trend: null,
+      });
+      record.button.dataset.status = record.status;
+    }
+    root.querySelectorAll(".ehp-tool").forEach((tool) => {
+      const flagged = records.find((r) => r.fault && tool.contains(r.button));
+      if (flagged) tool.dataset.status = flagged.status;
+      else delete tool.dataset.status;
+    });
+    for (const [status, button] of filterButtons) {
+      button.querySelector("strong").textContent = status === "all" ? demo.total : demo.counts[status];
+    }
+    triageList.replaceChildren();
+    alertEntries.length = 0;
+    buildTriage();
+    refreshLabels();
+    refreshFilter();
+    trendCache.clear();
+    if (selected) select(selected);
+    document.dispatchEvent(new CustomEvent("fleetupdate"));
   }
 
   renderFloor();
@@ -352,11 +531,28 @@ async function startDashboard() {
   refreshLabels();
   refreshFilter();
   new ResizeObserver(renderTrend).observe(chart);
+
+  // 재생 막대: 상단 헤더 한 줄 (replay.js, 모든 화면 공용)
+  replay = window.wafersReplay.mount({
+    header: document.querySelector("header.lab-header"),
+    endpoint: "/api/operations-layout",
+    onUpdate: applyFleet,
+    onSelect: (id) => {
+      const target = records.find((r) => r.id === id);
+      if (!target) return;
+      if (document.documentElement.dataset.workspaceView !== "equipment") {
+        location.assign(`/equipment?module=${encodeURIComponent(id)}`);
+        return;
+      }
+      select(target);
+      detail.scrollIntoView({ behavior: "smooth", block: "start" });
+    },
+  });
 })();
 
 
 
-(() => {
+function renderFleetPie() {
                 const chart = document.querySelector("#fleet-status-chart");
                 const series = chart.querySelector("#fleet-status-series");
                 const description = chart.querySelector("#fleet-status-description");
@@ -412,9 +608,15 @@ async function startDashboard() {
                   ).join(", ");
                 }
 
-                document.addEventListener("dashboardlanguagechange", describeFleet);
+                if (!renderFleetPie.bound) {
+                  document.addEventListener("dashboardlanguagechange", () => renderFleetPie.describe());
+                  document.addEventListener("fleetupdate", renderFleetPie);
+                  renderFleetPie.bound = true;
+                }
+                renderFleetPie.describe = describeFleet;
                 describeFleet();
-              })();
+              }
+renderFleetPie();
 
 
 (function () {
@@ -454,24 +656,25 @@ async function startDashboard() {
         moduleStatusWatch: "Increased Monitoring",
         moduleStatusPriority: "Priority Inspection",
         moduleStatusHold: "Assessment Pending",
-        moduleRiskScoreNote: "Number on each module · Demo risk score (0–1)",
-        moduleDetailPressure: "Cooling Pressure",
-        moduleDetailDeviation: "Recent cooling pressure deviation (σ)",
-        moduleChartNormalRange: "Normal Range",
-        moduleChartWatch: "Watch",
-        moduleChartInspect: "Inspection",
+        moduleRiskScoreNote: "Number on each module · risk probability (0–1)",
+        moduleDetailPressure: "Cooling-loss Risk",
+        moduleDetailDeviation: "6h cooling-loss probability (P1)",
+        moduleChartNormalRange: "Below P1 threshold",
+        moduleChartWatch: "P2 threshold",
+        moduleChartInspect: "P1 threshold",
         moduleChartNow: "Now",
         moduleDetailNotes: {
           hold: "There is not enough data to show the pressure reading or trend.",
-          normal: "Cooling pressure stayed within the demo normal range over the last 24 hours.",
+          normal: "Predicted risk is below the alarm thresholds.",
           "low-pressure": "Cooling pressure fell below the lower inspection threshold.",
           "high-pressure": "Cooling pressure exceeded the upper watch threshold.",
           "helium-leak": "Cooling pressure is within the normal range. A separate helium leak signal triggered monitoring.",
+          "cooling-loss": "The model predicts cooling-loss risk and an alarm is active.",
         },
-        demodata: "Demo Data",
+        demodata: "Test data",
         ionmillprocessroute: "Ion-Mill-Process-Route",
-        multiSeriesTelemetryTrend: "Multi Series Telmetry Trend",
-        telemetrySummary24h: "24-hour power load, thermal index, and harmonic vibration",
+        multiSeriesTelemetryTrend: "Fleet Risk Trend", thresholdLabel: "threshold",
+        telemetrySummary24h: "Last 24 hours · fleet average / max 6h cooling-loss probability and alarms per hour",
         telemetrySummary7d: "7-day power load, thermal index, and harmonic vibration",
         telemetrySummary30d: "30-day power load, thermal index, and harmonic vibration",
         equipmentStatus: "Equipment Status",
@@ -490,9 +693,9 @@ async function startDashboard() {
         nominal: "Nominal",
         VP: "VP Operations",
         logout: "Log out",
-        load: "Load (kW)",
-        thermal: "Thermal (°C)",
-        vibration: "Vibration",
+        load: "Avg P1 risk",
+        thermal: "Max P1 risk",
+        vibration: "Alarms / h",
 
       },
       ko: {
@@ -509,24 +712,25 @@ async function startDashboard() {
         moduleStatusWatch: "관찰 강화",
         moduleStatusPriority: "우선 점검",
         moduleStatusHold: "판단 보류",
-        moduleRiskScoreNote: "모듈 숫자 · 데모 위험 점수(0–1)",
-        moduleDetailPressure: "냉각 압력",
-        moduleDetailDeviation: "최근 냉각 압력 편차(σ)",
-        moduleChartNormalRange: "정상 범위",
-        moduleChartWatch: "관찰",
-        moduleChartInspect: "점검",
+        moduleRiskScoreNote: "모듈 숫자 · 위험 확률(0–1)",
+        moduleDetailPressure: "냉각 손실 위험도",
+        moduleDetailDeviation: "6시간 내 냉각 손실 확률 (P1)",
+        moduleChartNormalRange: "P1 임계 미만",
+        moduleChartWatch: "P2 임계",
+        moduleChartInspect: "P1 임계",
         moduleChartNow: "지금",
         moduleDetailNotes: {
           hold: "판단에 필요한 데이터가 부족해 압력 수치와 추이를 표시하지 않습니다.",
-          normal: "최근 24시간 냉각 압력은 데모 정상 범위 안에 있습니다.",
+          normal: "예측 위험도가 경보 임계값 아래입니다.",
           "low-pressure": "냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.",
           "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다.",
           "helium-leak": "냉각 압력은 정상 범위입니다. 별도 헬륨 누설 신호에 따른 관찰 예시입니다.",
+          "cooling-loss": "모델이 냉각 손실 위험을 예측해 경보가 활성 상태입니다.",
         },
-        demodata: "데모 데이터",
+        demodata: "테스트 데이터",
         ionmillprocessroute: "이온 밀 공정 통로",
-        multiSeriesTelemetryTrend: "시간별 설비 계측 데이터",
-        telemetrySummary24h: "최근 24시간 전력 부하, 열 지수 및 고조파 진동",
+        multiSeriesTelemetryTrend: "설비 위험도 추이", thresholdLabel: "임계",
+        telemetrySummary24h: "최근 24시간 · 전체 설비 평균/최대 6시간 냉각 손실 확률과 시간당 경보 수",
         telemetrySummary7d: "최근 7일 전력 부하, 열 지수 및 고조파 진동",
         telemetrySummary30d: "최근 30일 전력 부하, 열 지수 및 고조파 진동",
         equipmentStatus: "설비 상태",
@@ -545,9 +749,9 @@ async function startDashboard() {
         nominal: "정상",
         VP: "운영 책임자",
         logout: "로그아웃",
-        load: "부하 (kW)",
-        thermal: "온도 (°C)",
-        vibration: "진동",
+        load: "평균 P1 위험",
+        thermal: "최대 P1 위험",
+        vibration: "시간당 경보",
 
       },
     };
@@ -558,48 +762,61 @@ async function startDashboard() {
 const telemetrySummary = document.querySelector("#telemetry-summary");
 const telemetryChart = document.querySelector("#telemetry-chart");
 
-const telemetryPeriods = {
-  "24h": { hours: 24, step: 1, ticks: [24, 18, 12, 6, 0], key: "telemetrySummary24h" },
-  "7d": { hours: 168, step: 6, ticks: [7, 5, 3, 1, 0], key: "telemetrySummary7d" },
-  "30d": { hours: 720, step: 24, ticks: [30, 20, 10, 0], key: "telemetrySummary30d" },
-};
+// 설비 위험도 추이 (실데이터): core /api/fleet/trend — 전체 설비 평균·최대 P1(6h) 확률과 시간당 경보 수
+let telemetryData = null;
+let telemetryKey = null;
 
-const telemetrySamples = Array.from({ length: 721 }, (_, hour) => [
-  69 + 9 * Math.sin(hour / 6) + 8 * Math.sin(hour / 53),
-  56 + 7 * Math.sin(hour / 9) + 6 * Math.cos(hour / 48),
-  42 + 5 * Math.cos(hour / 4) + 5 * Math.sin(hour / 27),
-]);
-
-function renderTelemetry() {
-  const { hours, step, ticks, key } = telemetryPeriods[telemetryRange?.value ?? "24h"];
-  const messages = translations[language];
-  const samples = telemetrySamples
-    .slice(-(hours + 1))
-    .filter((_, index) => index % step === 0);
-  const unit = hours === 24
-    ? (language === "ko" ? "시간" : "h")
-    : (language === "ko" ? "일" : "d");
-
-  telemetrySummary.textContent = messages[key];
-  telemetryChart.setAttribute("aria-label", messages[key]);
-
-  telemetryChart.querySelectorAll("polyline").forEach((line, series) => {
-    const points = samples.map((sample, index) => {
-      const x = 36 + 629 * index / (samples.length - 1);
-      const y = 134 - 114 * (sample[series] - 25) / 75;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    });
-    line.setAttribute("points", points.join(" "));
-  });
-
-  telemetryChart.querySelector("#telemetry-time-axis").innerHTML = ticks.map((offset) => {
-    const x = 36 + 629 * (1 - offset / ticks[0]);
-    const text = offset === 0 ? messages.moduleChartNow : `−${offset}${unit}`;
-    return `<text x="${x}" y="156">${text}</text>`;
-  }).join("");
+async function loadTelemetry() {
+  const replay = demo.replayMinutes ?? null;
+  const key = String(replay);
+  if (key === telemetryKey && telemetryData) return renderTelemetry();
+  telemetryKey = key;
+  const query = replay === null ? "" : `&replay_minutes=${replay}`;
+  try {
+    const response = await fetch(`/api/fleet/trend?hours=24&step_minutes=60${query}`, { cache: "no-store" });
+    telemetryData = response.ok ? await response.json() : null;
+  } catch {
+    telemetryData = null;
+  }
+  renderTelemetry();
 }
 
-telemetryRange?.addEventListener("change", renderTelemetry);
+function renderTelemetry() {
+  const messages = translations[language];
+  telemetrySummary.textContent = messages.telemetrySummary24h;
+  telemetryChart.setAttribute("aria-label", messages.telemetrySummary24h);
+  const data = telemetryData;
+  if (!data) return;
+  const left = 36, right = 665, top = 20, bottom = 134;
+  const points = data.points;
+  const values = points.flatMap((p) => [p.p1_max, p.p1_avg]).filter((v) => v != null);
+  const max = Math.min(1, Math.max(0.3, data.thr_p1 * 1.5, ...values.map((v) => v * 1.1)));
+  const maxAlarms = Math.max(3, ...points.map((p) => p.alarms));
+  const x = (i) => left + (right - left) * (points.length === 1 ? 1 : i / (points.length - 1));
+  const y = (v) => bottom - (bottom - top) * (v / max);
+  const pct = (v) => `${Math.round(v * 100)}%`;
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => {
+    const v = max * f;
+    return `<line x1="${left}" x2="${right}" y1="${y(v)}" y2="${y(v)}" style="stroke: rgb(var(--c-grid))" stroke-width="1"/>
+      <text x="30" y="${y(v) + 3}" text-anchor="end" style="fill: rgb(var(--c-on-surface-muted))" font-family="Source Code Pro, monospace" font-size="9">${pct(v)}</text>`;
+  }).join("");
+  const barWidth = Math.max(2, (right - left) / points.length * 0.5);
+  const bars = points.map((p, i) => p.alarms ? `<rect x="${x(i) - barWidth / 2}" y="${bottom - (bottom - top) * 0.6 * p.alarms / maxAlarms}" width="${barWidth}" height="${(bottom - top) * 0.6 * p.alarms / maxAlarms}" fill="#F59E0B" opacity=".55"><title>${p.alarms}</title></rect>` : "").join("");
+  const line = (key, color, width, dash = "") => {
+    const coords = points.map((p, i) => p[key] == null ? null : `${x(i).toFixed(1)},${y(p[key]).toFixed(1)}`).filter(Boolean);
+    return coords.length ? `<polyline fill="none" stroke="${color}" stroke-width="${width}" ${dash ? `stroke-dasharray="${dash}"` : ""} points="${coords.join(" ")}"/>` : "";
+  };
+  const thr = `<line x1="${left}" x2="${right}" y1="${y(data.thr_p1)}" y2="${y(data.thr_p1)}" stroke="#EF4444" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="${right}" y="${y(data.thr_p1) - 3}" text-anchor="end" fill="#EF4444" font-family="Source Code Pro, monospace" font-size="9">P1 ${messages.thresholdLabel} ${pct(data.thr_p1)}</text>`;
+  const unit = language === "ko" ? "시간" : "h";
+  const ticks = [24, 18, 12, 6, 0].map((h) => {
+    const xi = left + (right - left) * (1 - h / 24);
+    return `<text x="${xi}" y="156" text-anchor="middle" style="fill: rgb(var(--c-on-surface-muted))" font-family="Source Code Pro, monospace" font-size="9">${h === 0 ? messages.moduleChartNow : `−${h}${unit}`}</text>`;
+  }).join("");
+  telemetryChart.innerHTML = `${grid}${bars}${thr}${line("p1_avg", "#22C5C7", 2)}${line("p1_max", "#60A5FA", 1.75, "4 2")}<g id="telemetry-time-axis">${ticks}</g>`;
+}
+
+document.addEventListener("fleetupdate", loadTelemetry);
     function applyLanguage() {
       document.documentElement.lang = language;
       const messages = { ...translations[language], ...wafersLabCopy[language] };
@@ -614,12 +831,18 @@ telemetryRange?.addEventListener("change", renderTelemetry);
       document.querySelector("#lab-tool-summary").textContent = messages.labTools(demo.toolCount);
       document.querySelector("#lab-coverage").textContent = messages.labCoverage(Math.round(100 * demo.monitored / demo.total));
       document.querySelector("#lab-priority-summary").textContent = messages.labPriorityCount(demo.counts.priority);
-      document.querySelector("#lab-latency").textContent = messages.labLatency(demo.latencyMs);
-      renderTelemetry();
+      document.querySelector("#lab-latency").textContent = messages.labLatency(demo.alarmsLast24h ?? 0);
+      if (telemetryData) renderTelemetry(); else loadTelemetry();
       document.dispatchEvent(new CustomEvent("dashboardlanguagechange", {
         detail: messages,
       }));
     }
+
+    document.addEventListener("fleetupdate", () => {
+      const messages = { ...translations[language], ...wafersLabCopy[language] };
+      document.querySelector("#lab-coverage").textContent = messages.labCoverage(Math.round(100 * demo.monitored / demo.total));
+      document.querySelector("#lab-priority-summary").textContent = messages.labPriorityCount(demo.counts.priority);
+    });
 
     button.addEventListener("click", () => {
       language = language === "en" ? "ko" : "en";

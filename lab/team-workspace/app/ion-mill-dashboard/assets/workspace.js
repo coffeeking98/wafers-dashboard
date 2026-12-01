@@ -11,8 +11,8 @@
       urgent: "지금 처리할 설비", decisions: "검토할 요청", schedule: "확정 정비 일정",
       returns: "가동 복귀 확인", latest: "최근 이상 알림", returnedReasons: "반려 사유",
       plan: "정비 계획 · 결재", all: "전체", mine: "처리할 작업", closed: "가동 복귀",
-      due: "검토 기한", scheduled: "정비 예정일", owner: "담당 계정", pressure: "냉각 압력 편차",
-      details: "설비 상세 보기", history: "처리 이력", noHistory: "미리보기 초기 상태입니다.",
+      due: "검토 기한", scheduled: "정비 예정일", owner: "담당 계정", pressure: "경보 확률",
+      details: "설비 상세 보기", history: "처리 이력", noHistory: "처리 이력이 없습니다.",
       today: "오늘", localTime: "한국 시간", none: "해당 항목이 없습니다.", emptySelection: "작업을 선택하면 상세가 표시됩니다.",
       loading: "정비 업무 데이터를 불러오는 중입니다.", loadError: "정비 업무 데이터를 불러오지 못했습니다.",
       note: "작업 내용", decisionNote: "검토 의견 (반려 시 필수)", optionalNote: "확인 메모 (선택)",
@@ -21,10 +21,10 @@
       state_changed: "다른 변경이 반영됐습니다. 화면을 새로고침해 최신 상태를 확인하세요.",
       note_required: "작업 내용이나 반려 사유를 입력하세요.", schedule_required: "오늘 이후의 정비 예정일을 선택하세요.",
       invalid_role: "이 작업을 처리할 권한이 없습니다.", not_assigned: "담당 계정만 이 작업을 처리할 수 있습니다.",
-      faults: { "low-pressure": "냉각 압력 저하", "high-pressure": "냉각 압력 상승", "helium-leak": "헬륨 누설 의심" },
-      parts: { "low-pressure": "압력 센서", "high-pressure": "냉각 펌프", "helium-leak": "밀봉 링" },
-      part: "점검 대상", requestNotes: "요청한 조치",
-      suggested: { "low-pressure": "냉각 회로의 압력 센서를 점검합니다.", "high-pressure": "냉각 펌프와 냉각 회로를 점검합니다.", "helium-leak": "웨이퍼 냉각 회로의 밀봉 링을 점검합니다." },
+      faults: { "low-pressure": "냉각 압력 저하", "high-pressure": "냉각 압력 상승", "helium-leak": "헬륨 누설 의심", "cooling-loss": "냉각 손실 위험" },
+      parts: { "low-pressure": "압력 센서", "high-pressure": "냉각 펌프", "helium-leak": "밀봉 링", "cooling-loss": "냉각 계통" },
+      part: "추정 원인 부위", requestNotes: "요청한 조치",
+      suggested: { "low-pressure": "냉각 회로의 압력 센서를 점검합니다.", "high-pressure": "냉각 펌프와 냉각 회로를 점검합니다.", "helium-leak": "웨이퍼 냉각 회로의 밀봉 링을 점검합니다.", "cooling-loss": "냉각 계통을 점검합니다." },
     },
     en: {
       overview: "Overview", equipment: "Equipment", work: "Maintenance Work", workLink: "View maintenance work",
@@ -37,8 +37,8 @@
       urgent: "Equipment Needing Action", decisions: "Requests to Review", schedule: "Confirmed Schedule",
       returns: "Return to Service", latest: "Recent Equipment Alerts", returnedReasons: "Rejection Reasons",
       plan: "Maintenance Plans and Approvals", all: "All", mine: "Needs My Action", closed: "Closed",
-      due: "Review Due", scheduled: "Maintenance Date", owner: "Assigned Account", pressure: "Cooling Pressure Deviation",
-      details: "View equipment", history: "Work History", noHistory: "Showing the initial demo state.",
+      due: "Review Due", scheduled: "Maintenance Date", owner: "Assigned Account", pressure: "Alarm Probability",
+      details: "View equipment", history: "Work History", noHistory: "No history yet.",
       today: "Today", localTime: "Korea time", none: "No matching items.", emptySelection: "Select a work order to see its details.",
       loading: "Loading maintenance work.", loadError: "Could not load maintenance work.",
       note: "Work notes", decisionNote: "Review notes (required to reject)", optionalNote: "Confirmation note (optional)",
@@ -47,10 +47,10 @@
       state_changed: "This order was updated. Refresh the page to see the current state.",
       note_required: "Enter work notes or a reason for rejection.", schedule_required: "Choose a maintenance date on or after today.",
       invalid_role: "Your role cannot perform this action.", not_assigned: "The assigned account must perform this action.",
-      faults: { "low-pressure": "Low cooling pressure", "high-pressure": "High cooling pressure", "helium-leak": "Suspected helium leak" },
-      parts: { "low-pressure": "Pressure sensor", "high-pressure": "Cooling pump", "helium-leak": "Sealing ring" },
-      part: "Component to Inspect", requestNotes: "Requested Work",
-      suggested: { "low-pressure": "Inspect the cooling circuit pressure sensor.", "high-pressure": "Inspect the cooling pump and circuit.", "helium-leak": "Inspect the wafer cooling circuit sealing ring." },
+      faults: { "low-pressure": "Low cooling pressure", "high-pressure": "High cooling pressure", "helium-leak": "Suspected helium leak", "cooling-loss": "Cooling loss risk" },
+      parts: { "low-pressure": "Pressure sensor", "high-pressure": "Cooling pump", "helium-leak": "Sealing ring", "cooling-loss": "Cooling system" },
+      part: "Likely Cause", requestNotes: "Requested Work",
+      suggested: { "low-pressure": "Inspect the cooling circuit pressure sensor.", "high-pressure": "Inspect the cooling pump and circuit.", "helium-leak": "Inspect the wafer cooling circuit sealing ring.", "cooling-loss": "Inspect the cooling system." },
     },
   };
 
@@ -196,9 +196,12 @@
   function orderDetail(order) {
     if (!order) return `<aside class="ws-panel ws-empty">${t("emptySelection")}</aside>`;
     const log = state.history.filter(event => event.module_id === order.module_id);
-    const requestNote = log.find(event => event.action === "submit")?.note ?? labels().suggested[order.fault];
+    // 실데이터: 원인 부위·권장 조치는 경보 TreeSHAP 상위 위험 요인 (order.top_subsystem / top_action)
+    const requestNote = log.find(event => event.action === "submit")?.note ?? order.top_action ?? labels().suggested[order.fault];
     const lastRejection = order.status === "rejected" ? log.find(event => event.action === "reject") : null;
-    const pressure = order.pressure === null ? "–" : `${order.pressure.toFixed(2).replace("-", "−")} σ`;
+    const pressure = order.alarm_prob != null
+      ? `${(order.alarm_prob * 100).toFixed(1)}%${order.threshold_used != null ? ` / ${(order.threshold_used * 100).toFixed(1)}%` : ""}`
+      : order.pressure == null ? "–" : `${order.pressure.toFixed(2).replace("-", "−")} σ`;
     const history = log.map(event => `<li><strong>${t(event.action)}</strong>
       <span class="ws-muted"> · ${html(event.actor)} · ${html(event.at.slice(0, 16).replace("T", " "))}</span>
       ${event.note ? `<p>${html(event.note)}</p>` : ""}</li>`);
@@ -206,7 +209,7 @@
       <header class="ws-panel-head"><h2 id="ws-detail-heading" tabindex="-1"><span class="ws-id">${html(order.module_id)}</span> · ${labels().faults[order.fault]}</h2>${badge(order)}</header>
       <dl class="ws-reading">
         <div><dt class="ws-muted">${t("pressure")}</dt><dd><strong data-ws-tone="${html(order.severity)}">${pressure}</strong></dd></div>
-        <div><dt class="ws-muted">${t("part")}</dt><dd>${labels().parts[order.fault]}</dd></div>
+        <div><dt class="ws-muted">${t("part")}</dt><dd>${html(order.top_subsystem ?? labels().parts[order.fault])}</dd></div>
         <div><dt class="ws-muted">${t("owner")}</dt><dd>${html(order.owner)}</dd></div>
         <div><dt class="ws-muted">${t("scheduled")}</dt><dd>${html(order.scheduled_on ?? "–")}</dd></div>
       </dl>

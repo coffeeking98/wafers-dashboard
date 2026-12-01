@@ -34,7 +34,7 @@
       <header class="workspace-header">
         <div class="workspace-title">
           <h1 data-workspace-title>오늘의 업무</h1>
-          <span class="demo-label" data-copy="demo">데모 데이터</span>
+          <span class="demo-label" data-copy="demo">테스트 데이터</span>
         </div>
         <div class="workspace-controls">
 
@@ -112,7 +112,7 @@
               <h3 data-copy="trend">최근 24시간 압력 추이</h3>
               <svg viewBox="0 0 470 199" role="img" id="pressure-chart"></svg>
               <ul class="chart-key">
-                <li><i class="key-range" aria-hidden="true"></i><span data-copy="normalRange">정상 범위</span><span>±0.60 σ</span></li>
+                <li><i class="key-range" aria-hidden="true"></i><span data-copy="normalRange">P1 임계 미만</span><span id="normal-value"></span></li>
                 <li><i class="key-watch" aria-hidden="true"></i><span data-copy="watchLimit">관찰 임계값</span><span id="watch-value"></span></li>
                 <li><i class="key-priority" aria-hidden="true"></i><span data-copy="priorityLimit">점검 임계값</span><span id="priority-value"></span></li>
               </ul>
@@ -140,6 +140,7 @@
     <div id="cutaway-frame"></div>
   </dialog>
   <script defer src="./assets/lab-fleet.js"></script>
+  <script defer src="./assets/replay.js"></script>
   <script defer src="./assets/maintenance.js"></script>
   <script defer src="./assets/workspace.js"></script>
 </body>

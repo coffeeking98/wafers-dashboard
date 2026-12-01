@@ -1,9 +1,9 @@
 (() => {
   const translations = {
     ko: {
-      loginTitle: "WAFERS — 데모 로그인",
+      loginTitle: "WAFERS — 로그인",
       loginHeading: "로그인",
-      loginDemoLabel: "데모",
+      loginDemoLabel: "TEST",
       loginIntro: "팀 계정에 맞는 대시보드가 열립니다.",
       loginError: "ID 또는 비밀번호를 확인해 주세요.",
       loginIdLabel: "계정 ID",
@@ -17,19 +17,19 @@
       loginBrandLabel: "반도체 설비 모니터링",
       loginBrandTitle: "식각 설비 운영·정비",
       loginBrandCopy: "운영팀은 전체 설비 현황을, 정비팀은 점검 대기열과 이상 부품을 확인합니다.",
-      loginStatusHeading: "데모 시스템 상태",
+      loginStatusHeading: "시스템 상태",
       loginStatusRefresh: "새로고침",
       loginStatusModules: "감시 중인 모듈",
-      loginStatusDelivery: "데모 전송률",
+      loginStatusDelivery: "활성 경보",
       loginChecking: "미리보기 서버를 확인하는 중",
       loginConnected: "미리보기 서버 응답 확인",
       loginUnavailable: "미리보기 서버 응답 없음",
-      loginFooter: "로컬 데모",
+      loginFooter: "모델 d0_unweighted_v1.0 · 테스트 구간 데이터",
     },
     en: {
-      loginTitle: "WAFERS — Demo sign-in",
+      loginTitle: "WAFERS — Sign in",
       loginHeading: "Sign in",
-      loginDemoLabel: "Demo",
+      loginDemoLabel: "TEST",
       loginIntro: "Sign in with your team account to open the operations or maintenance dashboard.",
       loginError: "Check your ID or password.",
       loginIdLabel: "Account ID",
@@ -43,14 +43,14 @@
       loginBrandLabel: "Semiconductor Equipment Monitoring",
       loginBrandTitle: "Etch Equipment Operations & Maintenance",
       loginBrandCopy: "Operations tracks the fleet. Maintenance reviews inspection priorities and affected components.",
-      loginStatusHeading: "Demo system status",
+      loginStatusHeading: "System status",
       loginStatusRefresh: "Refresh",
       loginStatusModules: "Monitored modules",
-      loginStatusDelivery: "Demo delivery rate",
+      loginStatusDelivery: "Active alarms",
       loginChecking: "Checking preview server…",
       loginConnected: "Preview server responding",
       loginUnavailable: "Preview server unavailable",
-      loginFooter: "Local demo",
+      loginFooter: "Model d0_unweighted_v1.0 · test-period data",
     },
   };
 
@@ -98,10 +98,10 @@
     updateConnection("loading");
     try {
       const response = await fetch("/api/demo-status", { cache: "no-store" });
-      if (!response.ok) throw new Error("Demo status request failed");
+      if (!response.ok) throw new Error("Status request failed");
       const summary = await response.json();
       monitored.textContent = summary.monitored + " / " + summary.total;
-      delivery.textContent = summary.deliveryPercent.toFixed(2) + "%";
+      delivery.textContent = String(summary.activeAlarms ?? "–");
       updateConnection("online");
     } catch {
       monitored.textContent = "–";
