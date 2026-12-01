@@ -13,6 +13,10 @@
       loginShowPassword: "비밀번호 보기",
       loginHidePassword: "비밀번호 숨기기",
       loginSubmit: "로그인",
+      demoSignIn: "시연 로그인",
+      demoOperations: "운영팀으로 입장",
+      demoMaintenance: "설비·정비팀으로 입장",
+      demoSignInError: "로그인 화면이 만료됐습니다. 팀을 다시 선택해 주세요.",
       loginCredentialHint: "운영·정비 테스트 계정은 미리보기 터미널에서 확인할 수 있습니다.",
       loginBrandLabel: "반도체 설비 모니터링",
       loginBrandTitle: "식각 설비 운영·정비",
@@ -39,6 +43,10 @@
       loginShowPassword: "Show password",
       loginHidePassword: "Hide password",
       loginSubmit: "Sign in",
+      demoSignIn: "Demo sign-in",
+      demoOperations: "Operations team",
+      demoMaintenance: "Maintenance team",
+      demoSignInError: "The sign-in page expired. Choose a team to try again.",
       loginCredentialHint: "Find the operations and maintenance test accounts in the preview terminal.",
       loginBrandLabel: "Semiconductor Equipment Monitoring",
       loginBrandTitle: "Etch Equipment Operations & Maintenance",
@@ -123,8 +131,9 @@
   });
   refresh.addEventListener("click", refreshStatus);
 
-  document.querySelector("#login-error").hidden =
-    new URLSearchParams(window.location.search).get("error") !== "1";
+  const query = new URLSearchParams(window.location.search);
+  document.querySelector("#login-error").hidden = query.get("error") !== "1";
+  document.querySelector("#demo-login-error").hidden = query.get("demo") !== "expired";
 
   applyLanguage();
   refreshStatus();

@@ -61,6 +61,13 @@ class WorkOrders:
                     at TEXT NOT NULL
                 );
             """)
+            # Preserve demo work when the configured maintenance account ID changes.
+            if owner != "lab-maintenance":
+                connection.execute(
+                    """UPDATE work_orders SET owner = ?, version = version + 1
+                       WHERE owner = 'lab-maintenance'""",
+                    (owner,),
+                )
             base_date = today()
             for module_id, case in cases.items():
                 if not case.get("fault"):

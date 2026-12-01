@@ -63,6 +63,57 @@
     font-size: .82rem;
 }
 
+.demo-sign-in {
+    padding: .65rem .7rem;
+    border: 1px solid #355465;
+    border-radius: 6px;
+    background: #152731;
+}
+
+.demo-sign-in h2 {
+    margin: 0 0 .4rem;
+    color: #a4e3e7;
+    font-size: .875rem;
+    font-weight: 650;
+}
+
+.demo-sign-in-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .4rem;
+}
+
+.demo-sign-in-buttons button {
+    display: flex;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: .3rem;
+    padding: .32rem .4rem;
+    border: 1px solid #517885;
+    border-radius: 4px;
+    color: #e7f8f9;
+    font-size: .875rem;
+    cursor: pointer;
+}
+
+.demo-sign-in-buttons button:hover,
+.demo-sign-in-buttons button:focus-visible {
+    background: #244752;
+    border-color: #65e1e8;
+}
+
+.demo-sign-in-buttons button:focus-visible {
+    outline: 2px solid #65e1e8;
+    outline-offset: 2px;
+}
+
+.demo-sign-in .lab-login-error { margin-bottom: .4rem; }
+
+@media (max-width: 22rem) {
+    .demo-sign-in-buttons { grid-template-columns: minmax(0, 1fr); }
+}
+
 .lab-login-status {
     padding: .85rem 1rem;
     border: 1px solid #3a4e66;

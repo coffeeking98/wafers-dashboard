@@ -9,7 +9,7 @@ from secrets import compare_digest, token_urlsafe
 from typing import Annotated, Literal
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
 from pydantic import BaseModel, Field
@@ -41,6 +41,8 @@ accounts = {
     operations_id: Account("operations", os.environ["WAFERS_ROLE_OPERATIONS_HASH"]),
     maintenance_id: Account("maintenance", os.environ["WAFERS_ROLE_MAINTENANCE_HASH"]),
 }
+DEMO_LOGIN_ENABLED = os.getenv("WAFERS_WORKSPACE_DEMO_LOGIN") == "1"
+DEMO_ACCOUNTS: dict[Role, str] = {"operations": operations_id, "maintenance": maintenance_id}
 
 WORKSPACE_PAGES = {"operations": "aegisops_theme.html", "maintenance": "maintenance.html"}
 DB_PATH = Path(os.environ.get("WAFERS_WORKSPACE_DB", str(APP_DIR.parent / ".local" / "work-orders.sqlite3")))
@@ -90,6 +92,16 @@ def demo_status() -> JSONResponse:
 
 def current_account(request: Request) -> Account | None:
     return accounts.get(request.session.get("user_id"))
+
+
+def can_use_demo_login(request: Request) -> bool:
+    loopback = {"127.0.0.1", "::1"}
+    return (
+        DEMO_LOGIN_ENABLED
+        and request.client is not None
+        and request.client.host in loopback
+        and request.url.hostname in loopback | {"localhost"}
+    )
 
 
 def fleet_layout(request: Request, role: Role) -> JSONResponse:
@@ -176,11 +188,23 @@ def login_page(request: Request) -> Response:
     if account is not None:
         return RedirectResponse(HOME[account.role], status_code=303, headers=NO_STORE)
 
-    return FileResponse(
-        DEMO_DIR / "wafers_sign_in.html",
-        media_type="text/html",
-        headers=NO_STORE,
-    )
+    page = DEMO_DIR / "wafers_sign_in.html"
+    if can_use_demo_login(request):
+        demo_token = request.session.get("demo_login_token")
+        if not demo_token:
+            demo_token = token_urlsafe(24)
+            request.session["demo_login_token"] = demo_token
+        markup = page.read_text(encoding="utf-8")
+        markup = markup.replace("data-demo-sign-in hidden", "data-demo-sign-in", 1)
+        return HTMLResponse(markup.replace("%%DEMO_LOGIN_TOKEN%%", demo_token, 1), headers=NO_STORE)
+    return FileResponse(page, media_type="text/html", headers=NO_STORE)
+
+
+def begin_session(request: Request, user_id: str) -> RedirectResponse:
+    request.session.clear()
+    request.session["user_id"] = user_id
+    request.session["workflow_token"] = token_urlsafe(24)
+    return RedirectResponse(HOME[accounts[user_id].role], status_code=303, headers=NO_STORE)
 
 
 @app.post("/login")
@@ -197,10 +221,21 @@ def sign_in(
     if account is None or not password_ok:
         return RedirectResponse("/login?error=1", status_code=303, headers=NO_STORE)
 
-    request.session.clear()
-    request.session["user_id"] = user_id
-    request.session["workflow_token"] = token_urlsafe(24)
-    return RedirectResponse(HOME[account.role], status_code=303, headers=NO_STORE)
+    return begin_session(request, user_id)
+
+
+@app.post("/demo-login")
+def demo_sign_in(
+    request: Request,
+    role: Annotated[Role, Form()],
+    demo_token: Annotated[str, Form(alias="demo-token")],
+) -> Response:
+    if not can_use_demo_login(request):
+        return Response(status_code=404, headers=NO_STORE)
+    expected_token = request.session.get("demo_login_token", "")
+    if not expected_token or not compare_digest(expected_token.encode(), demo_token.encode()):
+        return RedirectResponse("/login?demo=expired", status_code=303, headers=NO_STORE)
+    return begin_session(request, DEMO_ACCOUNTS[role])
 
 
 def private_page(request: Request, filename: str, role: Role) -> Response:

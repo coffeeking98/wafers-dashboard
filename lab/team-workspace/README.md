@@ -8,9 +8,12 @@ python preview.py
 ```
 
 [공용 로그인](http://127.0.0.1:8774/login)에서 터미널에 표시되는 계정을 사용합니다.
-운영팀 ID는 `asdf`, 설비·정비팀 ID는 `lab-maintenance`입니다.
+운영팀 ID는 `asdf`, 설비·정비팀 ID는 `qwer`입니다.
 비밀번호는 실행 시 생성됩니다. 로컬에서 값을 지정하려면 실행 전에 환경 변수
 `WAFERS_DEMO_OPERATIONS_PASSWORD`와 `WAFERS_DEMO_MAINTENANCE_PASSWORD`를 설정합니다.
+
+시연할 때는 `python preview.py --demo-login`으로 실행한 뒤 공용 로그인 화면에서
+**운영팀으로 입장** 또는 **설비·정비팀으로 입장**을 누릅니다. 다른 역할은 로그아웃 후 선택합니다.
 
 - **현황**은 역할별 데모 지표와 처리할 요청을 표시합니다.
 - **설비**는 기존 배치도와 센서 추이를 사용합니다. 절개도는 설비·정비 계정에서 엽니다.

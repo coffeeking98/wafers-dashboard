@@ -31,6 +31,24 @@
             </p>
           </div>
 
+          <section class="demo-sign-in" aria-labelledby="demo-sign-in-heading" data-demo-sign-in hidden>
+            <h2 id="demo-sign-in-heading" data-i18n="demoSignIn">Demo sign-in</h2>
+            <p id="demo-login-error" class="lab-login-error" data-i18n="demoSignInError" role="alert" hidden>
+              The sign-in page expired. Choose a team to try again.
+            </p>
+            <form class="demo-sign-in-buttons" method="post" action="/demo-login">
+              <input type="hidden" name="demo-token" value="%%DEMO_LOGIN_TOKEN%%">
+              <button type="submit" name="role" value="operations">
+                <span class="material-symbols-outlined" aria-hidden="true">monitoring</span>
+                <span data-i18n="demoOperations">Operations team</span>
+              </button>
+              <button type="submit" name="role" value="maintenance">
+                <span class="material-symbols-outlined" aria-hidden="true">precision_manufacturing</span>
+                <span data-i18n="demoMaintenance">Maintenance team</span>
+              </button>
+            </form>
+          </section>
+
           <!-- Login Form -->
           <form class="flex flex-col gap-lg" method="post" action="/login">
             <p id="login-error" class="lab-login-error" data-i18n="loginError" role="alert" hidden>Check your ID or password.</p>
