@@ -28,6 +28,7 @@ def main() -> None:
         WAFERS_ROLE_MAINTENANCE_ID="lab-maintenance",
         WAFERS_ROLE_MAINTENANCE_HASH=hasher.hash(maintenance_password),
         WAFERS_ROLE_SESSION_SECRET=token_urlsafe(32),
+        WAFERS_ROLE_QUICK_LOGIN="1" if args.host in {"127.0.0.1", "::1", "localhost"} else "0",
     )
     print(f"WAFERS team workspace: http://127.0.0.1:{args.port}/login", flush=True)
     if args.host == "0.0.0.0":

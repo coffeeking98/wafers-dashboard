@@ -15,7 +15,7 @@ from urllib.request import urlopen
 
 from fastapi import FastAPI, Form, Query, Request
 from fastapi import Path as PathParam
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pwdlib import PasswordHash
 from pydantic import BaseModel, Field
@@ -28,9 +28,11 @@ APP_DIR = Path(__file__).resolve().parent
 DEMO_DIR = APP_DIR / "ion-mill-dashboard"
 FLEET = json.loads((APP_DIR / "demo_fleet.json").read_text(encoding="utf-8"))
 Role = Literal["operations", "maintenance"]
-# 한 페이지 구성: 로그인 후 두 팀 모두 설비 화면이 첫 화면
-HOME = {"operations": "/equipment", "maintenance": "/equipment"}
+HOME = "/equipment"
 NO_STORE = {"Cache-Control": "no-store"}
+ROLE_LABELS = {"operations": "운영 계정", "maintenance": "설비 계정"}
+LOCAL_PREVIEW_HOSTS = {"127.0.0.1", "::1", "localhost"}
+QUICK_LOGIN = os.environ.get("WAFERS_ROLE_QUICK_LOGIN") == "1"
 password_hasher = PasswordHash.recommended()
 
 
@@ -49,7 +51,7 @@ accounts = {
     maintenance_id: Account("maintenance", os.environ["WAFERS_ROLE_MAINTENANCE_HASH"]),
 }
 
-WORKSPACE_PAGES = {"operations": "aegisops_theme.html", "maintenance": "maintenance.html"}
+role_user_ids = {"operations": operations_id, "maintenance": maintenance_id}
 DB_PATH = Path(os.environ.get("WAFERS_WORKSPACE_DB", str(APP_DIR.parent / ".local" / "work-orders.sqlite3")))
 work_orders = WorkOrders(DB_PATH)
 
@@ -208,7 +210,7 @@ def fleet_layout(request: Request, role: Role, replay_minutes: int | None = None
     account = current_account(request)
     if account is None:
         return JSONResponse({"detail": "Sign in required"}, status_code=401, headers=NO_STORE)
-    if account.role != role:
+    if role == "maintenance" and account.role != role:
         return JSONResponse({"detail": "Team access required"}, status_code=403, headers=NO_STORE)
 
     # 운영·정비 설비 화면 모두 실데이터 (WAFERS_DATA_SOURCE=demo 일 때만 demo_fleet.json)
@@ -452,15 +454,33 @@ def change_work_order(module_id: str, change: WorkChange, request: Request) -> J
 @app.get("/")
 @app.get("/login")
 def login_page(request: Request) -> Response:
-    account = current_account(request)
-    if account is not None:
-        return RedirectResponse(HOME[account.role], status_code=303, headers=NO_STORE)
+    if current_account(request) is not None:
+        return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
 
-    return FileResponse(
-        DEMO_DIR / "wafers_sign_in.html",
-        media_type="text/html",
+    filename = DEMO_DIR / "wafers_sign_in.html"
+    if not quick_login_allowed(request):
+        return FileResponse(filename, media_type="text/html", headers=NO_STORE)
+
+    return HTMLResponse(
+        filename.read_text(encoding="utf-8").replace('id="quick-login" hidden', 'id="quick-login"', 1),
         headers=NO_STORE,
     )
+
+
+def quick_login_allowed(request: Request) -> bool:
+    return (
+        QUICK_LOGIN
+        and request.client is not None
+        and request.client.host in LOCAL_PREVIEW_HOSTS
+        and request.url.hostname in LOCAL_PREVIEW_HOSTS
+    )
+
+
+def start_session(request: Request, user_id: str) -> RedirectResponse:
+    request.session.clear()
+    request.session["user_id"] = user_id
+    request.session["workflow_token"] = token_urlsafe(24)
+    return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
 
 
 @app.post("/login")
@@ -477,10 +497,18 @@ def sign_in(
     if account is None or not password_ok:
         return RedirectResponse("/login?error=1", status_code=303, headers=NO_STORE)
 
-    request.session.clear()
-    request.session["user_id"] = user_id
-    request.session["workflow_token"] = token_urlsafe(24)
-    return RedirectResponse(HOME[account.role], status_code=303, headers=NO_STORE)
+    return start_session(request, user_id)
+
+
+@app.post("/login/quick", include_in_schema=False)
+def quick_sign_in(request: Request, role: Annotated[Role, Form()]) -> Response:
+    if not quick_login_allowed(request):
+        return Response(status_code=404, headers=NO_STORE)
+    if request.headers.get("origin") != f"{request.url.scheme}://{request.url.netloc}":
+        return Response(status_code=403, headers=NO_STORE)
+    if current_account(request) is not None:
+        return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
+    return start_session(request, role_user_ids[role])
 
 
 def private_page(request: Request, filename: str, role: Role) -> Response:
@@ -488,18 +516,12 @@ def private_page(request: Request, filename: str, role: Role) -> Response:
     if account is None:
         return RedirectResponse("/login", status_code=303, headers=NO_STORE)
     if account.role != role:
-        return RedirectResponse(HOME[account.role], status_code=303, headers=NO_STORE)
+        return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
     return FileResponse(
         DEMO_DIR / filename,
         media_type="text/html",
         headers=NO_STORE,
     )
-
-
-@app.get("/dashboard")
-@app.get("/aegisops_theme.html", include_in_schema=False)
-def dashboard(request: Request) -> Response:
-    return private_page(request, "aegisops_theme.html", "operations")
 
 
 @app.get("/maintenance")
@@ -509,17 +531,20 @@ def maintenance_dashboard(request: Request) -> Response:
 
 @app.get("/overview")
 def overview(request: Request) -> Response:
-    account = current_account(request)
-    return RedirectResponse(HOME[account.role] if account else "/login", status_code=303, headers=NO_STORE)
+    target = HOME if current_account(request) else "/login"
+    return RedirectResponse(target, status_code=303, headers=NO_STORE)
 
 
+@app.get("/dashboard")
+@app.get("/aegisops_theme.html", include_in_schema=False)
 @app.get("/equipment")
 @app.get("/maintenance-work")
 def workspace(request: Request) -> Response:
     account = current_account(request)
     if account is None:
         return RedirectResponse("/login", status_code=303, headers=NO_STORE)
-    return private_page(request, WORKSPACE_PAGES[account.role], account.role)
+    page = (DEMO_DIR / "aegisops_theme.html").read_text(encoding="utf-8")
+    return HTMLResponse(page.replace("<!-- 로그인 역할 -->", ROLE_LABELS[account.role], 1), headers=NO_STORE)
 
 
 @app.get("/ion-mill.html")

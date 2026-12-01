@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-dashboard-language="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,11 +12,12 @@
   <style>
     /* 한 페이지 구성: 좌측 메뉴 숨김 (로그아웃은 상단 헤더) */
     .lab-sidebar, .maintenance-sidebar { display: none !important; }
+    .maintenance-shell { grid-template-columns: minmax(0, 1fr); }
     .header-logout { display: inline-flex; }
     .header-logout button { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
   </style>
 </head>
-<body class="maintenance" data-workspace-role="maintenance">
+<body class="maintenance" data-workspace-layout="maintenance">
   <a class="skip-link" href="#maintenance-main" data-copy="skip">본문으로 이동</a>
   <div class="maintenance-shell">
     <aside class="maintenance-sidebar">
@@ -48,15 +49,19 @@
             <span data-copy="timeWindow">최근 24시간</span>
           </span> -->
           
-          <button type="button" id="maintenance-language" class="control" lang="en">English</button>
-          <div class="theme-controls" role="group" aria-label="화면 테마" data-copy-aria="theme">
-            <button type="button" class="control" data-theme-choice="light" aria-pressed="false" aria-label="라이트 테마" data-copy-aria="themeLight">
-              <span class="material-symbols-outlined" aria-hidden="true">light_mode</span>
-            </button>
-            <button type="button" class="control" data-theme-choice="dark" aria-pressed="true" aria-label="다크 테마" data-copy-aria="themeDark">
-              <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span>
-            </button>
-          </div>
+          <!-- <button type="button" id="maintenance-language" class="control" lang="en">English</button> -->
+          <details class="dashboard-settings" data-dashboard-settings>
+            <summary class="dashboard-settings-trigger">설정</summary>
+            <div class="dashboard-settings-panel" role="group" aria-label="화면 테마">
+              <p class="dashboard-settings-label">화면 테마</p>
+              <button type="button" data-dashboard-theme="light" aria-pressed="false">
+                <span class="material-symbols-outlined" aria-hidden="true">light_mode</span> 밝은 화면
+              </button>
+              <button type="button" data-dashboard-theme="dark" aria-pressed="false">
+                <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span> 어두운 화면
+              </button>
+            </div>
+          </details>
           <form method="post" action="/logout" class="header-logout">
             <button class="control" type="submit" title="로그아웃" aria-label="로그아웃">
               <span class="material-symbols-outlined" aria-hidden="true">logout</span>

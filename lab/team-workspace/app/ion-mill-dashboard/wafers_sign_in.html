@@ -27,7 +27,7 @@
               </button>
             </div>
             <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant" data-i18n="loginIntro">
-              Sign in with your team account to open the operations or maintenance dashboard.
+              Sign in with your team account to open the equipment dashboard.
             </p>
           </div>
 
@@ -64,6 +64,14 @@
               <span data-design-text-token="title-sm" class="font-title text-title-sm" data-i18n="loginSubmit">Sign In</span>
               
             </button>
+          </form>
+
+          <form id="quick-login" hidden class="lab-quick-login" method="post" action="/login/quick" aria-labelledby="quick-login-heading">
+            <h2 id="quick-login-heading" data-i18n="quickLoginHeading">Quick sign-in</h2>
+            <div class="lab-quick-login-actions">
+              <button type="submit" name="role" value="operations" data-i18n="quickLoginOperations">Sign in as Operations</button>
+              <button type="submit" name="role" value="maintenance" data-i18n="quickLoginMaintenance">Sign in as Equipment</button>
+            </div>
           </form>
 
           <p class="lab-login-hint" data-i18n="loginCredentialHint">

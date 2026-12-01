@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!-- saved from url=(0068)#heatmap -->
-<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<html lang="ko" data-dashboard-language="ko"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="./assets/lab-preferences.js"></script>
-  <title data-i18n="labPageTitle">WAFERS — Operations</title>
+  <title data-i18n="labPageTitle">WAFERS — 운영팀</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- 본문/제목/숫자용 폰트: Albert Sans, Commissioner, Source Code Pro -->
@@ -21,11 +21,9 @@
   <style>
     /* 한 페이지 구성: 좌측 메뉴 숨김 (로그아웃은 상단 헤더) */
     .lab-sidebar, .maintenance-sidebar { display: none !important; }
-    .header-logout { display: inline-flex; }
-    .header-logout button { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
   </style>
 </head>
-<body class="bg-background text-on-surface font-body antialiased" data-workspace-role="operations">
+<body class="bg-background text-on-surface font-body antialiased" data-workspace-layout="operations">
   <div class="lab-shell flex bg-background text-on-surface" style="min-height: 100vh;">
     <!-- Fixed Left Sidebar -->
     <aside class="lab-sidebar shrink-0 bg-sidebar border-r border-border-subtle flex flex-col justify-between" style="height: 100vh; position: sticky; top: 0; overflow-y: auto;">
@@ -40,11 +38,11 @@
           </div>
           <div class="min-w-0">
             <div data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface leading-none">Wafers</div>
-            <div data-i18n="labOperationsTeam" class="font-label text-label-xs text-on-surface-muted mt-xs leading-none">Operations Team</div>
+            <div data-i18n="labOperationsTeam" class="font-label text-label-xs text-on-surface-muted mt-xs leading-none">운영팀</div>
           </div>
         </div>
 
-        <nav aria-label="Dashboard" class="lab-nav p-md flex flex-col gap-xs" data-workspace-nav>
+        <nav aria-label="운영 화면" class="lab-nav p-md flex flex-col gap-xs" data-workspace-nav>
           <a href="/overview" data-workspace-link="overview"><span class="material-symbols-outlined" aria-hidden="true">analytics</span><span data-workspace-label="overview">현황</span></a>
           <a href="/equipment" data-workspace-link="equipment"><span class="material-symbols-outlined" aria-hidden="true">precision_manufacturing</span><span data-workspace-label="equipment">설비</span></a>
           <a href="/maintenance-work" data-workspace-link="work"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span><span data-workspace-label="work">정비 업무</span></a>
@@ -52,9 +50,9 @@
       </div>
 
       <div class="lab-profile p-md border-t border-border-subtle flex items-center justify-between gap-sm">
-        <span class="font-label text-label-xs text-on-surface-variant" data-i18n="labDemoOperator">Operator</span>
+        <span class="font-label text-label-xs text-on-surface-variant" data-i18n="labDemoOperator">운영 담당자</span>
         <form method="post" action="/logout">
-          <button type="submit" data-i18n="logout" class="lab-action">Log out</button>
+          <button type="submit" data-i18n="logout" class="lab-action">로그아웃</button>
         </form>
       </div>
     </aside>
@@ -65,10 +63,20 @@
       <header class="lab-header px-xl border-b border-border-subtle bg-sidebar flex items-center justify-between gap-md shrink-0">
         <div class="flex flex-wrap items-center gap-sm">
           <h1 data-workspace-title class="font-headline text-headline-md text-on-surface">결재와 운영 현황</h1>
-          <span class="lab-badge" data-i18n="labDemoLabel">Test data</span>
+          <span class="lab-badge" data-i18n="labDemoLabel">테스트 데이터</span>
+          <span class="lab-badge"><!-- 로그인 역할 --></span>
+          <form method="post" action="/logout" class="header-logout">
+            <button type="submit" class="lab-action">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+                   stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                <path d="M8.5 2.5h-5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h5m-1-5.5h6m-2.5-2.5L13.5 8l-2.5 2.5"/>
+              </svg>
+              <span data-i18n="logout">로그아웃</span>
+            </button>
+          </form>
         </div>
 
-        <div class="lab-header-actions flex items-center gap-md">
+        <div class="lab-header-actions equipment-header-actions flex items-center gap-md">
           <!-- <div class="relative inline-flex items-center rounded-sm bg-panel border border-border-subtle text-on-surface">
             <span    class="material-symbols-outlined text-[16px] text-primary"    aria-hidden="true"    style="position: absolute; left: 10px; pointer-events: none;"  >date_range</span>
 
@@ -81,28 +89,38 @@
             <span    class="material-symbols-outlined text-[16px] text-on-surface-variant"    aria-hidden="true"    style="position: absolute; right: 10px; pointer-events: none;"  >
               expand_more</span>
           </div> -->
-          <button
+          <!-- <button
             id="language-toggle"
             type="button"
             class="rounded-sm bg-panel border border-border-subtle px-md py-xs font-label text-label-md text-on-surface cursor-pointer"          >
             한국어
-          </button>
+          </button> -->
 
-
-          <!-- 테마 선택: 밝은 화면 / 어두운 화면 -->
-          <div role="group" aria-label="화면 테마 선택" class="theme-switch">
-            <button type="button" class="theme-btn" data-theme-btn="light" aria-pressed="false" title="밝은 화면">
-              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">light_mode</span>
+          <div class="equipment-status-summary" data-workspace-panel="equipment" role="group" aria-label="모듈 상태 요약">
+            <button type="button" class="equipment-status-trigger" data-status-summary="watch" aria-expanded="false" aria-controls="equipment-status-popover">
+              <span data-i18n="labPieWatch">관찰</span> <strong data-status-count>–</strong>
             </button>
-            <button type="button" class="theme-btn" data-theme-btn="dark" aria-pressed="true" title="어두운 화면">
-              <span class="material-symbols-outlined text-[14px]" aria-hidden="true">dark_mode</span>
+            <button type="button" class="equipment-status-trigger" data-status-summary="priority" aria-expanded="false" aria-controls="equipment-status-popover">
+              <span data-i18n="labPiePriority">우선 점검</span> <strong data-status-count>–</strong>
             </button>
+            <section class="equipment-status-popover" id="equipment-status-popover" aria-labelledby="equipment-status-popover-title" tabindex="-1" hidden>
+              <h2 id="equipment-status-popover-title"></h2>
+              <ul id="equipment-status-modules"></ul>
+              <p id="equipment-status-empty" data-i18n="labStatusEmpty" hidden>해당 상태의 모듈이 없습니다.</p>
+            </section>
           </div>
-          <form method="post" action="/logout" class="header-logout">
-            <button type="submit" class="rounded-sm bg-panel border border-border-subtle px-md py-xs font-label text-label-md text-on-surface" title="로그아웃" aria-label="로그아웃">
-              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
-            </button>
-          </form>
+          <details class="dashboard-settings" data-dashboard-settings>
+            <summary class="dashboard-settings-trigger">설정</summary>
+            <div class="dashboard-settings-panel" role="group" aria-label="화면 테마">
+              <p class="dashboard-settings-label">화면 테마</p>
+              <button type="button" data-dashboard-theme="light" aria-pressed="false">
+                <span class="material-symbols-outlined" aria-hidden="true">light_mode</span> 밝은 화면
+              </button>
+              <button type="button" data-dashboard-theme="dark" aria-pressed="false">
+                <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span> 어두운 화면
+              </button>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -110,120 +128,45 @@
       <main class="lab-main p-xl flex flex-col gap-lg" id="overview">
         <div id="workspace-content" data-workspace-panel="workflow"></div>
         <p data-workspace-panel="monitoring" id="lab-error" class="lab-error" role="alert" hidden>데이터를 불러올 수 없습니다. 새로고침 후 다시 시도하세요.</p>
-        <section aria-label="KPI Summary" class="lab-kpis" data-workspace-panel="equipment">
+        <!-- 주요 지표를 다시 표시하려면 아래 카드 블록의 주석을 해제하세요. -->
+        <!--
+        <section aria-label="주요 지표" class="lab-kpis" data-workspace-panel="equipment">
           <dl class="lab-kpi">
-            <dt data-i18n="labTotalModules">Total modules</dt>
+            <dt data-i18n="labTotalModules">전체 모듈</dt>
             <dd><strong class="lab-kpi-value" data-lab-count="total">–</strong><small id="lab-tool-summary">–</small></dd>
           </dl>
           <dl class="lab-kpi">
-            <dt data-i18n="labMonitored">Monitored modules</dt>
+            <dt data-i18n="labMonitored">감시 중인 모듈</dt>
             <dd><strong class="lab-kpi-value" data-lab-count="monitored">–</strong><small id="lab-coverage">–</small></dd>
           </dl>
           <dl class="lab-kpi lab-kpi--alerts">
-            <dt data-i18n="labAlerts">Modules needing attention</dt>
+            <dt data-i18n="labAlerts">확인이 필요한 모듈</dt>
             <dd><strong class="lab-kpi-value" data-lab-count="alerts">–</strong><small id="lab-priority-summary">–</small></dd>
           </dl>
           <dl class="lab-kpi lab-kpi--delivery">
-            <dt data-i18n="labDelivery">Active alarms</dt>
+            <dt data-i18n="labDelivery">활성 경보</dt>
             <dd><strong class="lab-kpi-value" id="lab-delivery-rate">–</strong><small id="lab-latency">–</small></dd>
           </dl>
         </section>
-
-        <!-- Primary Analytics Row: Multi-Series Time-Series + Equipment Status Indicators -->
-        <section id="telemetry" data-workspace-panel="overview" aria-label="Telemetry &amp; Fleet Status" class="lab-analytics grid grid-cols-12 gap-lg items-stretch">
-          <!-- Multi-Series Time-Series Chart -->
-          <article class="col-span-8 bg-panel border border-border-subtle rounded-md p-lg flex flex-col gap-md">
-            <header class="flex items-center justify-between border-b border-border-subtle pb-sm">
-              <div>
-                <h3 data-design-text-token="title-sm" data-i18n="multiSeriesTelemetryTrend" class="font-title text-title-sm text-on-surface">Multi-Series Telemetry Trend</h3>
-                <p data-design-text-token="label-xs" class="font-label text-label-xs text-on-surface-variant" 	id="telemetry-summary">24-hour power load, thermal index, and harmonic vibration</p>
-              </div>
-              <div class="flex items-center gap-md">
-                <span class="inline-flex items-center gap-xs"><span class="w-2.5 h-0.5 bg-primary"></span>
-                <span data-design-text-token="label-xs" class="font-label text-label-xs text-on-surface-variant" data-i18n="load">Load (kW)</span></span>
-                <span class="inline-flex items-center gap-xs"><span class="w-2.5 h-0.5 bg-accent-blue"></span>
-                <span data-design-text-token="label-xs" class="font-label text-label-xs text-on-surface-variant" data-i18n="thermal">Thermal (°C)</span></span>
-                <span class="inline-flex items-center gap-xs"><span class="w-2.5 h-0.5 bg-accent-amber"></span>
-                <span data-design-text-token="label-xs" class="font-label text-label-xs text-on-surface-variant" data-i18n="vibration">Vibration</span></span>
-              </div>
-            </header>
-            <svg viewBox="0 0 680 175" class="w-full h-auto block" role="img" aria-label="Multi-series time-series line chart" id="telemetry-chart">
-              <g style="stroke: rgb(var(--c-grid))" stroke-width="1">
-                <line x1="36" y1="20" x2="665" y2="20"></line><line x1="36" y1="58" x2="665" y2="58"></line>
-                <line x1="36" y1="96" x2="665" y2="96"></line><line x1="36" y1="134" x2="665" y2="134"></line>
-              </g>
-              <g style="fill: rgb(var(--c-on-surface-muted))" font-family="Source Code Pro, monospace" font-size="9" text-anchor="end">
-                <text x="30" y="23">100</text><text x="30" y="61">75</text>
-                <text x="30" y="99">50</text><text x="30" y="137">25</text>
-              </g>
-              <polyline fill="none" stroke="#22C5C7" stroke-width="2" points="36,82 99,70 162,74 225,52 288,44 351,58 414,38 477,46 540,34 603,42 665,36"></polyline>
-              <polyline fill="none" stroke="#60A5FA" stroke-width="1.75" points="36,96 99,92 162,88 225,78 288,72 351,76 414,68 477,70 540,62 603,65 665,60"></polyline>
-              <polyline fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4 2" points="36,118 99,114 162,120 225,110 288,100 351,112 414,96 477,86 540,102 603,92 665,96"></polyline>
-              <g style="fill: rgb(var(--c-on-surface-muted))" font-family="Source Code Pro, monospace" font-size="9" text-anchor="middle" id="telemetry-time-axis">
-                <text x="36" y="156">00:00</text><text x="162" y="156">06:00</text>
-                <text x="288" y="156">12:00</text><text x="414" y="156">18:00</text>
-                <text x="540" y="156">21:00</text><text x="655" y="156">24:00</text>
-              </g>
-            </svg>
-          </article>
-
-          <!-- Equipment Status Indicators & Fleet Distribution -->
-          <article class="col-span-4 bg-panel border border-border-subtle rounded-md p-lg flex flex-col justify-between gap-md">
-            <header class="flex items-center justify-between border-b border-border-subtle pb-sm">
-              <div>
-                <h3 data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface" id="fleet-status-heading" data-i18n="equipmentStatus">Equipment Status</h3>
-                <p data-design-text-token="label-xs" class="font-label text-label-xs text-on-surface-variant" data-i18n="labFleetCaption">Demo module status</p>
-              </div>
-              <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary" data-i18n="labDemoLabel">Demo data</span>
-            </header>
-
-            <svg id="fleet-status-chart" viewBox="0 0 330 196" role="img"
-                 aria-labelledby="fleet-status-heading" aria-describedby="fleet-status-description"
-                 style="display: block; width: 100%; max-width: 410px; margin: auto;">
-              <desc id="fleet-status-description"></desc>
-              <g id="fleet-status-series"></g>
-            </svg>
-            <footer class="border-t border-border-subtle pt-sm font-label text-label-xs text-on-surface-variant" style="text-align: right;">
-                <span data-i18n="fleetTotalLabel">총 설비:</span>
-                <strong class="text-on-surface"><span id="fleet-status-total">–</span><span data-i18n="fleetTotalUnit">대</span></strong>
-              </footer>
-            </article>
-        </section>
+        -->
 
         <!-- Equipment Heatmap and Selected Module -->
         <section data-workspace-panel="equipment" class="equipment-heatmap" id="equipment-heatmap" aria-labelledby="equipment-heading">
           <div class="ehp-layout">
-            <section class="ehp-card" aria-labelledby="equipment-heading">
+            <section class="ehp-card ehp-map-card" aria-labelledby="equipment-heading">
               <header class="ehp-heading">
-                <h2 id="equipment-heading" data-i18n="labEquipmentHeading">설비 현황</h2>
-                <span data-i18n="demodata">테스트 데이터</span>
+                <h2 id="equipment-heading" data-i18n="labEquipmentHeading">장비 배치도</h2>
               </header>
-              <div class="lab-module-filters" role="group" aria-label="Equipment view">
-                <button type="button" class="lab-filter" data-equipment-mode="map" aria-pressed="true" data-i18n="equipment">장비 배치도</button>
-                <button type="button" class="lab-filter" data-equipment-mode="list" aria-pressed="false" data-i18n="labEquipmentList">설비 목록</button>
+              <div class="ehp-floor" role="group" aria-label="장비 배치도">
+                <ul class="ehp-tool-list" id="ehp-floor-left" role="list"></ul>
+                <ul class="ehp-tool-list" id="ehp-floor-right" role="list"></ul>
               </div>
-              <div class="lab-module-controls">
-                <div id="lab-module-filters" class="lab-module-filters" role="group" aria-label="Module status"></div>
-                <div class="lab-module-search">
-                  <input id="lab-module-search" type="search" aria-label="Find module" placeholder="Tool or module ID (04M02)" autocomplete="off">
-                  <p id="lab-module-result" class="lab-muted" role="status">–</p>
-                </div>
-              </div>
-              <div class="ehp-floor-scroll" role="region" aria-label="장비 배치도 스크롤 영역" tabindex="0">
-                <div class="ehp-floor">
-                  <div class="ehp-row" id="ehp-row-top"></div>
-                  <div class="ehp-aisle"><span data-i18n="ionmillprocessroute">이온 밀 공정 통로</span></div>
-                  <div class="ehp-row ehp-row-reversed" id="ehp-row-bottom"></div>
-                </div>
-              </div>
-              <ul class="ops-equipment-list" id="ops-equipment-list" hidden></ul>
               <ul class="ehp-status-key" aria-label="모듈 상태 범례">
                 <li data-status="normal" data-i18n="moduleStatusNormal">정상</li>
                 <li data-status="watch" data-i18n="moduleStatusWatch">관찰 강화</li>
                 <li data-status="priority" data-i18n="moduleStatusPriority">우선 점검</li>
                 <li data-status="hold" data-i18n="moduleStatusHold">판단 보류</li>
               </ul>
-              <p class="ehp-score-key" data-i18n="moduleRiskScoreNote">모듈 숫자 · 위험 확률(0–1)</p>
             </section>
 
             <section class="ehp-card ehp-detail" aria-labelledby="ehp-detail-title" data-status="priority">
@@ -257,17 +200,37 @@
                 </ul>
               </div>
               <p class="ehp-detail-note" id="ehp-detail-note">냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.</p>
+              <details class="equipment-alarm" id="equipment-alarm-details" hidden>
+                <summary>
+                  <strong data-alarm-summary></strong>
+                  <span class="equipment-alarm-show" data-i18n="labAlarmDetails">자세히 보기</span>
+                  <span class="equipment-alarm-hide" data-i18n="labAlarmCollapse">접기</span>
+                </summary>
+                <div class="equipment-alarm-body" data-alarm-body></div>
+              </details>
               <a class="equipment-work-link lab-action" data-equipment-work hidden href="/maintenance-work">정비 업무 보기</a>
             </section>
           </div>
         </section>
 
-        <section id="triage" data-workspace-panel="overview" class="lab-triage" aria-labelledby="lab-triage-title">
-          <header class="lab-triage-heading">
-            <h2 id="lab-triage-title" data-i18n="labTriageTitle">Alert Queue</h2>
-            <p id="lab-triage-summary" class="lab-muted" aria-live="polite">–</p>
+        <section class="lab-fleet-status bg-panel border border-border-subtle rounded-md p-lg flex flex-col gap-md"
+                 data-workspace-panel="overview" aria-labelledby="fleet-status-heading">
+          <header class="flex items-center justify-between border-b border-border-subtle pb-sm">
+            <div>
+              <h2 data-design-text-token="title-sm" class="font-title text-title-sm text-on-surface" id="fleet-status-heading" data-i18n="equipmentStatus">설비 상태</h2>
+              <p data-design-text-token="label-xs" class="font-label text-label-xs text-on-surface-variant" data-i18n="labFleetCaption">모듈 상태 분포</p>
+            </div>
+            <span data-design-text-token="mono-xs" class="font-mono text-mono-xs text-primary" data-i18n="labDemoLabel">테스트 데이터</span>
           </header>
-          <ul id="lab-triage-list" class="lab-triage-list"></ul>
+          <svg id="fleet-status-chart" viewBox="0 0 330 196" role="img"
+               aria-labelledby="fleet-status-heading" aria-describedby="fleet-status-description">
+            <desc id="fleet-status-description"></desc>
+            <g id="fleet-status-series"></g>
+          </svg>
+          <footer class="border-t border-border-subtle pt-sm font-label text-label-xs text-on-surface-variant" style="text-align: right;">
+            <span data-i18n="fleetTotalLabel">총 설비:</span>
+            <strong class="text-on-surface"><span id="fleet-status-total">–</span><span data-i18n="fleetTotalUnit">대</span></strong>
+          </footer>
         </section>
 
       </main>
