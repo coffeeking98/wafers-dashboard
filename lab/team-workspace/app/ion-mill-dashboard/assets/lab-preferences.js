@@ -24,6 +24,9 @@
     language: () => root.dataset.dashboardLanguage ?? (read("language") === "en" ? "en" : "ko"),
   };
   root.dataset.theme = read("theme") === "light" ? "light" : "dark";
+  const palettes = ["default", "chamber-blue", "plasma-violet", "titanium-slate"];
+  const savedPalette = read("palette");
+  root.dataset.palette = palettes.includes(savedPalette) ? savedPalette : "default";
   const views = { "/equipment": "equipment", "/maintenance-work": "work" };
   root.dataset.workspaceView = views[location.pathname] ?? "overview";
 
@@ -32,22 +35,24 @@
     if (!settings) return;
 
     const trigger = settings.querySelector("summary");
-    const themeButtons = settings.querySelectorAll("[data-dashboard-theme]");
+    for (const key of ["theme", "palette"]) {
+      const attribute = "data-dashboard-" + key;
+      const buttons = settings.querySelectorAll("[" + attribute + "]");
+      const syncSelection = () => {
+        for (const button of buttons) {
+          button.setAttribute("aria-pressed", String(button.getAttribute(attribute) === root.dataset[key]));
+        }
+      };
 
-    function syncThemeButtons() {
-      for (const button of themeButtons) {
-        button.setAttribute("aria-pressed", String(button.dataset.dashboardTheme === root.dataset.theme));
+      syncSelection();
+      for (const button of buttons) {
+        button.addEventListener("click", () => {
+          const value = button.getAttribute(attribute);
+          root.dataset[key] = value;
+          write(key, value);
+          syncSelection();
+        });
       }
-    }
-
-    syncThemeButtons();
-    for (const button of themeButtons) {
-      button.addEventListener("click", () => {
-        const theme = button.dataset.dashboardTheme;
-        root.dataset.theme = theme;
-        write("theme", theme);
-        syncThemeButtons();
-      });
     }
 
     document.addEventListener("click", (event) => {

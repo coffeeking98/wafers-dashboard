@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WAFERS — 설비·정비</title>
   <script src="./assets/lab-preferences.js"></script>
+  <link rel="stylesheet" href="./assets/theme.css">
+  <link rel="stylesheet" href="./assets/theme-palettes.css">
   <link rel="stylesheet" href="./assets/dashboard.css">
   <link rel="stylesheet" href="./assets/material-symbols.css">
   <link rel="stylesheet" href="./assets/maintenance.css">
@@ -52,7 +54,7 @@
           <!-- <button type="button" id="maintenance-language" class="control" lang="en">English</button> -->
           <details class="dashboard-settings" data-dashboard-settings>
             <summary class="dashboard-settings-trigger">설정</summary>
-            <div class="dashboard-settings-panel" role="group" aria-label="화면 테마">
+            <div class="dashboard-settings-panel" role="group" aria-label="대시보드 설정">
               <p class="dashboard-settings-label">화면 테마</p>
               <button type="button" data-dashboard-theme="light" aria-pressed="false">
                 <span class="material-symbols-outlined" aria-hidden="true">light_mode</span> 밝은 화면
@@ -60,6 +62,15 @@
               <button type="button" data-dashboard-theme="dark" aria-pressed="false">
                 <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span> 어두운 화면
               </button>
+              <details class="dashboard-palette">
+                <summary>색상 팔레트</summary>
+                <div class="dashboard-palette-options" role="group" aria-label="색상 팔레트">
+                  <button type="button" data-dashboard-palette="default" aria-pressed="false">기본 청록</button>
+                  <button type="button" data-dashboard-palette="chamber-blue" aria-pressed="false">챔버 블루</button>
+                  <button type="button" data-dashboard-palette="plasma-violet" aria-pressed="false">플라즈마 바이올렛</button>
+                  <button type="button" data-dashboard-palette="titanium-slate" aria-pressed="false">티타늄 슬레이트</button>
+                </div>
+              </details>
             </div>
           </details>
           <form method="post" action="/logout" class="header-logout">

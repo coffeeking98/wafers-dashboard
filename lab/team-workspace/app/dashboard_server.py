@@ -27,10 +27,10 @@ from .work_orders import WorkOrderError, WorkOrders
 APP_DIR = Path(__file__).resolve().parent
 DEMO_DIR = APP_DIR / "ion-mill-dashboard"
 FLEET = json.loads((APP_DIR / "demo_fleet.json").read_text(encoding="utf-8"))
-Role = Literal["operations", "maintenance"]
+Role = Literal["operations", "maintenance", "admin"]
 HOME = "/equipment"
 NO_STORE = {"Cache-Control": "no-store"}
-ROLE_LABELS = {"operations": "운영 계정", "maintenance": "설비 계정"}
+ROLE_LABELS = {"operations": "운영 계정", "maintenance": "설비 계정", "admin": "관리자 계정"}
 LOCAL_PREVIEW_HOSTS = {"127.0.0.1", "::1", "localhost"}
 QUICK_LOGIN = os.environ.get("WAFERS_ROLE_QUICK_LOGIN") == "1"
 password_hasher = PasswordHash.recommended()
@@ -51,7 +51,16 @@ accounts = {
     maintenance_id: Account("maintenance", os.environ["WAFERS_ROLE_MAINTENANCE_HASH"]),
 }
 
-role_user_ids = {"operations": operations_id, "maintenance": maintenance_id}
+admin_id = os.environ.get("WAFERS_ROLE_ADMIN_ID")
+admin_hash = os.environ.get("WAFERS_ROLE_ADMIN_HASH")
+if bool(admin_id) != bool(admin_hash):
+    raise ValueError("Configure both WAFERS_ROLE_ADMIN_ID and WAFERS_ROLE_ADMIN_HASH")
+if admin_id and admin_hash:
+    if admin_id in accounts:
+        raise ValueError("The admin account must use a distinct ID")
+    accounts[admin_id] = Account("admin", admin_hash)
+
+role_user_ids = {account.role: user_id for user_id, account in accounts.items()}
 DB_PATH = Path(os.environ.get("WAFERS_WORKSPACE_DB", str(APP_DIR.parent / ".local" / "work-orders.sqlite3")))
 work_orders = WorkOrders(DB_PATH)
 
@@ -88,9 +97,9 @@ class CoreApiError(RuntimeError):
     pass
 
 
-def core_get(path: str) -> dict:
+def core_get(path: str, timeout: int = 10) -> dict:
     try:
-        with urlopen(f"{CORE_API}{path}", timeout=10) as response:
+        with urlopen(f"{CORE_API}{path}", timeout=timeout) as response:
             return json.load(response)
     except (URLError, TimeoutError, ValueError) as error:
         raise CoreApiError(f"core API unavailable: {path}") from error
@@ -190,8 +199,24 @@ def demo_summary() -> dict:
     }
 
 
+@app.get("/api/db-status")
+def db_status() -> JSONResponse:
+    try:
+        health = core_get("/health/db", timeout=3)
+        connected = isinstance(health, dict) and health.get("database") == "connected"
+    except CoreApiError:
+        connected = False
+    return JSONResponse(
+        {"connected": connected},
+        status_code=200 if connected else 503,
+        headers=NO_STORE,
+    )
+
+
 @app.get("/api/demo-status")
-def demo_status() -> JSONResponse:
+def demo_status(request: Request) -> JSONResponse:
+    if current_account(request) is None:
+        return JSONResponse({"detail": "sign_in"}, status_code=401, headers=NO_STORE)
     if DATA_SOURCE == "demo":
         return JSONResponse(demo_summary(), headers=NO_STORE)
     try:
@@ -309,8 +334,11 @@ class MaintenanceLogIn(BaseModel):
 
 
 def _log_guard(request: Request) -> JSONResponse | None:
-    if current_account(request) is None:
+    account = current_account(request)
+    if account is None:
         return JSONResponse({"detail": "sign_in"}, status_code=401, headers=NO_STORE)
+    if account.role == "admin":
+        return JSONResponse({"detail": "invalid_role"}, status_code=403, headers=NO_STORE)
     token = request.headers.get("X-Workflow-Token", "")
     expected = request.session.get("workflow_token", "")
     if not expected or not compare_digest(token.encode(), expected.encode()):
@@ -422,6 +450,8 @@ def change_work_order(module_id: str, change: WorkChange, request: Request) -> J
     account = current_account(request)
     if account is None:
         return JSONResponse({"detail": "sign_in"}, status_code=401, headers=NO_STORE)
+    if account.role == "admin":
+        return JSONResponse({"detail": "invalid_role"}, status_code=403, headers=NO_STORE)
     token = request.headers.get("X-Workflow-Token", "")
     expected_token = request.session.get("workflow_token", "")
     if not expected_token or not compare_digest(token.encode(), expected_token.encode()):
@@ -461,10 +491,10 @@ def login_page(request: Request) -> Response:
     if not quick_login_allowed(request):
         return FileResponse(filename, media_type="text/html", headers=NO_STORE)
 
-    return HTMLResponse(
-        filename.read_text(encoding="utf-8").replace('id="quick-login" hidden', 'id="quick-login"', 1),
-        headers=NO_STORE,
-    )
+    page = filename.read_text(encoding="utf-8").replace('id="quick-login" hidden', 'id="quick-login"', 1)
+    if "admin" in role_user_ids:
+        page = page.replace('id="quick-login-admin" hidden', 'id="quick-login-admin"', 1)
+    return HTMLResponse(page, headers=NO_STORE)
 
 
 def quick_login_allowed(request: Request) -> bool:
@@ -502,20 +532,21 @@ def sign_in(
 
 @app.post("/login/quick", include_in_schema=False)
 def quick_sign_in(request: Request, role: Annotated[Role, Form()]) -> Response:
-    if not quick_login_allowed(request):
+    user_id = role_user_ids.get(role)
+    if user_id is None or not quick_login_allowed(request):
         return Response(status_code=404, headers=NO_STORE)
     if request.headers.get("origin") != f"{request.url.scheme}://{request.url.netloc}":
         return Response(status_code=403, headers=NO_STORE)
     if current_account(request) is not None:
         return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
-    return start_session(request, role_user_ids[role])
+    return start_session(request, user_id)
 
 
-def private_page(request: Request, filename: str, role: Role) -> Response:
+def private_page(request: Request, filename: str, role: Role | None = None) -> Response:
     account = current_account(request)
     if account is None:
         return RedirectResponse("/login", status_code=303, headers=NO_STORE)
-    if account.role != role:
+    if role is not None and account.role != role:
         return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
     return FileResponse(
         DEMO_DIR / filename,
@@ -544,12 +575,13 @@ def workspace(request: Request) -> Response:
     if account is None:
         return RedirectResponse("/login", status_code=303, headers=NO_STORE)
     page = (DEMO_DIR / "aegisops_theme.html").read_text(encoding="utf-8")
+    page = page.replace('data-account-role=""', f'data-account-role="{account.role}"', 1)
     return HTMLResponse(page.replace("<!-- 로그인 역할 -->", ROLE_LABELS[account.role], 1), headers=NO_STORE)
 
 
 @app.get("/ion-mill.html")
 def cutaway(request: Request) -> Response:
-    return private_page(request, "ion-mill.html", "maintenance")
+    return private_page(request, "ion-mill.html")
 
 
 @app.post("/logout")

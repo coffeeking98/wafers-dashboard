@@ -9,6 +9,10 @@
     ["other", "기타"],
   ];
   const TYPE_TEXT = Object.fromEntries(TYPES);
+  const AUTHOR_NAMES = new Map([
+  ["asdf", "운영 책임자"],
+  ["lab-maintenance", "설비 책임자"],
+]);
   const TYPE_COLOR = { depart: "#60a5fa", arrive: "#a78bfa", inspect: "#f59e0b", done: "#22c55e", other: "#94a3b8" };
 
   const style = document.createElement("style");
@@ -20,8 +24,11 @@
     .ml-form{display:grid;grid-template-columns:minmax(170px,auto) minmax(120px,auto) 1fr auto;gap:8px;align-items:center}
     .ml-form input,.ml-form select,.ml-form button,.ml-row button{font:inherit;color:inherit;background:transparent;
       border:1px solid rgb(127 127 127 / .45);border-radius:6px;padding:6px 10px}
-    .ml-form select option{color:#111}
-    .ml-form [data-ml-save]{border-color:#22c5c7;color:#22c5c7;font-weight:700;cursor:pointer}
+    .ml-form select option {
+      color: rgb(var(--c-on-surface));
+      background-color: rgb(var(--c-panel));
+      }
+    .ml-form [data-ml-save]{border-color:rgb(var(--c-primary));color:rgb(var(--c-primary));font-weight:700;cursor:pointer}
     .ml-form [data-ml-cancel]{cursor:pointer}
     .ml-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     .ml-row{display:grid;grid-template-columns:150px 110px 1fr auto;gap:10px;align-items:center;padding:8px 10px;
@@ -46,7 +53,7 @@
   const escapeHtml = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-  function mount(container) {
+  function mount(container, { readOnly = false } = {}) {
     const panel = document.createElement("section");
     panel.className = "ml-panel";
     panel.setAttribute("aria-labelledby", "ml-title");
@@ -71,6 +78,7 @@
     const msg = $("[data-ml-msg]");
     const save = $("[data-ml-save]");
     const cancel = $("[data-ml-cancel]");
+    form.hidden = readOnly;
     let tool = null;
     let alarmId = null;
     let token = "";
@@ -93,7 +101,9 @@
 
     function render() {
       $("#ml-title").textContent = tool ? `정비 기록 · ${tool}` : "정비 기록";
-      $("[data-ml-hint]").textContent = tool ? "시간·구분·내용을 적고 저장하세요" : "장비를 선택하면 기록을 남길 수 있어요";
+      $("[data-ml-hint]").textContent = readOnly
+        ? "선택한 장비의 정비 기록을 확인할 수 있어요"
+        : tool ? "시간·구분·내용을 적고 저장하세요" : "장비를 선택하면 기록을 남길 수 있어요";
       form.querySelectorAll("input,select,button").forEach((el) => { el.disabled = !tool || busy; });
       if (!logs.length) {
         list.innerHTML = `<li class="ml-empty">${tool ? "아직 기록이 없어요." : ""}</li>`;
@@ -103,8 +113,8 @@
         <li class="ml-row" data-id="${log.log_id}">
           <time datetime="${escapeHtml(log.logged_at)}">${display(log.logged_at)}</time>
           <span class="ml-type" style="color:${TYPE_COLOR[log.log_type]}">${TYPE_TEXT[log.log_type] ?? log.log_type}</span>
-          <span>${escapeHtml(log.content) || "—"} <span class="ml-meta">· ${escapeHtml(log.author)}${log.updated_at !== log.created_at ? " · 수정됨" : ""}</span></span>
-          <span><button type="button" data-ml-edit="${log.log_id}">수정</button><button type="button" data-ml-delete="${log.log_id}">삭제</button></span>
+          <span>${escapeHtml(log.content) || "—"} <span class="ml-meta">· ${escapeHtml(AUTHOR_NAMES.get(log.author) ?? log.author)}${log.updated_at !== log.created_at ? " · 수정됨" : ""}</span></span>
+          ${readOnly ? "" : `<span><button type="button" data-ml-edit="${log.log_id}">수정</button><button type="button" data-ml-delete="${log.log_id}">삭제</button></span>`}
         </li>`).join("");
     }
 
