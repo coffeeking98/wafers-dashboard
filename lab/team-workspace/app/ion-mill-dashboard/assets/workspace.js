@@ -101,12 +101,13 @@
     document.querySelectorAll("[data-workspace-link]").forEach(element => {
       if (element.dataset.workspaceLink === view) element.setAttribute("aria-current", "page");
     });
-    document.querySelector("[data-equipment-work]").textContent = t("workLink");
+    const workLink = document.querySelector("[data-equipment-work]");
+    if (workLink) workLink.textContent = t("workLink");
   }
 
   function activeForRole(order) {
     if (state.role === "maintenance") return order.owner === state.account && ["review", "rejected", "approved"].includes(order.status);
-    return ["pending", "completed"].includes(order.status);
+    return state.role === "operations" && ["pending", "completed"].includes(order.status);
   }
 
   function row(order, active = false, clickable = false, scheduled = false) {

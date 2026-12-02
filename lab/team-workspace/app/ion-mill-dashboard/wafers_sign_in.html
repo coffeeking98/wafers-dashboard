@@ -21,10 +21,12 @@
             <div class="flex flex-wrap items-center justify-between gap-sm">
               <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-on-surface" data-i18n="loginHeading">Welcome Back</h1>
               <span data-design-text-token="mono-xs" class="font-mono text-mono-xs px-sm py-xs rounded-xs bg-primary-soft text-on-primary-soft" data-i18n="loginDemoLabel">DEMO</span>
+              <!--
               <button type="button" id="login-language-toggle"
                       class="rounded-sm border border-border-subtle px-md py-xs text-label-md">
                 한국어
               </button>
+              -->
             </div>
             <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant" data-i18n="loginIntro">
               Sign in with your team account to open the equipment dashboard.
@@ -71,6 +73,7 @@
             <div class="lab-quick-login-actions">
               <button type="submit" name="role" value="operations" data-i18n="quickLoginOperations">Sign in as Operations</button>
               <button type="submit" name="role" value="maintenance" data-i18n="quickLoginMaintenance">Sign in as Equipment</button>
+              <button type="submit" id="quick-login-admin" hidden name="role" value="admin" data-i18n="quickLoginAdmin">Sign in as Admin</button>
             </div>
           </form>
 
@@ -188,6 +191,8 @@
             </p>
           </div>
 
+          <!-- 로그인 전 설비 수치 표시 보관 -->
+          <!--
           <section class="lab-login-status" aria-labelledby="lab-login-status-heading">
             <header>
               <h4 id="lab-login-status-heading" data-i18n="loginStatusHeading">System status</h4>
@@ -199,13 +204,15 @@
             </dl>
             <p id="lab-login-connection" class="lab-connection" role="status" data-state="loading">Checking preview server…</p>
           </section>
+          -->
+          <p id="lab-login-db-connection" class="lab-connection lab-db-connection" role="status" data-state="loading">Checking database connection…</p>
         </div>
       </section>
     </main>
 
     <footer class="login-footer border-t border-border-subtle bg-surface-secondary">
       <span class="font-label text-label-xs text-on-surface-variant">WAFERS</span>
-      <span class="font-label text-label-xs text-on-surface-variant" data-i18n="loginFooter">Test-period data</span>
+      <!-- <span class="font-label text-label-xs text-on-surface-variant" data-i18n="loginFooter">Test-period data</span> -->
     </footer>
   </div>
   <script defer src="./assets/login.js"></script>

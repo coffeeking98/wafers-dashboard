@@ -62,12 +62,13 @@
 }
 
 .lab-quick-login-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
     gap: .5rem;
 }
 
 .lab-quick-login-actions button {
+    flex: 1;
+    min-width: 0;
     min-height: 2.5rem;
     padding: .4rem .45rem;
     border: 1px solid #3a4e66;
@@ -188,6 +189,16 @@
 
 .lab-connection[data-state="online"]::before { background: #20c997; }
 .lab-connection[data-state="offline"]::before { background: #f15b6c; }
+
+.lab-db-connection {
+    align-self: flex-end;
+    padding: .4rem .65rem;
+    border: 1px solid #3a4e66;
+    border-radius: 5px;
+    background: #171f2b;
+    color: #c6d4e6;
+    font-size: .8rem;
+}
 
 .login-footer {
     display: flex;

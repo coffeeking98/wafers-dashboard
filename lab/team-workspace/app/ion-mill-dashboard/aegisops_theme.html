@@ -13,6 +13,8 @@
 
   <!-- 컴파일된 Tailwind CSS: 색상은 var(--c-*) 를 참조 → CDN 없이도 레이아웃/테마 동작 -->
     <!-- [장비 배치도] equipment-heatmap.css (테마 변수 적용본) -->
+  <link rel="stylesheet" href="./assets/theme.css">
+  <link rel="stylesheet" href="./assets/theme-palettes.css">
   <link rel="stylesheet" href="./assets/dashboard.css">
  
   <link rel="stylesheet" href="./assets/compiled-tailwind.css">
@@ -23,7 +25,7 @@
     .lab-sidebar, .maintenance-sidebar { display: none !important; }
   </style>
 </head>
-<body class="bg-background text-on-surface font-body antialiased" data-workspace-layout="operations">
+<body class="bg-background text-on-surface font-body antialiased" data-workspace-layout="operations" data-account-role="">
   <div class="lab-shell flex bg-background text-on-surface" style="min-height: 100vh;">
     <!-- Fixed Left Sidebar -->
     <aside class="lab-sidebar shrink-0 bg-sidebar border-r border-border-subtle flex flex-col justify-between" style="height: 100vh; position: sticky; top: 0; overflow-y: auto;">
@@ -43,7 +45,7 @@
         </div>
 
         <nav aria-label="운영 화면" class="lab-nav p-md flex flex-col gap-xs" data-workspace-nav>
-          <a href="/overview" data-workspace-link="overview"><span class="material-symbols-outlined" aria-hidden="true">analytics</span><span data-workspace-label="overview">현황</span></a>
+          <a href="/overview" data-workspace-link="overview"><span class="material-symbols-outlined" aria-hidden="true">analytics</span><span data-workspace-label="overview">WAFERS-DASHBOARD</span></a>
           <a href="/equipment" data-workspace-link="equipment"><span class="material-symbols-outlined" aria-hidden="true">precision_manufacturing</span><span data-workspace-label="equipment">설비</span></a>
           <a href="/maintenance-work" data-workspace-link="work"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span><span data-workspace-label="work">정비 업무</span></a>
         </nav>
@@ -111,7 +113,7 @@
           </div>
           <details class="dashboard-settings" data-dashboard-settings>
             <summary class="dashboard-settings-trigger">설정</summary>
-            <div class="dashboard-settings-panel" role="group" aria-label="화면 테마">
+            <div class="dashboard-settings-panel" role="group" aria-label="대시보드 설정">
               <p class="dashboard-settings-label">화면 테마</p>
               <button type="button" data-dashboard-theme="light" aria-pressed="false">
                 <span class="material-symbols-outlined" aria-hidden="true">light_mode</span> 밝은 화면
@@ -119,6 +121,15 @@
               <button type="button" data-dashboard-theme="dark" aria-pressed="false">
                 <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span> 어두운 화면
               </button>
+              <details class="dashboard-palette">
+                <summary>색상 팔레트</summary>
+                <div class="dashboard-palette-options" role="group" aria-label="색상 팔레트">
+                  <button type="button" data-dashboard-palette="default" aria-pressed="false">기본 청록</button>
+                  <button type="button" data-dashboard-palette="chamber-blue" aria-pressed="false">챔버 블루</button>
+                  <button type="button" data-dashboard-palette="plasma-violet" aria-pressed="false">플라즈마 바이올렛</button>
+                  <button type="button" data-dashboard-palette="titanium-slate" aria-pressed="false">티타늄 슬레이트</button>
+                </div>
+              </details>
             </div>
           </details>
         </div>
@@ -153,21 +164,32 @@
         <!-- Equipment Heatmap and Selected Module -->
         <section data-workspace-panel="equipment" class="equipment-heatmap" id="equipment-heatmap" aria-labelledby="equipment-heading">
           <div class="ehp-layout">
-            <section class="ehp-card ehp-map-card" aria-labelledby="equipment-heading">
-              <header class="ehp-heading">
-                <h2 id="equipment-heading" data-i18n="labEquipmentHeading">장비 배치도</h2>
-              </header>
-              <div class="ehp-floor" role="group" aria-label="장비 배치도">
-                <ul class="ehp-tool-list" id="ehp-floor-left" role="list"></ul>
-                <ul class="ehp-tool-list" id="ehp-floor-right" role="list"></ul>
-              </div>
-              <ul class="ehp-status-key" aria-label="모듈 상태 범례">
-                <li data-status="normal" data-i18n="moduleStatusNormal">정상</li>
-                <li data-status="watch" data-i18n="moduleStatusWatch">관찰 강화</li>
-                <li data-status="priority" data-i18n="moduleStatusPriority">우선 점검</li>
-                <li data-status="hold" data-i18n="moduleStatusHold">판단 보류</li>
-              </ul>
-            </section>
+            <div class="ehp-map-stack">
+              <section class="ehp-card" aria-labelledby="equipment-heading">
+                <header class="ehp-heading">
+                  <h2 id="equipment-heading" data-i18n="labEquipmentHeading">장비 배치도</h2>
+                  <span class="lab-badge">정상 작동 <strong id="ehp-running-count">–</strong>대</span>
+                </header>
+                <div class="ehp-floor" role="group" aria-label="장비 배치도">
+                  <ul class="ehp-tool-list" id="ehp-floor-left" role="list"></ul>
+                  <ul class="ehp-tool-list" id="ehp-floor-right" role="list"></ul>
+                </div>
+                <ul class="ehp-status-key" aria-label="모듈 상태 범례">
+                  <li data-status="normal" data-i18n="moduleStatusNormal">정상</li>
+                  <li data-status="watch" data-i18n="moduleStatusWatch">관찰 강화</li>
+                  <li data-status="priority" data-i18n="moduleStatusPriority">우선 점검</li>
+                  <li data-status="hold" data-i18n="moduleStatusHold">장비 대기 중</li>
+                </ul>
+              </section>
+              <section class="ehp-card ehp-cutaway" id="ehp-cutaway" aria-labelledby="ehp-cutaway-title" hidden>
+                <header class="ehp-heading">
+                  <h2 id="ehp-cutaway-title">설비 절개도</h2>
+                  <span>공통 식각 설비 모델</span>
+                </header>
+                <p class="ehp-cutaway-note" id="ehp-cutaway-note"></p>
+                <iframe class="ehp-cutaway-frame" id="ehp-cutaway-frame" title="선택 모듈 설비 절개도"></iframe>
+              </section>
+            </div>
 
             <section class="ehp-card ehp-detail" aria-labelledby="ehp-detail-title" data-status="priority">
               <div aria-live="polite" aria-atomic="true">
@@ -179,15 +201,6 @@
                 <p class="ehp-reading" id="ehp-reading"><strong id="ehp-pressure">−2.42</strong> <span id="ehp-pressure-unit">σ</span></p>
               </div>
               <div id="ehp-chart-area" class="ehp-chart-area">
-                <svg class="ehp-chart" id="ehp-trend" role="img" viewBox="0 0 516 161" aria-label="04M02 최근 24시간 표준화 냉각 압력. 마지막 값 −2.42 시그마. 정상 범위 ±0.60 시그마."><rect class="ehp-range" x="25" y="22.700000000000003" width="480" height="38.1"></rect>
-      <line x1="25" x2="505" y1="137" y2="137" class="ehp-grid-line"></line>
-        <text x="20" y="140.5" text-anchor="end">−3</text><line x1="25" x2="505" y1="105.25" y2="105.25" class="ehp-grid-line"></line>
-        <text x="20" y="108.75" text-anchor="end">−2</text><line x1="25" x2="505" y1="73.5" y2="73.5" class="ehp-grid-line"></line>
-        <text x="20" y="77" text-anchor="end">−1</text><line x1="25" x2="505" y1="41.75" y2="41.75" class="ehp-grid-line"></line>
-        <text x="20" y="45.25" text-anchor="end">0</text><line x1="25" x2="505" y1="10" y2="10" class="ehp-grid-line"></line>
-        <text x="20" y="13.5" text-anchor="end">1</text><line x1="25" x2="505" y1="79.85000000000001" y2="79.85000000000001" class="ehp-limit ehp-limit-watch"></line><line x1="25" x2="505" y1="105.25" y2="105.25" class="ehp-limit ehp-limit-priority"></line><text x="25" y="154" text-anchor="start">−24h</text><text x="145" y="154" text-anchor="middle">−18h</text><text x="265" y="154" text-anchor="middle">−12h</text><text x="385" y="154" text-anchor="middle">−6h</text><text x="505" y="154" text-anchor="end">지금</text>
-      <polyline class="ehp-trace" points="25.00,33.00 30.00,41.75 35.00,42.77 40.00,45.04 45.00,33.94 50.00,42.98 55.00,51.02 60.00,38.07 65.00,41.76 70.00,43.37 75.00,49.29 80.00,39.50 85.00,35.32 90.00,49.95 95.00,40.81 100.00,38.23 105.00,38.35 110.00,45.85 115.00,46.07 120.00,33.18 125.00,47.13 130.00,48.28 135.00,43.78 140.00,41.94 145.00,44.97 150.00,54.56 155.00,39.40 160.00,42.54 165.00,49.99 170.00,46.08 175.00,43.51 180.00,39.18 185.00,53.28 190.00,46.79 195.00,40.41 200.00,50.43 205.00,51.12 210.00,52.43 215.00,43.73 220.00,53.60 225.00,58.51 230.00,46.76 235.00,51.63 240.00,53.36 245.00,57.49 250.00,49.13 255.00,48.70 260.00,61.27 265.00,53.16 270.00,53.12 275.00,55.31 280.00,61.95 285.00,61.22 290.00,53.10 295.00,65.49 300.00,65.04 305.00,61.66 310.00,61.47 315.00,64.84 320.00,70.73 325.00,60.22 330.00,65.11 335.00,70.70 340.00,68.26 345.00,67.91 350.00,67.55 355.00,77.49 360.00,73.05 365.00,71.26 370.00,78.74 375.00,79.14 380.00,80.00 385.00,76.46 390.00,83.37 395.00,85.46 400.00,80.28 405.00,84.70 410.00,86.64 415.00,89.26 420.00,86.74 425.00,89.04 430.00,95.31 435.00,92.86 440.00,94.74 445.00,97.18 450.00,100.47 455.00,101.00 460.00,100.47 465.00,105.33 470.00,106.12 475.00,106.92 480.00,108.74 485.00,111.05 490.00,113.26 495.00,114.20 500.00,116.60 505.00,118.58"></polyline>
-      <circle cx="505" cy="118.585" r="3.2" fill="var(--status)"></circle></svg>
                 <ul class="ehp-chart-key" aria-label="냉각 압력 그래프 범례">
                   <li><i class="ehp-range-key" aria-hidden="true"></i> 
                     <span data-i18n="moduleChartNormalRange">정상 범위</span></li>
@@ -198,6 +211,16 @@
                     <span data-i18n="moduleChartInspect">점검</span> 
                     <span id="ehp-priority-label">−2.00 σ</span></li>
                 </ul>
+                <svg class="ehp-chart" id="ehp-trend" role="img" viewBox="0 0 516 161" aria-label="04M02 최근 24시간 표준화 냉각 압력. 마지막 값 −2.42 시그마. 정상 범위 ±0.60 시그마."><rect class="ehp-range" x="25" y="22.700000000000003" width="480" height="38.1"></rect>
+      <line x1="25" x2="505" y1="137" y2="137" class="ehp-grid-line"></line>
+        <text x="20" y="140.5" text-anchor="end">−3</text><line x1="25" x2="505" y1="105.25" y2="105.25" class="ehp-grid-line"></line>
+        <text x="20" y="108.75" text-anchor="end">−2</text><line x1="25" x2="505" y1="73.5" y2="73.5" class="ehp-grid-line"></line>
+        <text x="20" y="77" text-anchor="end">−1</text><line x1="25" x2="505" y1="41.75" y2="41.75" class="ehp-grid-line"></line>
+        <text x="20" y="45.25" text-anchor="end">0</text><line x1="25" x2="505" y1="10" y2="10" class="ehp-grid-line"></line>
+        <text x="20" y="13.5" text-anchor="end">1</text><line x1="25" x2="505" y1="79.85000000000001" y2="79.85000000000001" class="ehp-limit ehp-limit-watch"></line><line x1="25" x2="505" y1="105.25" y2="105.25" class="ehp-limit ehp-limit-priority"></line><text x="25" y="154" text-anchor="start">−24h</text><text x="145" y="154" text-anchor="middle">−18h</text><text x="265" y="154" text-anchor="middle">−12h</text><text x="385" y="154" text-anchor="middle">−6h</text><text x="505" y="154" text-anchor="end">지금</text>
+      <polyline class="ehp-trace" points="25.00,33.00 30.00,41.75 35.00,42.77 40.00,45.04 45.00,33.94 50.00,42.98 55.00,51.02 60.00,38.07 65.00,41.76 70.00,43.37 75.00,49.29 80.00,39.50 85.00,35.32 90.00,49.95 95.00,40.81 100.00,38.23 105.00,38.35 110.00,45.85 115.00,46.07 120.00,33.18 125.00,47.13 130.00,48.28 135.00,43.78 140.00,41.94 145.00,44.97 150.00,54.56 155.00,39.40 160.00,42.54 165.00,49.99 170.00,46.08 175.00,43.51 180.00,39.18 185.00,53.28 190.00,46.79 195.00,40.41 200.00,50.43 205.00,51.12 210.00,52.43 215.00,43.73 220.00,53.60 225.00,58.51 230.00,46.76 235.00,51.63 240.00,53.36 245.00,57.49 250.00,49.13 255.00,48.70 260.00,61.27 265.00,53.16 270.00,53.12 275.00,55.31 280.00,61.95 285.00,61.22 290.00,53.10 295.00,65.49 300.00,65.04 305.00,61.66 310.00,61.47 315.00,64.84 320.00,70.73 325.00,60.22 330.00,65.11 335.00,70.70 340.00,68.26 345.00,67.91 350.00,67.55 355.00,77.49 360.00,73.05 365.00,71.26 370.00,78.74 375.00,79.14 380.00,80.00 385.00,76.46 390.00,83.37 395.00,85.46 400.00,80.28 405.00,84.70 410.00,86.64 415.00,89.26 420.00,86.74 425.00,89.04 430.00,95.31 435.00,92.86 440.00,94.74 445.00,97.18 450.00,100.47 455.00,101.00 460.00,100.47 465.00,105.33 470.00,106.12 475.00,106.92 480.00,108.74 485.00,111.05 490.00,113.26 495.00,114.20 500.00,116.60 505.00,118.58"></polyline>
+      <circle cx="505" cy="118.585" r="3.2" fill="var(--status)"></circle></svg>
+
               </div>
               <p class="ehp-detail-note" id="ehp-detail-note">냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.</p>
               <details class="equipment-alarm" id="equipment-alarm-details" hidden>
@@ -208,7 +231,7 @@
                 </summary>
                 <div class="equipment-alarm-body" data-alarm-body></div>
               </details>
-              <a class="equipment-work-link lab-action" data-equipment-work hidden href="/maintenance-work">정비 업무 보기</a>
+              <!-- <a class="equipment-work-link lab-action" data-equipment-work hidden href="/maintenance-work">정비 업무 보기</a> -->
             </section>
           </div>
         </section>

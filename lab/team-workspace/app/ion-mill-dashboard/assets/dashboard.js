@@ -10,10 +10,13 @@ async function startDashboard() {
 (() => {
   const root = document.querySelector("#equipment-heatmap");
   const find = (selector) => root.querySelector(selector);
-  const statuses = { normal: "정상", watch: "관찰 강화", priority: "우선 점검", hold: "판단 보류" };
+  const statuses = { normal: "정상", watch: "관찰 강화", priority: "우선 점검", hold: "장비 대기 중" };
   const chart = find("#ehp-trend");
   const detail = find(".ehp-detail");
   const isEquipmentView = document.documentElement.dataset.workspaceView === "equipment";
+  const accountRole = document.body.dataset.accountRole;
+  const isMaintenanceAccount = accountRole === "maintenance";
+  const canViewCutaway = isMaintenanceAccount || accountRole === "admin";
   const records = [];
   let selected = null;
 
@@ -45,7 +48,7 @@ async function startDashboard() {
 
       const label = document.createElement("span");
       label.className = "ehp-tool-name";
-      label.textContent = `TOOL ${toolId}`;
+      label.textContent = `식각 - ${toolId}`;
       const buttons = modules.map((record) => {
         records.push(record);
         if (record.id === requested) initial = record;
@@ -94,6 +97,8 @@ async function startDashboard() {
 
   function refreshStatusSummary() {
     if (!isEquipmentView) return;
+    find("#ehp-running-count").textContent =
+    records.filter((record) => record.status !== "hold").length;
 
     for (const trigger of statusTriggers) {
       const matches = records.filter((record) => record.status === trigger.dataset.statusSummary);
@@ -176,8 +181,10 @@ async function startDashboard() {
     selected?.button.setAttribute("aria-pressed", "false");
     selected = record;
     const workLink = find("[data-equipment-work]");
-    workLink.hidden = !record.fault;
-    workLink.href = `/maintenance-work?module=${encodeURIComponent(record.id)}`;
+    if (workLink) {
+      workLink.hidden = !isMaintenanceAccount || !record.fault;
+      workLink.href = `/maintenance-work?module=${encodeURIComponent(record.id)}`;
+    }
     record.button.setAttribute("aria-pressed", "true");
     detail.dataset.status = record.status;
     find("#ehp-detail-title").textContent =
@@ -191,18 +198,18 @@ async function startDashboard() {
     find("#ehp-pressure").textContent = pct(record.p1_prob ?? null);
     const unit = find("#ehp-pressure-unit");
     unit.hidden = record.p2_prob == null;
-    unit.textContent = `· 24시간 안 ${pct(record.p2_prob)}`;
+    unit.textContent = `· 24시간 중 ${pct(record.p2_prob)}`;
     find("#ehp-chart-area").hidden = false;
     loadTrend(record);
     loadAlarmCard(record);
     maintenanceLog?.setTool(record.id, record.alarm?.alarm_id ?? null);
     const descriptions = {
-      hold: "30분 넘게 가동을 멈춰서 판단을 잠시 쉬고 있어요.",
-      normal: "위험이 낮아요. 정상 가동 중이에요.",
-      "low-pressure": "냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.",
-      "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다.",
-      "helium-leak": "냉각 압력은 정상 범위입니다. 별도 헬륨 누설 신호에 따른 관찰 예시입니다.",
-      "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요.",
+      hold: "30분 이상 가동 중지 중 | 판단 일시 정지.",
+      normal: "위험도 낮음 | 정상 가동 중.",
+        "low-pressure": "냉각 압력 하한 임계값 아래로 하강 중",
+        "high-pressure": "냉각 압력 상한 임계값 이상으로 상승 중",
+        "helium-leak": "냉각 압력 정상 범위 | 헬륨 누설 신호에 따른 관찰 예시",
+        "cooling-loss": "냉각 고장 위험 높음 경보 발생 | '점검할 것' 확인 필요.",
     };
     const noteKey = record.fault ?? record.status;
     find("#ehp-detail-note").textContent =
@@ -213,7 +220,9 @@ async function startDashboard() {
   // 위험도 추이: 대시보드 서버 → core API /api/tools/{id}/predictions (최근 24h, 10분 간격)
   const trendCache = new Map();
 
-  const maintenanceLog = isEquipmentView ? window.wafersMaintenanceLog?.mount(root) : null;
+  const maintenanceLog = isEquipmentView
+    ? window.wafersMaintenanceLog?.mount(root, { readOnly: accountRole === "admin" })
+    : null;
 
   let replay = null; // replay.js 핸들: minutes() = null(장비별 마지막 시점) 또는 재생 경과(분)
 
@@ -222,14 +231,60 @@ async function startDashboard() {
   const alarmDetails = find("#equipment-alarm-details");
   const alarmSummary = alarmDetails.querySelector("[data-alarm-summary]");
   const alarmBody = alarmDetails.querySelector("[data-alarm-body]");
+  const cutaway = find("#ehp-cutaway");
+  const cutawayFrame = find("#ehp-cutaway-frame");
+  const cutawayTitle = find("#ehp-cutaway-title");
+  const cutawayNote = find("#ehp-cutaway-note");
   let currentAlarmKey = null;
+  let cutawayDiagnosis = null;
+
+  function updateCutaway() {
+    const alertModule = selected?.status === "watch" || selected?.status === "priority";
+    const visible = canViewCutaway && isEquipmentView && alertModule
+      && !alarmDetails.hidden && alarmDetails.open && cutawayDiagnosis;
+    cutaway.hidden = !visible;
+    if (!visible) {
+      if (cutawayFrame.hasAttribute("src")) {
+        cutawayFrame.removeAttribute("src");
+        cutawayFrame.style.removeProperty("height");
+      }
+      return;
+    }
+
+    const { suspect } = cutawayDiagnosis;
+    cutawayTitle.textContent = `${selected.id} · 설비 절개도`;
+    cutawayFrame.title = cutawayTitle.textContent;
+    const params = new URLSearchParams({ embed: "1", view: "alarm", lang: wafersLab.language() });
+    if (suspect) {
+      params.set("part", SUBSYSTEM_PART[suspect.subsystem]);
+      params.set("desc", suspect.subsystem);
+      cutawayNote.textContent = `추정 점검 부위 · ${suspect.subsystem}`;
+    } else {
+      cutawayNote.textContent = "이 경보에서 강조할 수 있는 부위가 없습니다.";
+    }
+    const src = `./ion-mill.html?${params}`;
+    if (cutawayFrame.getAttribute("src") !== src) cutawayFrame.src = src;
+  }
+
+  alarmDetails.addEventListener("toggle", updateCutaway);
+  window.addEventListener("message", (event) => {
+    if (cutaway.hidden || event.source !== cutawayFrame.contentWindow || event.origin !== location.origin) return;
+    const message = event.data;
+    if (message?.type === "ion-mill:resize" && Number.isFinite(message.height)) {
+      cutawayFrame.style.height = `${Math.max(300, Math.min(600, message.height))}px`;
+    }
+    if (message?.type === "ion-mill:close") {
+      alarmDetails.open = false;
+      alarmDetails.querySelector("summary").focus();
+    }
+  });
 
   const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   const tierLabel = {
-    P1_new: "6시간 냉각 고장 위험",
-    P1_escalation: "6시간 냉각 고장 위험 상승",
-    P2_new: "24시간 냉각 고장 위험",
+    P1_new: "6H 냉각 고장 위험",
+    P1_escalation: "6H 냉각 고장 위험 상승",
+    P2_new: "24H 냉각 고장 위험",
   };
   const alarmProbability = (value) => value == null ? "—" : `${(value * 100).toFixed(1)}%`;
 
@@ -245,12 +300,17 @@ async function startDashboard() {
   async function loadAlarmCard(record) {
     const alarmId = record.alarm?.alarm_id;
     const key = alarmId ? `${record.id}:${alarmId}` : null;
-    if (key === currentAlarmKey) return;
+    if (key === currentAlarmKey) {
+      updateCutaway();
+      return;
+    }
     currentAlarmKey = key;
+    cutawayDiagnosis = null;
     alarmDetails.open = false;
     alarmDetails.hidden = !alarmId;
     alarmSummary.textContent = "";
     alarmBody.textContent = "";
+    updateCutaway();
     if (!alarmId) return;
 
     renderAlarmSummary(record.alarm);
@@ -268,6 +328,11 @@ async function startDashboard() {
       return;
     }
     renderAlarmCard(data);
+    cutawayDiagnosis = {
+      suspect: data.subsystems.find((source) => source.group === "sensor"
+        && source.risk_share_pct > 0 && Object.hasOwn(SUBSYSTEM_PART, source.subsystem)),
+    };
+    updateCutaway();
   }
 
   function renderAlarmCard({ alarm, subsystems, causes }) {
@@ -572,20 +637,20 @@ if (document.documentElement.dataset.workspaceView === "overview") renderFleetPi
         moduleStatusNormal: "정상",
         moduleStatusWatch: "관찰 강화",
         moduleStatusPriority: "우선 점검",
-        moduleStatusHold: "판단 보류",
+        moduleStatusHold: "장비 대기 중",
         moduleDetailPressure: "냉각 고장 위험",
-        moduleDetailDeviation: "6시간 안에 냉각 고장이 날 확률",
+        moduleDetailDeviation: "6H 이내 장비 고장 확률",
         moduleChartNormalRange: "안전 구간",
         moduleChartWatch: "24시간 경보선",
         moduleChartInspect: "6시간 경보선",
         moduleChartNow: "지금",
         moduleDetailNotes: {
-          hold: "30분 넘게 가동을 멈춰서 판단을 잠시 쉬고 있어요.",
-          normal: "위험이 낮아요. 정상 가동 중이에요.",
-          "low-pressure": "냉각 압력이 하한 점검 임계값 아래로 내려갔습니다.",
-          "high-pressure": "냉각 압력이 상한 관찰 임계값을 넘었습니다.",
-          "helium-leak": "냉각 압력은 정상 범위입니다. 별도 헬륨 누설 신호에 따른 관찰 예시입니다.",
-          "cooling-loss": "냉각 고장 위험이 높아 경보가 켜져 있어요. 아래 '점검할 것'을 확인하세요.",
+          hold: "30분 이상 가동 중지 중 | 판단 일시 정지.",
+          normal: "위험도 낮음. 정상 가동 중.",
+          "low-pressure": "냉각 압력 하한 점검 임계값 아래로 내려갔습니다.",
+          "high-pressure": "냉각 압력이 상한 관찰 임계값 이상으로 상승 중 | ",
+          "helium-leak": "냉각 압력 정상 범위 | 헬륨 누설 신호에 따른 관찰 예시",
+          "cooling-loss": "냉각 고장 위험 높음 경보 발생 | '점검할 것' 확인 필요.",
         },
         demodata: "테스트 데이터",
         equipmentStatus: "설비 상태",

@@ -6,7 +6,11 @@
   <meta name="color-scheme" content="dark">
   <title>이온 밀 챔버 절개도</title>
   <script>
-    if (new URLSearchParams(location.search).has("embed")) document.documentElement.dataset.embedded = "true";
+    const embedQuery = new URLSearchParams(location.search);
+    if (embedQuery.has("embed")) {
+      document.documentElement.dataset.embedded = "true";
+      if (embedQuery.get("view") === "alarm") document.documentElement.dataset.alarmView = "true";
+    }
   </script>
   <style>
     :root {
@@ -106,7 +110,7 @@
     html[data-embedded="true"], html[data-embedded="true"] body { background: transparent; }
     [data-embedded="true"] .viewer { max-width: none; padding: 0; }
     [data-embedded="true"] .heading { display: none; }
-    [data-locked-fault="true"] .controls { display: none; }
+    [data-locked-fault="true"] .controls, [data-alarm-view="true"] .controls { display: none; }
     [data-locked-fault="true"] .target { cursor: default; }
     @media (min-width: 631px) {
       [data-embedded="true"] canvas { height: 340px; }
@@ -672,7 +676,7 @@
     });
     document.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
-      if (lockedFault && window.parent !== window) {
+      if ((lockedFault || document.documentElement.dataset.alarmView) && window.parent !== window) {
         window.parent.postMessage({ type: "ion-mill:close" }, "*");
       } else {
         clearSelection();

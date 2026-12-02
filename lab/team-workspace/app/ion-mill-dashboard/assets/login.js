@@ -16,7 +16,8 @@
       quickLoginHeading: "빠른 로그인",
       quickLoginOperations: "운영으로 로그인",
       quickLoginMaintenance: "설비로 로그인",
-      loginCredentialHint: "운영·정비 테스트 계정은 미리보기 터미널에서 확인할 수 있습니다.",
+      quickLoginAdmin: "관리자로 로그인",
+      loginCredentialHint: "운영·정비 테스트 계정은 미리보기 터미널에서도 확인할 수 있습니다.",
       loginBrandLabel: "반도체 설비 모니터링",
       loginBrandTitle: "식각 설비 운영·정비",
       loginBrandCopy: "운영·설비팀이 장비 현황, 냉각 위험도와 관련 경보를 확인합니다.",
@@ -24,10 +25,9 @@
       loginStatusRefresh: "새로고침",
       loginStatusModules: "감시 중인 모듈",
       loginStatusDelivery: "활성 경보",
-      loginChecking: "미리보기 서버를 확인하는 중",
-      loginConnected: "미리보기 서버 응답 확인",
-      loginUnavailable: "미리보기 서버 응답 없음",
-      loginFooter: "모델 d0_unweighted_v1.0 · 테스트 구간 데이터",
+      loginChecking: "DB 연결 확인 중",
+      loginConnected: "DB 연결됨",
+      loginUnavailable: "DB 연결 확인 불가",
     },
     en: {
       loginTitle: "WAFERS — Sign in",
@@ -45,6 +45,7 @@
       quickLoginHeading: "Quick sign-in",
       quickLoginOperations: "Sign in as Operations",
       quickLoginMaintenance: "Sign in as Equipment",
+      quickLoginAdmin: "Sign in as Admin",
       loginCredentialHint: "Find the operations and maintenance test accounts in the preview terminal.",
       loginBrandLabel: "Semiconductor Equipment Monitoring",
       loginBrandTitle: "Etch Equipment Operations & Maintenance",
@@ -53,22 +54,21 @@
       loginStatusRefresh: "Refresh",
       loginStatusModules: "Monitored modules",
       loginStatusDelivery: "Active alarms",
-      loginChecking: "Checking preview server…",
-      loginConnected: "Preview server responding",
-      loginUnavailable: "Preview server unavailable",
-      loginFooter: "Model d0_unweighted_v1.0 · test-period data",
+      loginChecking: "Checking database connection…",
+      loginConnected: "Database connected",
+      loginUnavailable: "Database connection unavailable",
     },
   };
 
-  let language = wafersLab.language();
   const switchLanguage = document.querySelector("#login-language-toggle");
+  let language = switchLanguage ? wafersLab.language() : "ko";
   const togglePassword = document.querySelector("#toggle-password-btn");
   const password = document.querySelector("#password-input");
   const icon = document.querySelector("#toggle-password-icon");
-  const connection = document.querySelector("#lab-login-connection");
-  const monitored = document.querySelector("#lab-login-monitored");
-  const delivery = document.querySelector("#lab-login-delivery");
-  const refresh = document.querySelector("#lab-status-refresh");
+  const connection = document.querySelector("#lab-login-db-connection");
+  const statusInterval = 10_000;
+  let statusTimer;
+  let checkingStatus = false;
 
   function updatePasswordLabel() {
     const visible = password.type === "text";
@@ -80,7 +80,8 @@
   function updateConnection(state) {
     const labels = { loading: "loginChecking", online: "loginConnected", offline: "loginUnavailable" };
     connection.dataset.state = state;
-    connection.textContent = translations[language][labels[state]];
+    const label = translations[language][labels[state]];
+    if (connection.textContent !== label) connection.textContent = label;
   }
 
   function applyLanguage() {
@@ -93,28 +94,29 @@
     document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
       element.placeholder = text[element.dataset.i18nPlaceholder];
     });
-    switchLanguage.textContent = language === "ko" ? "English" : "한국어";
-    switchLanguage.lang = language === "ko" ? "en" : "ko";
+    if (switchLanguage) {
+      switchLanguage.textContent = language === "ko" ? "English" : "한국어";
+      switchLanguage.lang = language === "ko" ? "en" : "ko";
+    }
     updatePasswordLabel();
     updateConnection(connection.dataset.state);
   }
 
   async function refreshStatus() {
-    refresh.disabled = true;
-    updateConnection("loading");
+    if (document.hidden || checkingStatus) return;
+    checkingStatus = true;
     try {
-      const response = await fetch("/api/demo-status", { cache: "no-store" });
-      if (!response.ok) throw new Error("Status request failed");
-      const summary = await response.json();
-      monitored.textContent = summary.monitored + " / " + summary.total;
-      delivery.textContent = String(summary.activeAlarms ?? "–");
-      updateConnection("online");
+      const response = await fetch("/api/db-status", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      const connected = response.ok && (await response.json()).connected === true;
+      updateConnection(connected ? "online" : "offline");
     } catch {
-      monitored.textContent = "–";
-      delivery.textContent = "–";
       updateConnection("offline");
     } finally {
-      refresh.disabled = false;
+      checkingStatus = false;
+      if (!document.hidden) statusTimer = window.setTimeout(refreshStatus, statusInterval);
     }
   }
 
@@ -122,12 +124,15 @@
     password.type = password.type === "password" ? "text" : "password";
     updatePasswordLabel();
   });
-  switchLanguage.addEventListener("click", () => {
+  switchLanguage?.addEventListener("click", () => {
     language = language === "ko" ? "en" : "ko";
     wafersLab.write("language", language);
     applyLanguage();
   });
-  refresh.addEventListener("click", refreshStatus);
+  document.addEventListener("visibilitychange", () => {
+    window.clearTimeout(statusTimer);
+    if (!document.hidden) refreshStatus();
+  });
 
   document.querySelector("#login-error").hidden =
     new URLSearchParams(window.location.search).get("error") !== "1";

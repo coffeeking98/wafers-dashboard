@@ -51,6 +51,29 @@ html[data-workspace-view="work"] [data-workspace-panel="monitoring"] { display: 
   font-size: .75rem;
   color: rgb(var(--c-on-surface-variant));
 }
+.dashboard-palette {
+  border-top: 1px solid rgb(var(--c-border-subtle));
+  padding-top: .25rem;
+}
+.dashboard-palette > summary {
+  padding: .35rem .25rem;
+  font-size: .875rem;
+  cursor: pointer;
+}
+.dashboard-palette-options {
+  display: grid;
+  gap: .3rem;
+  margin-top: .2rem;
+}
+.dashboard-palette-options button::before {
+  content: "";
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 1rem;
+  border: 1px solid rgb(var(--c-border-strong));
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--swatch-background) 50%, var(--swatch-accent) 50%);
+}
 .dashboard-settings-trigger:hover,
 .dashboard-settings[open] .dashboard-settings-trigger,
 .dashboard-settings-panel button:hover,

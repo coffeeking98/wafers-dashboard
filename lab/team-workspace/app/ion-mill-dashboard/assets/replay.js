@@ -37,9 +37,9 @@
     .wr-bar button,.wr-bar select{font:inherit;color:inherit;background:transparent;border:1px solid rgb(127 127 127 / .45);
       border-radius:5px;padding:3px 7px;cursor:pointer;white-space:nowrap}
     .wr-bar select option{color:#111}
-    .wr-bar button[aria-pressed="true"]{border-color:#22c5c7;color:#22c5c7}
+    .wr-bar button[aria-pressed="true"]{border-color:rgb(var(--c-primary));color:rgb(var(--c-primary))}
     .wr-bar label{display:flex;align-items:center;gap:4px;white-space:nowrap}
-    .wr-bar input[type=range]{flex:1;min-width:60px;accent-color:#22c5c7}
+    .wr-bar input[type=range]{flex:1;min-width:60px;accent-color:rgb(var(--c-primary))}
     .wr-clock{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
     .wr-mode{opacity:.65;white-space:nowrap}
     .wr-bar{overflow:hidden}

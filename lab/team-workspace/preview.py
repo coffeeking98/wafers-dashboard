@@ -22,13 +22,17 @@ def main() -> None:
     hasher = PasswordHash.recommended()
     operations_password = os.getenv("WAFERS_DEMO_OPERATIONS_PASSWORD") or token_urlsafe(9)
     maintenance_password = os.getenv("WAFERS_DEMO_MAINTENANCE_PASSWORD") or token_urlsafe(9)
+    admin_password = os.getenv("WAFERS_DEMO_ADMIN_PASSWORD") or token_urlsafe(9)
     os.environ.update(
-        WAFERS_ROLE_OPERATIONS_ID="asdf",
+        WAFERS_ROLE_OPERATIONS_ID="운영 책임자",
         WAFERS_ROLE_OPERATIONS_HASH=hasher.hash(operations_password),
-        WAFERS_ROLE_MAINTENANCE_ID="lab-maintenance",
+        WAFERS_ROLE_MAINTENANCE_ID="설비 책임자",
         WAFERS_ROLE_MAINTENANCE_HASH=hasher.hash(maintenance_password),
+        WAFERS_ROLE_ADMIN_ID="관리자",
+        WAFERS_ROLE_ADMIN_HASH=hasher.hash(admin_password),
         WAFERS_ROLE_SESSION_SECRET=token_urlsafe(32),
-        WAFERS_ROLE_QUICK_LOGIN="1" if args.host in {"127.0.0.1", "::1", "localhost"} else "0",
+        WAFERS_ROLE_QUICK_LOGIN="1" 
+        # if args.host in {"127.0.0.1", "::1", "localhost"} else "0",
     )
     print(f"WAFERS team workspace: http://127.0.0.1:{args.port}/login", flush=True)
     if args.host == "0.0.0.0":
@@ -39,8 +43,9 @@ def main() -> None:
             print(f"LAN access: http://{lan_ip}:{args.port}/login", flush=True)
         except OSError:
             pass
-    print(f"Operations ID: asdf / Password: {operations_password}", flush=True)
-    print(f"Maintenance ID: lab-maintenance / Password: {maintenance_password}", flush=True)
+    print(f"Operations ID: 운영 책임자 / Password: {operations_password}", flush=True)
+    print(f"Maintenance ID: 설비 책임자 / Password: {maintenance_password}", flush=True)
+    print(f"Admin ID: 관리자 / Password: {admin_password}", flush=True)
     uvicorn.run("app.dashboard_server:app", host=args.host, port=args.port)
 
 
