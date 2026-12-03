@@ -1,0 +1,104 @@
+{
+  "화면": "설비 상세 화면 (/equipment)",
+  "범위": "첨부 이미지에서 보이는 장비 배치도, 우측 상세, 절개도, 정비 기록에 필요한 데이터",
+  "읽는 법": "각 키는 Core API의 응답 경로다. 이 파일은 화면별 필드 목록이며 기존 API 응답 구조는 dashboard-data-contract.json을 따른다.",
+  "연결 기준": {
+    "tool_id": "배치도에서 선택한 모듈 ID. 예: 03M02. 이 ID로 그래프와 정비 기록을 조회한다.",
+    "alarm_id": "선택한 모듈의 활성 경보 ID. 이 ID로 경보 상세와 절개도 강조에 필요한 정보를 조회한다.",
+    "확률 단위": "0~1. 예: 0.483은 48.3%로 표시한다.",
+    "기여도 단위": "0~100. 예: 61.9는 61.9%로 표시한다.",
+    "시간 형식": "시간대가 포함된 ISO 8601. 그래프와 경보는 재생 기준 시각, 정비 기록은 작업 시각을 사용한다."
+  },
+  "카드": [
+    {
+      "위치": "왼쪽 위 · 장비 배치도",
+      "Core API": "GET /api/tools",
+      "필요한 키": {
+        "tools[].tool_id": "식각 03의 M02처럼 설비 번호와 모듈을 연결하는 ID",
+        "tools[].status": "모듈 상태 색 및 테두리. normal=정상, watch=관찰 강화, priority=우선 점검, hold=장비 대기 중"
+      },
+      "화면에서 계산": "정상 작동 대수 배지는 hold를 제외한 모듈 수다. 선택 모듈의 테두리와 범례 문구는 화면에서 표시한다."
+    },
+    {
+      "위치": "오른쪽 위 · 선택 모듈 위험도",
+      "Core API": "GET /api/tools에서 선택한 모듈의 항목 사용",
+      "필요한 키": {
+        "tools[].tool_id": "제목에 표시하는 모듈 ID",
+        "tools[].status": "우측 상단의 우선 점검 등 상태 배지",
+        "tools[].p1_prob": "큰 숫자 · 현재 6시간 이내 고장 확률",
+        "tools[].p2_prob": "큰 숫자 옆 · 현재 24시간 이내 고장 확률",
+        "tools[].fault": "그래프 아래의 이상 안내 문구를 결정하는 코드",
+        "tools[].active_alarm.alarm_id": "활성 경보와 상세 조회 연결에 쓰는 ID",
+        "tools[].active_alarm.alarm_tier": "활성 경보 줄의 6H·24H 등 경보 등급",
+        "tools[].active_alarm.alarm_prob": "활성 경보 줄의 발령 당시 확률"
+      },
+      "예시": "현재 위험도 48.3%는 p1_prob=0.483, 경보 발령 당시 위험도 44.7%는 active_alarm.alarm_prob=0.447이다.",
+      "빈 값": "활성 경보가 없으면 active_alarm은 null이다. 예측값이 없는 경우 p1_prob과 p2_prob은 null을 허용한다."
+    },
+    {
+      "위치": "오른쪽 가운데 · 최근 24시간 위험도 그래프",
+      "Core API": "GET /api/tools/{tool_id}/predictions?hours=24",
+      "필요한 키": {
+        "as_of": "가로축 오른쪽 끝의 지금 기준 시각",
+        "hours": "그래프의 가로축 범위",
+        "step_minutes": "예측 데이터 사이가 비었을 때 선을 끊는 기준에 사용하는 간격",
+        "points[].ts": "그래프 점의 시각",
+        "points[].p1": "6시간 위험도 실선 값",
+        "points[].p2": "24시간 위험도 점선 값",
+        "thr_p1": "6시간 경보선 및 안전 구간 상한",
+        "thr_p2": "24시간 경보선",
+        "alarms[].fired_ts": "세로 경보 표시선의 시각",
+        "alarms[].alarm_tier": "세로 경보 표시선에 표시되는 경보 등급"
+      },
+      "재생 시": "장비 상태와 그래프를 같은 replay_minutes로 조회한다."
+    },
+    {
+      "위치": "오른쪽 아래 · 펼쳐진 활성 경보 상세",
+      "Core API": "GET /api/alarms/{alarm_id}",
+      "필요한 키": {
+        "alarm.alarm_tier": "활성 경보 제목에 표시하는 경보 종류",
+        "alarm.alarm_prob": "경보 확률",
+        "alarm.threshold_used": "경보 확률 옆의 실제 발령 기준",
+        "alarm.fired_ts": "경보 시각",
+        "alarm.history_abs_share_pct": "판단 근거 · 과거 고장 기록 비율",
+        "alarm.sensor_abs_share_pct": "판단 근거 · 센서 비율",
+        "subsystems[].subsystem": "의심되는 부위 이름",
+        "subsystems[].risk_share_pct": "의심되는 부위의 막대 수치와 백분율",
+        "subsystems[].top_action": "점검할 것에 표시하는 권장 조치",
+        "causes[].feature_kr": "위험·안심 요인 표의 항목 이름",
+        "causes[].feature_value": "위험·안심 요인 표의 값",
+        "causes[].direction": "risk=위험 요인, protective=안심 요인",
+        "causes[].abs_share_pct": "위험·안심 요인 표의 영향 비율"
+      }
+    },
+    {
+      "위치": "왼쪽 아래 · 선택 모듈의 설비 절개도",
+      "Core API": "GET /api/alarms/{alarm_id}의 subsystems 재사용",
+      "필요한 키": {
+        "subsystems[].subsystem": "추정 점검 부위 이름 및 모델 위의 강조 위치를 선택하는 값",
+        "subsystems[].group": "센서 계통 점검 후보를 찾는 값. 예: sensor",
+        "subsystems[].risk_share_pct": "기여도가 있는 점검 후보를 고르는 값"
+      },
+      "화면에서 제공": "절개도 모델과 부품별 표시 위치는 기존 HTML 및 JavaScript에서 제공한다."
+    },
+    {
+      "위치": "맨 아래 · 정비 기록 입력과 목록",
+      "Core API": "GET /api/maintenance-logs?tool_id={tool_id}",
+      "필요한 키": {
+        "logs[].log_id": "수정·삭제 대상 기록 ID",
+        "logs[].logged_at": "작업 시각과 수정 폼의 시간",
+        "logs[].log_type": "작업 구분. depart=정비 출발, arrive=현장 도착, inspect=점검·조치 중, done=조치 완료, other=기타",
+        "logs[].content": "정비 기록 내용",
+        "logs[].author": "작성자",
+        "logs[].created_at": "최초 저장 시각",
+        "logs[].updated_at": "최근 수정 시각. 최초 저장 시각과 다르면 수정됨을 표시한다."
+      },
+      "저장·수정·삭제": {
+        "저장": "POST /api/maintenance-logs · tool_id, alarm_id(선택), logged_at, log_type, content, author",
+        "수정": "PUT /api/maintenance-logs/{log_id} · logged_at, log_type, content, author",
+        "삭제": "DELETE /api/maintenance-logs/{log_id}",
+        "작성자": "Core로 보내는 author는 대시보드 서버가 로그인 세션에서 채운다."
+      }
+    }
+  ]
+}

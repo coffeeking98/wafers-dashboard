@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ko" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>장비 배치도 도움말</title>
+  <link rel="stylesheet" href="../theme.css">
+  <link rel="stylesheet" href="../theme-palettes.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: clamp(.625rem, 3vw, 1rem);
+      background: rgb(var(--c-background));
+      color: rgb(var(--c-on-surface));
+      font: 1rem/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    }
+
+    /* 도움말 전체 박스 넓이 */
+    .equipment-guide {
+      max-width: 26rem;
+      margin-inline: auto;
+    }
+
+    .equipment-guide h1 {
+      margin: 0 0 .5rem;
+      font-size: 1.25rem;
+    }
+
+    .equipment-guide__layout {
+      display: grid;
+      gap: .625rem;
+    }
+
+    .equipment-guide__map {
+      display: grid;
+      gap: .4rem;
+      padding: .5rem;
+      border: 1px solid var(--border);
+      border-radius: .625rem;
+      background: var(--surface);
+    }
+
+    .equipment-guide__tool {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: .5rem;
+      align-items: center;
+    }
+
+    .equipment-guide__tool + .equipment-guide__tool {
+      padding-top: .4rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .equipment-guide__tool-name {
+      grid-column: 2;
+      grid-row: 1;
+      margin: 0;
+      font-size: .875rem;
+      font-weight: 700;
+      color: var(--tool-name-text);
+    }
+
+    .equipment-guide__module {
+      display: grid;
+      place-items: center;
+      grid-row: 1;
+      min-height: 2.875rem;
+      padding: .25rem;
+      border: 1px solid color-mix(in srgb, var(--guide-state) 70%, var(--border));
+      border-radius: .45rem;
+      background: var(--module-bg);
+      color: var(--text);
+      font-size: .875rem;
+    }
+
+    .equipment-guide__module:nth-of-type(1) { grid-column: 1; }
+    .equipment-guide__module:nth-of-type(2) { grid-column: 3; }
+
+    .equipment-guide [data-guide-state="normal"] { --guide-state: var(--normal); }
+    .equipment-guide [data-guide-state="watch"] { --guide-state: var(--watch); }
+    .equipment-guide [data-guide-state="priority"] { --guide-state: var(--priority); }
+    .equipment-guide [data-guide-state="hold"] { --guide-state: var(--hold); }
+
+    .equipment-guide__module[data-guide-state="hold"] { border-style: dashed; }
+    .equipment-guide__module:is([data-guide-state="watch"], [data-guide-state="priority"]) {
+      background: color-mix(in srgb, var(--guide-state) 17%, var(--module-bg));
+    }
+
+    .equipment-guide__module[data-guide-selected] {
+      outline: 2px solid var(--blue);
+      outline-offset: 1px;
+    }
+
+    .equipment-guide__legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .25rem .625rem;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      color: var(--key-text);
+      font-size: .8125rem;
+    }
+
+    .equipment-guide__legend li {
+      display: flex;
+      gap: .35rem;
+      align-items: center;
+    }
+
+    .equipment-guide__legend li::before {
+      content: "";
+      width: .55rem;
+      height: .55rem;
+      border-radius: 50%;
+      background: var(--guide-state);
+    }
+
+    .equipment-guide__callout {
+      justify-self: start;
+      padding: .5rem .625rem;
+      border: 1px solid rgb(var(--c-border-strong));
+      border-radius: .55rem;
+      background: rgb(var(--c-panel-elevated));
+      color: rgb(var(--c-on-panel-elevated));
+    }
+
+    .equipment-guide__callout p {
+      margin: .2rem 0 0;
+      font-size: .875rem;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+
+    .equipment-guide__visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+  </style>
+</head>
+<body>
+  <main class="equipment-guide equipment-heatmap" aria-labelledby="equipment-guide-title">
+    <h1 id="equipment-guide-title">장비 배치도</h1>
+    <div class="equipment-guide__layout">
+      <section class="equipment-guide__map" aria-label="장비 배치도 예시">
+        <div class="equipment-guide__tool">
+          <h2 class="equipment-guide__tool-name">식각 - 03</h2>
+          <span class="equipment-guide__module" data-guide-state="hold" data-guide-selected>
+            M01<span class="equipment-guide__visually-hidden"> · 장비 대기 중, 선택됨</span>
+          </span>
+          <span class="equipment-guide__module" data-guide-state="priority">
+            M02<span class="equipment-guide__visually-hidden"> · 우선 점검</span>
+          </span>
+        </div>
+        <div class="equipment-guide__tool">
+          <h2 class="equipment-guide__tool-name">식각 - 05</h2>
+          <span class="equipment-guide__module" data-guide-state="watch">
+            M01<span class="equipment-guide__visually-hidden"> · 관찰 강화</span>
+          </span>
+          <span class="equipment-guide__module" data-guide-state="normal">
+            M02<span class="equipment-guide__visually-hidden"> · 정상</span>
+          </span>
+        </div>
+        <ul class="equipment-guide__legend" aria-label="모듈 상태 범례">
+          <li data-guide-state="normal">정상</li>
+          <li data-guide-state="watch">관찰 강화</li>
+          <li data-guide-state="priority">우선 점검</li>
+          <li data-guide-state="hold">장비 대기 중</li>
+        </ul>
+      </section>
+      <aside class="equipment-guide__callout">
+        <strong>모듈 선택</strong>
+        <p>M01·M02를 누르면 상세가 바뀝니다.</p>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

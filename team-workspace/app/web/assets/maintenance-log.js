@@ -103,7 +103,7 @@
       $("#ml-title").textContent = tool ? `정비 기록 · ${tool}` : "정비 기록";
       $("[data-ml-hint]").textContent = readOnly
         ? "선택한 장비의 정비 기록을 확인할 수 있어요"
-        : tool ? "시간·구분·내용을 적고 저장하세요" : "장비를 선택하면 기록을 남길 수 있어요";
+        : tool ? "" : "장비를 선택하면 기록을 남길 수 있어요";
       form.querySelectorAll("input,select,button").forEach((el) => { el.disabled = !tool || busy; });
       if (!logs.length) {
         list.innerHTML = `<li class="ml-empty">${tool ? "아직 기록이 없어요." : ""}</li>`;
