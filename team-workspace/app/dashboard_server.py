@@ -5,13 +5,9 @@ import re
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date, datetime
-from pathlib import Path
 from secrets import compare_digest, token_urlsafe
 from typing import Annotated, Literal
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
-from urllib.request import Request as UrlRequest
-from urllib.request import urlopen
 
 from fastapi import FastAPI, Form, Query, Request
 from fastapi import Path as PathParam
@@ -21,12 +17,16 @@ from pwdlib import PasswordHash
 from pydantic import BaseModel, Field
 from starlette.middleware.sessions import SessionMiddleware
 
-from .work_orders import WorkOrderError, WorkOrders
+from src.config import ASSETS_DIR, DEMO_FLEET_PATH, WEB_DIR, data_source, workspace_db_path
+from src.core_client import CoreApiError, CoreApiRejected, core_get, core_post, core_send
+
+from .demo_work_orders import WorkOrderError, WorkOrders
 
 
-APP_DIR = Path(__file__).resolve().parent
-DEMO_DIR = APP_DIR / "ion-mill-dashboard"
-FLEET = json.loads((APP_DIR / "demo_fleet.json").read_text(encoding="utf-8"))
+# ===== 설정과 계정 =====
+
+FLEET = json.loads(DEMO_FLEET_PATH.read_text(encoding="utf-8"))
+DATA_SOURCE = data_source()
 Role = Literal["operations", "maintenance", "admin"]
 HOME = "/equipment"
 NO_STORE = {"Cache-Control": "no-store"}
@@ -61,9 +61,10 @@ if admin_id and admin_hash:
     accounts[admin_id] = Account("admin", admin_hash)
 
 role_user_ids = {account.role: user_id for user_id, account in accounts.items()}
-DB_PATH = Path(os.environ.get("WAFERS_WORKSPACE_DB", str(APP_DIR.parent / ".local" / "work-orders.sqlite3")))
-work_orders = WorkOrders(DB_PATH)
+work_orders = WorkOrders(workspace_db_path())
 
+
+# ===== 앱 시작과 정적 파일 =====
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -85,60 +86,10 @@ app.add_middleware(
     session_cookie="wafers_team_workspace_session",
     max_age=3600,
 )
-app.mount("/assets", StaticFiles(directory=DEMO_DIR / "assets"), name="assets")
+app.mount("/assets", StaticFiles(directory=ASSETS_DIR), name="assets")
 
 
-# 실제 데이터: wafers-core API (docs/API_DASHBOARD.md). WAFERS_DATA_SOURCE=demo 이면 demo_fleet.json 사용.
-CORE_API = os.environ.get("WAFERS_CORE_API", "http://127.0.0.1:8000").rstrip("/")
-DATA_SOURCE = os.environ.get("WAFERS_DATA_SOURCE", "core")
-
-
-class CoreApiError(RuntimeError):
-    pass
-
-
-def core_get(path: str, timeout: int = 10) -> dict:
-    try:
-        with urlopen(f"{CORE_API}{path}", timeout=timeout) as response:
-            return json.load(response)
-    except (URLError, TimeoutError, ValueError) as error:
-        raise CoreApiError(f"core API unavailable: {path}") from error
-
-
-class CoreApiRejected(RuntimeError):
-    """core API가 4xx로 거절 (detail을 화면에 그대로 전달)."""
-
-    def __init__(self, status_code: int, detail: str):
-        super().__init__(detail)
-        self.status_code = status_code
-        self.detail = detail
-
-
-def core_post(path: str, payload: dict) -> dict:
-    return core_send("POST", path, payload)
-
-
-def core_send(method: str, path: str, payload: dict | None = None) -> dict:
-    request = UrlRequest(
-        f"{CORE_API}{path}",
-        data=None if payload is None else json.dumps(payload, default=str).encode(),
-        headers={"Content-Type": "application/json"},
-        method=method,
-    )
-    try:
-        with urlopen(request, timeout=10) as response:
-            return json.load(response)
-    except HTTPError as error:
-        if 400 <= error.code < 500:
-            try:
-                detail = json.load(error).get("detail", "saveError")
-            except ValueError:
-                detail = "saveError"
-            raise CoreApiRejected(error.code, detail if isinstance(detail, str) else "saveError") from error
-        raise CoreApiError(f"core API error: {path}") from error
-    except (URLError, TimeoutError, ValueError) as error:
-        raise CoreApiError(f"core API unavailable: {path}") from error
-
+# ===== 설비 상태·위험도·경보 조회 =====
 
 def live_fleet(replay_minutes: int | None = None) -> dict:
     """core API의 /api/fleet/summary + /api/tools 를 기존 데모 응답 형태로 변환."""
@@ -324,7 +275,9 @@ def alarm_detail(alarm_id: Annotated[int, PathParam(ge=1)], request: Request) ->
         return core_unavailable()
 
 
-# ── 정비 기록 (설비 화면): 저장·수정·삭제. 작성자는 로그인 세션 사용자, 변경 요청은 X-Workflow-Token 확인 ──
+# ===== 정비 기록 =====
+
+# 작성자는 로그인 세션에서 읽는다. 변경 요청에는 X-Workflow-Token 검증이 필요하다.
 class MaintenanceLogIn(BaseModel):
     tool_id: Annotated[str, Field(pattern=r"^\d{2}M\d{2}$")]
     alarm_id: Annotated[int | None, Field(ge=1)] = None
@@ -396,6 +349,8 @@ def delete_maintenance_log(log_id: Annotated[int, PathParam(ge=1)], request: Req
         return denied
     return _core_call("DELETE", f"/api/maintenance-logs/{log_id}")
 
+
+# ===== 작업지시와 결재 =====
 
 class WorkChange(BaseModel):
     action: Literal["submit", "approve", "reject", "complete", "restore"]
@@ -481,13 +436,15 @@ def change_work_order(module_id: str, change: WorkChange, request: Request) -> J
     return workspace_data(request, account)
 
 
+# ===== 화면과 로그인·로그아웃 =====
+
 @app.get("/")
 @app.get("/login")
 def login_page(request: Request) -> Response:
     if current_account(request) is not None:
         return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
 
-    filename = DEMO_DIR / "wafers_sign_in.html"
+    filename = WEB_DIR / "login.html"
     if not quick_login_allowed(request):
         return FileResponse(filename, media_type="text/html", headers=NO_STORE)
 
@@ -498,12 +455,7 @@ def login_page(request: Request) -> Response:
 
 
 def quick_login_allowed(request: Request) -> bool:
-    return (
-        QUICK_LOGIN
-        and request.client is not None
-        and request.client.host in LOCAL_PREVIEW_HOSTS
-        and request.url.hostname in LOCAL_PREVIEW_HOSTS
-    )
+    return QUICK_LOGIN
 
 
 def start_session(request: Request, user_id: str) -> RedirectResponse:
@@ -549,7 +501,7 @@ def private_page(request: Request, filename: str, role: Role | None = None) -> R
     if role is not None and account.role != role:
         return RedirectResponse(HOME, status_code=303, headers=NO_STORE)
     return FileResponse(
-        DEMO_DIR / filename,
+        WEB_DIR / filename,
         media_type="text/html",
         headers=NO_STORE,
     )
@@ -574,7 +526,7 @@ def workspace(request: Request) -> Response:
     account = current_account(request)
     if account is None:
         return RedirectResponse("/login", status_code=303, headers=NO_STORE)
-    page = (DEMO_DIR / "aegisops_theme.html").read_text(encoding="utf-8")
+    page = (WEB_DIR / "dashboard.html").read_text(encoding="utf-8")
     page = page.replace('data-account-role=""', f'data-account-role="{account.role}"', 1)
     return HTMLResponse(page.replace("<!-- 로그인 역할 -->", ROLE_LABELS[account.role], 1), headers=NO_STORE)
 

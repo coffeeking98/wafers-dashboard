@@ -36,7 +36,10 @@
       padding:4px 8px;border:1px solid rgb(127 127 127 / .35);border-radius:8px;font-size:12px;line-height:1.2}
     .wr-bar button,.wr-bar select{font:inherit;color:inherit;background:transparent;border:1px solid rgb(127 127 127 / .45);
       border-radius:5px;padding:3px 7px;cursor:pointer;white-space:nowrap}
-    .wr-bar select option{color:#111}
+    .wr-bar [data-wr-speed] option {
+      color: rgb(var(--c-on-surface));       /* 글자색 */
+      background-color: rgb(var(--c-panel)); /* 목록 배경색 */
+      }
     .wr-bar button[aria-pressed="true"]{border-color:rgb(var(--c-primary));color:rgb(var(--c-primary))}
     .wr-bar label{display:flex;align-items:center;gap:4px;white-space:nowrap}
     .wr-bar input[type=range]{flex:1;min-width:60px;accent-color:rgb(var(--c-primary))}
@@ -138,7 +141,7 @@
         slider.max = String(maxMinutes);
         slider.value = String(minutes ?? maxMinutes);
         clock.textContent = minutes === null ? "마지막 시점" : formatElapsed(elapsed);
-        announce(fleet, quiet);
+        // announce(fleet, quiet); // 우측상단 팝업 알람
         onUpdate?.(fleet);
         persist();
         if (minutes !== null && minutes >= maxMinutes) stop();

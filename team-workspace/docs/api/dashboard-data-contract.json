@@ -1,0 +1,701 @@
+{
+  "contract_version": "0.1.0",
+  "status": "draft",
+  "as_of": "2026-12-03",
+  "scope": "현재 WAFERS 대시보드의 Core 연결 모드. /login, /equipment, /maintenance-work에서 사용하는 데이터",
+  "reading_guide": {
+    "start_here": "screen_index에서 화면 이름을 찾은 뒤, 원하는 카드 옆의 키를 ui_bindings에서 검색한다.",
+    "ui_bindings": "location은 카드가 나타나는 위치다. field_labels와 tags에서 같은 이름을 찾으면 화면 표시와 브라우저 응답 경로를 연결할 수 있다.",
+    "read_api": "카드의 read_api 값으로 같은 이름의 항목을 찾아 Core API 주소와 예시 응답을 확인한다. core_sources가 있으면 해당 항목의 Core 원본 경로를 참고한다.",
+    "example": {
+      "화면에서 찾기": "설비 → 장비 배치도에서 M01·M02 선택 → 오른쪽 상세 카드의 큰 백분율",
+      "카드 키": "equipment.detail",
+      "연결 태그": "equipment.detail.p1_prob",
+      "Core 응답 경로": "$.tools[].p1_prob",
+      "표시 예시": "응답값 0.259 → 화면 25.9%"
+    }
+  },
+  "screen_index": [
+    {
+      "screen": "로그인",
+      "route": "/login",
+      "cards": { "브랜드 소개 영역 · DB 연결 상태": "login.db_connection" }
+    },
+    {
+      "screen": "로그인 후 공통 헤더",
+      "routes": ["/equipment", "/maintenance-work"],
+      "cards": { "테스트 데이터 재생 막대": "header.replay" }
+    },
+    {
+      "screen": "설비",
+      "route": "/equipment",
+      "cards": {
+        "헤더의 관찰·우선 점검과 왼쪽 장비 배치도": "equipment.overview",
+        "오른쪽 설비 상세 카드 상단 · 상태와 위험도": "equipment.detail",
+        "오른쪽 설비 상세 카드 중앙 · 위험도 그래프": "equipment.trend",
+        "오른쪽 설비 상세 카드 하단 · 활성 경보 자세히 보기": "equipment.alarm_detail",
+        "왼쪽 장비 배치도 아래 · 설비 절개도": "equipment.cutaway",
+        "화면 하단 · 정비 기록": "equipment.maintenance_logs"
+      }
+    },
+    {
+      "screen": "정비 업무",
+      "route": "/maintenance-work",
+      "cards": {
+        "왼쪽 작업지시 목록과 오른쪽 상세·결재": "maintenance_work.list_and_detail",
+        "오른쪽 상세 하단 · 처리 이력과 반려 사유": "maintenance_work.history"
+      }
+    }
+  ],
+  "integration": {
+    "flow": "PostgreSQL → Core API → 대시보드 FastAPI → 브라우저",
+    "tag_key_rule": "ui_bindings의 그룹 키와 tags 안의 키를 점으로 연결한다. 예: equipment.overview.status. 각 값은 브라우저 응답 경로다. []는 배열 항목, {tool_id}는 선택한 모듈 ID, #key는 객체의 키 이름을 뜻한다. types는 브라우저 기준이다.",
+    "wire_format": "현재 브라우저는 read_api의 기존 응답 객체를 읽는다. 태그 키는 DB팀과 연결 위치를 협의하기 위한 이름이며 새 응답 필드로 발송할 필요가 없다.",
+    "core_sources": "브라우저 응답 경로가 Core와 다르면 각 그룹의 core_sources에 원본을 적었다. 나머지 표시 항목은 Core와 브라우저의 경로가 같다.",
+    "first_handoff": "우선 fleet에서 정상 모듈과 활성 경보가 있는 모듈의 샘플을 준비한다. 같은 tool_id, replay_minutes로 trend를 조회하고, fleet의 alarm_id로 alarm_detail이 연결되는지 확인한다.",
+    "examples": "예시의 숫자, 시각, ID는 응답 형식을 위한 샘플이다.",
+    "preview_mode": "데모 JSON·SQLite를 쓰는 데모 모드의 계약은 별도다. 여기의 예시는 Core API에서 저장된 테스트 예측을 조회하는 현재 연결 모드를 기준으로 한다."
+  },
+  "common": {
+    "tool_id": "09M01 형식의 모듈 ID 문자열. 작업지시 응답의 module_id는 같은 키다.",
+    "alarm_id": "경보 식별 정수. 경보 없이 남긴 정비 기록은 null을 허용한다.",
+    "work_order_id": "작업지시 식별 정수. log_id는 정비 기록 식별 정수다.",
+    "probability": "0~1 숫자. P1은 6시간, P2는 24시간 이내 냉각 고장 위험이다. 화면에서 100을 곱해 퍼센트로 표시한다.",
+    "contribution_percent": "history_abs_share_pct, sensor_abs_share_pct, risk_share_pct, abs_share_pct는 0~100 단위의 퍼센트 숫자다.",
+    "date_time": "시간은 오프셋이 포함된 ISO 8601 문자열을 사용한다. 예측·경보는 PHM 테스트 구간의 시각이며, 정비 기록·처리 이력은 실제 작업 시각이다. today, due_on, scheduled_on은 한국 날짜 YYYY-MM-DD다.",
+    "empty": "예측값과 선택 필드가 없으면 null을 사용한다. 목록이 비면 빈 배열을 보낸다. 0과 null은 다른 값이다. 대시보드 서버의 score에는 기존 화면 호환을 위해 null 대신 0이 들어간다.",
+    "equipment_status": {
+      "normal": "정상",
+      "watch": "관찰 강화",
+      "priority": "우선 점검",
+      "hold": "장비 대기 중"
+    },
+    "maintenance_log_type": {
+      "depart": "정비 출발",
+      "arrive": "현장 도착",
+      "inspect": "점검·조치 중",
+      "done": "조치 완료",
+      "other": "기타"
+    },
+    "work_status": {
+      "review": "검토 필요",
+      "pending": "결재 대기",
+      "rejected": "반려",
+      "approved": "승인·정비 예정",
+      "completed": "정비 완료·복귀 확인 대기",
+      "returned": "가동 복귀"
+    }
+  },
+  "ui_bindings": {
+    "login.db_connection": {
+      "screen": "/login",
+      "ui": "DB 연결 표시",
+      "location": "로그인 화면의 WAFERS 브랜드 소개 문구 아래.",
+      "field_labels": { "connected": "DB 연결됨 / DB 연결 확인 불가 표시" },
+      "read_api": "db_health",
+      "tags": { "connected": "$.connected" },
+      "types": { "connected": "boolean" },
+      "core_sources": { "connected": "GET /health/db 성공 응답의 $.database가 connected인지 확인" },
+      "display": "DB 연결 여부만 표시한다. 활성 탭에서 약 10초마다 조회한다."
+    },
+    "header.replay": {
+      "screen": "/equipment, /maintenance-work",
+      "ui": "상단 재생 막대와 경과시간",
+      "location": "로그인 후 상단 헤더에서 재생 버튼·배속 선택 옆의 슬라이더.",
+      "field_labels": { "max_minutes": "슬라이더를 이동할 수 있는 최대 재생 시간(분)" },
+      "read_api": "fleet",
+      "tags": { "max_minutes": "$.replayMaxMinutes" },
+      "types": { "max_minutes": "integer" },
+      "core_sources": { "max_minutes": "GET /api/fleet/summary → $.replayMaxMinutes" },
+      "display": "D+ 시계와 현재 재생 위치는 브라우저에서 계산한다. 속도·정지 상태는 브라우저에서 관리한다."
+    },
+    "equipment.overview": {
+      "screen": "/equipment",
+      "ui": "헤더 관찰·우선 점검, 상태 팝업, 장비 배치도",
+      "location": "왼쪽 장비 배치도와 상단 헤더 오른쪽의 관찰·우선 점검 버튼. 버튼을 누르면 해당 상태 모듈 목록이 열린다.",
+      "field_labels": {
+        "tool_count": "배치도에서 식각 01, 식각 02처럼 표시하는 설비 그룹 개수",
+        "modules_per_tool": "설비 그룹 하나에 배치하는 모듈 버튼 개수",
+        "module_id": "M01·M02 버튼이 가리키는 전체 모듈 ID",
+        "status": "모듈 버튼 색·테두리와 헤더 상태별 개수를 정하는 상태",
+        "risk_score": "관찰·우선 점검 버튼을 눌렀을 때 목록의 모듈 ID 옆에 표시하는 점수"
+      },
+      "read_api": "fleet",
+      "tags": {
+        "tool_count": "$.toolCount",
+        "modules_per_tool": "$.modulesPerTool",
+        "module_id": "$.cases.{tool_id}#key",
+        "status": "$.cases.{tool_id}.status",
+        "risk_score": "$.cases.{tool_id}.score"
+      },
+      "types": { "tool_count": "integer", "modules_per_tool": "integer", "module_id": "string", "status": "string", "risk_score": "number" },
+      "core_sources": {
+        "tool_count": "GET /api/tools의 tools 배열 길이 ÷ modulesPerTool, 소수점 버림",
+        "modules_per_tool": "대시보드 설정의 모듈 수. 현재 설비당 2개",
+        "module_id": "GET /api/tools → $.tools[].tool_id",
+        "status": "GET /api/tools → $.tools[].status",
+        "risk_score": "GET /api/tools → $.tools[].score. null은 대시보드 서버에서 0으로 변환"
+      },
+      "derived": {
+        "watch_count": "status가 watch인 모듈 수",
+        "priority_count": "status가 priority인 모듈 수",
+        "non_hold_count": "status가 hold가 아닌 모듈 수. 현재 배치도 배지 표기는 정상 작동이며, 실제 물리 가동 대수와는 구분한다."
+      },
+      "note": "module_id 태그는 해당 객체의 값이 아니라 cases 객체의 키 이름이다. 현재 배치도는 01M01부터 번호를 생성하므로, 장비 번호가 비연속적이면 프런트의 목록 렌더링도 조정한다."
+    },
+    "equipment.detail": {
+      "screen": "/equipment",
+      "ui": "선택 모듈의 상태·6시간/24시간 위험도",
+      "location": "배치도에서 M01·M02 버튼을 누른 뒤 오른쪽 상세 카드의 제목 옆과 그래프 위.",
+      "field_labels": {
+        "status": "제목 오른쪽 상태 배지와 그래프 아래 안내 문구에 쓰는 상태",
+        "p1_prob": "그래프 위의 큰 백분율 · 6시간 이내 고장 확률",
+        "p2_prob": "큰 백분율 옆의 24시간 중 백분율",
+        "fault": "그래프 아래에서 표시할 이상 안내 문구를 선택하는 코드",
+        "alarm_id": "활성 경보 영역과 자세히 보기 데이터를 연결하는 ID",
+        "alarm_tier": "활성 경보 요약에 뜨는 6H·24H 등의 경보 등급",
+        "fired_prob": "활성 경보 요약 줄에 뜨는 발령 당시 확률"
+      },
+      "read_api": "fleet",
+      "tags": {
+        "status": "$.cases.{tool_id}.status",
+        "p1_prob": "$.cases.{tool_id}.p1_prob",
+        "p2_prob": "$.cases.{tool_id}.p2_prob",
+        "fault": "$.cases.{tool_id}.fault",
+        "alarm_id": "$.cases.{tool_id}.alarm.alarm_id",
+        "alarm_tier": "$.cases.{tool_id}.alarm.alarm_tier",
+        "fired_prob": "$.cases.{tool_id}.alarm.alarm_prob"
+      },
+      "types": {
+        "status": "string", "p1_prob": "number|null", "p2_prob": "number|null",
+        "fault": "string|null", "alarm_id": "integer|null", "alarm_tier": "string|null", "fired_prob": "number|null"
+      },
+      "core_sources": {
+        "status": "GET /api/tools → $.tools[].status",
+        "p1_prob": "GET /api/tools → $.tools[].p1_prob",
+        "p2_prob": "GET /api/tools → $.tools[].p2_prob",
+        "fault": "GET /api/tools → $.tools[].fault",
+        "alarm_id": "GET /api/tools → $.tools[].active_alarm.alarm_id",
+        "alarm_tier": "GET /api/tools → $.tools[].active_alarm.alarm_tier",
+        "fired_prob": "GET /api/tools → $.tools[].active_alarm.alarm_prob"
+      },
+      "display": "선택한 모듈의 현재 재생 시점 위험도를 표시한다. 활성 경보가 없으면 alarm은 null이다."
+    },
+    "equipment.trend": {
+      "screen": "/equipment",
+      "ui": "최근 24시간 위험도 그래프와 경보선",
+      "location": "오른쪽 상세 카드에서 큰 위험도 수치 바로 아래의 그래프와 우측 상단 범례.",
+      "field_labels": {
+        "reference_time": "그래프 오른쪽 끝의 지금 기준 시각",
+        "hours": "그래프에 펼쳐지는 과거 시간 범위",
+        "step_minutes": "그래프에서 데이터가 끊긴 구간을 처리할 때 쓰는 표본 간격",
+        "point_time": "각 그래프 점의 가로축 위치에 쓰는 시각",
+        "p1_prob": "6시간 이내 고장 위험을 그리는 실선의 값",
+        "p2_prob": "24시간 이내 고장 위험을 그리는 점선의 값",
+        "p1_threshold": "6시간 경보선과 안전 구간의 상한",
+        "p2_threshold": "24시간 경보선의 기준값",
+        "fired_at": "그래프에 표시하는 세로 경보선의 시각",
+        "alarm_tier": "세로 경보선에 마우스를 올렸을 때 확인하는 경보 등급"
+      },
+      "read_api": "trend",
+      "tags": {
+        "reference_time": "$.as_of",
+        "hours": "$.hours",
+        "step_minutes": "$.step_minutes",
+        "point_time": "$.points[].ts",
+        "p1_prob": "$.points[].p1",
+        "p2_prob": "$.points[].p2",
+        "p1_threshold": "$.thr_p1",
+        "p2_threshold": "$.thr_p2",
+        "fired_at": "$.alarms[].fired_ts",
+        "alarm_tier": "$.alarms[].alarm_tier"
+      },
+      "types": {
+        "reference_time": "date-time", "hours": "integer", "step_minutes": "integer", "point_time": "date-time",
+        "p1_prob": "number|null", "p2_prob": "number|null", "p1_threshold": "number",
+        "p2_threshold": "number", "fired_at": "date-time", "alarm_tier": "string"
+      },
+      "display": "시계열은 과거에서 현재 순서로 정렬한다. 6시간·24시간 임계값과 경보 발령 시점을 별도 선으로 그린다."
+    },
+    "equipment.alarm_detail": {
+      "screen": "/equipment",
+      "ui": "활성 경보 자세히 보기, 점검할 것, 위험 요인 표",
+      "location": "오른쪽 상세 카드의 그래프 아래에서 활성 경보 행의 자세히 보기 버튼을 누르면 펼쳐지는 영역.",
+      "field_labels": {
+        "tier": "활성 경보 행 제목의 경보 종류",
+        "fired_prob": "펼친 영역 첫 줄의 경보 확률",
+        "threshold": "경보 확률 옆의 기준값",
+        "fired_at": "판단 근거와 같은 줄 앞부분의 경보 시각",
+        "history_percent": "판단 근거 중 과거 고장 기록의 기여 비율",
+        "sensor_percent": "판단 근거 중 센서의 기여 비율",
+        "candidate_subsystem": "의심되는 부위 각 막대의 제목",
+        "risk_percent": "의심되는 부위 각 막대의 길이와 백분율",
+        "inspection_action": "점검할 것 목록의 안내 문장",
+        "feature_label": "위험 요인·안심 요인 표의 항목 열",
+        "feature_value": "위험 요인·안심 요인 표의 값 열",
+        "contribution_direction": "위험·안심 항목 분류와 영향 값의 부호",
+        "contribution_percent": "위험 요인·안심 요인 표의 영향 열 백분율"
+      },
+      "read_api": "alarm_detail",
+      "tags": {
+        "tier": "$.alarm.alarm_tier",
+        "fired_prob": "$.alarm.alarm_prob",
+        "threshold": "$.alarm.threshold_used",
+        "fired_at": "$.alarm.fired_ts",
+        "history_percent": "$.alarm.history_abs_share_pct",
+        "sensor_percent": "$.alarm.sensor_abs_share_pct",
+        "candidate_subsystem": "$.subsystems[].subsystem",
+        "risk_percent": "$.subsystems[].risk_share_pct",
+        "inspection_action": "$.subsystems[].top_action",
+        "feature_label": "$.causes[].feature_kr",
+        "feature_value": "$.causes[].feature_value",
+        "contribution_direction": "$.causes[].direction",
+        "contribution_percent": "$.causes[].abs_share_pct"
+      },
+      "types": {
+        "tier": "string", "fired_prob": "number|null", "threshold": "number|null", "fired_at": "date-time",
+        "history_percent": "number|null", "sensor_percent": "number|null", "candidate_subsystem": "string",
+        "risk_percent": "number", "inspection_action": "string|null", "feature_label": "string",
+        "feature_value": "number|null", "contribution_direction": "string", "contribution_percent": "number"
+      },
+      "display": "발령 당시 확률은 배치도 재생 시점의 위험도와 구분한다. 기여도 1% 이상인 부위 최대 3개, 위험 요인 최대 5개, 안심 요인 최대 2개를 표시한다."
+    },
+    "equipment.cutaway": {
+      "screen": "/equipment",
+      "ui": "설비팀·관리자용 절개도 강조",
+      "location": "활성 경보의 자세히 보기를 펼치면 왼쪽 장비 배치도 바로 아래에 나타나는 설비 절개도.",
+      "field_labels": {
+        "subsystem": "추정 점검 부위 이름과 모델에서 강조할 위치를 찾는 데 쓰는 값",
+        "feature_group": "센서 계통의 점검 후보인지 판별하는 값",
+        "risk_percent": "점검 후보의 기여도 확인에 쓰는 값"
+      },
+      "read_api": "alarm_detail",
+      "tags": {
+        "subsystem": "$.subsystems[].subsystem",
+        "feature_group": "$.subsystems[].group",
+        "risk_percent": "$.subsystems[].risk_share_pct"
+      },
+      "types": { "subsystem": "string", "feature_group": "string", "risk_percent": "number" },
+      "local_resource": "ion-mill.html, assets/lab-fleet.js의 SUBSYSTEM_PART",
+      "display": "활성 관찰·우선 점검 경보를 펼쳤을 때, 기여도가 양수이고 화면 모델에 연결 가능한 sensor 계통을 강조한다."
+    },
+    "equipment.maintenance_logs": {
+      "screen": "/equipment",
+      "ui": "선택 모듈 정비 기록 목록·입력·수정·삭제",
+      "location": "설비 화면 하단의 정비 기록 카드. 배치도에서 선택한 모듈을 따라 목록이 바뀐다.",
+      "field_labels": {
+        "log_id": "수정·삭제 버튼이 대상으로 삼는 기록 ID",
+        "tool_id": "정비 기록이 속한 모듈 ID. 조회에는 배치도에서 선택한 ID를 사용",
+        "alarm_id": "정비 기록이 참고한 경보 ID",
+        "logged_at": "목록 첫 열의 작업 시각과 수정 폼에서 불러오는 시간",
+        "log_type": "정비 출발·조치 완료 등 작업의 구분",
+        "content": "목록의 정비 내용",
+        "author": "정비 내용 옆의 작성자",
+        "created_at": "수정됨 표시를 판별할 때 비교하는 최초 저장 시간",
+        "updated_at": "수정됨 표시를 판별할 때 비교하는 최근 저장 시간"
+      },
+      "read_api": "maintenance_logs",
+      "tags": {
+        "log_id": "$.logs[].log_id",
+        "tool_id": "$.logs[].tool_id",
+        "alarm_id": "$.logs[].alarm_id",
+        "logged_at": "$.logs[].logged_at",
+        "log_type": "$.logs[].log_type",
+        "content": "$.logs[].content",
+        "author": "$.logs[].author",
+        "created_at": "$.logs[].created_at",
+        "updated_at": "$.logs[].updated_at"
+      },
+      "types": {
+        "log_id": "integer", "tool_id": "string", "alarm_id": "integer|null", "logged_at": "date-time",
+        "log_type": "string", "content": "string", "author": "string", "created_at": "date-time", "updated_at": "date-time"
+      },
+      "display": "작성자 표시는 기존 로그인 ID를 화면의 이름 표로 변환할 수 있다. 생성·수정 시각이 다르면 수정됨을 표시한다."
+    },
+    "maintenance_work.list_and_detail": {
+      "screen": "/maintenance-work",
+      "ui": "작업지시 목록, 상태 필터, 선택 작업 상세·결재 폼",
+      "location": "정비 업무 메뉴의 왼쪽 정비 계획·결재 목록과, 작업을 고르면 열리는 오른쪽 상세 카드 상단.",
+      "field_labels": {
+        "today": "목록 제목에 표시되는 한국 날짜와 정비 예정일 입력의 최소 날짜",
+        "work_order_id": "DB에서 작업지시 한 건을 식별하는 ID",
+        "module_id": "목록의 모듈 번호, 상세 제목, 설비 상세 보기 링크에 쓰는 ID",
+        "alarm_id": "작업지시와 연결된 경보 ID",
+        "owner": "상세의 담당 계정과 설비팀 처리 버튼의 담당자 판별에 쓰는 값",
+        "status": "목록과 상세의 상태 배지, 상태 필터, 처리 버튼을 정하는 값",
+        "severity": "작업 목록과 상세의 경보 확률 강조 색",
+        "due_on": "왼쪽 작업 목록의 검토 기한",
+        "scheduled_on": "오른쪽 상세의 정비 예정일",
+        "version": "결재나 정비 처리 중 다른 변경이 있었는지 확인하는 버전",
+        "fault": "목록과 상세 제목에 표시할 이상 유형",
+        "alarm_prob": "오른쪽 상세의 경보 확률 첫 번째 백분율",
+        "threshold_used": "오른쪽 상세의 경보 확률 옆에 붙는 기준 백분율",
+        "candidate_subsystem": "오른쪽 상세의 추정 원인 부위",
+        "recommended_action": "결재 요청 메모가 없을 때 요청한 조치란에 표시하는 안내"
+      },
+      "read_api": "work_orders",
+      "tags": {
+        "today": "$.today",
+        "work_order_id": "$.orders[].work_order_id",
+        "module_id": "$.orders[].module_id",
+        "alarm_id": "$.orders[].alarm_id",
+        "owner": "$.orders[].owner",
+        "status": "$.orders[].status",
+        "severity": "$.orders[].severity",
+        "due_on": "$.orders[].due_on",
+        "scheduled_on": "$.orders[].scheduled_on",
+        "version": "$.orders[].version",
+        "fault": "$.orders[].fault",
+        "alarm_prob": "$.orders[].alarm_prob",
+        "threshold_used": "$.orders[].threshold_used",
+        "candidate_subsystem": "$.orders[].top_subsystem",
+        "recommended_action": "$.orders[].top_action"
+      },
+      "types": {
+        "today": "date", "work_order_id": "integer", "module_id": "string", "alarm_id": "integer|null",
+        "owner": "string", "status": "string", "severity": "string", "due_on": "date", "scheduled_on": "date|null",
+        "version": "integer", "fault": "string", "alarm_prob": "number|null", "threshold_used": "number|null",
+        "candidate_subsystem": "string|null", "recommended_action": "string|null"
+      },
+      "display": "설비팀은 본인에게 배정된 작업의 결재 요청·정비 완료를 처리한다. 운영팀은 승인·반려·복귀를 처리한다. 관리자는 조회한다. 목록은 재생 시점과 독립적으로 현재 저장된 작업지시를 조회한다."
+    },
+    "maintenance_work.history": {
+      "screen": "/maintenance-work",
+      "ui": "처리 이력, 요청 메모와 반려 사유",
+      "location": "정비 업무 오른쪽 상세 카드의 하단 처리 이력. 최근 요청 메모와 반려 사유는 같은 카드의 별도 영역에도 표시된다.",
+      "field_labels": {
+        "module_id": "현재 선택한 모듈의 처리 이력을 고르는 ID",
+        "action": "처리 이력의 결재 요청·승인·반려·정비 완료 등의 항목명",
+        "actor": "이력 항목명 옆의 처리자",
+        "note": "처리 이력의 메모와 요청한 조치 또는 반려 사유에 표시되는 내용",
+        "timestamp": "처리자 옆에 표시되는 처리 시각"
+      },
+      "read_api": "work_orders",
+      "tags": {
+        "module_id": "$.history[].module_id",
+        "action": "$.history[].action",
+        "actor": "$.history[].actor",
+        "note": "$.history[].note",
+        "timestamp": "$.history[].at"
+      },
+      "types": { "module_id": "string", "action": "string", "actor": "string", "note": "string", "timestamp": "date-time" },
+      "note": "현재 화면은 module_id로 이력을 고른다. 같은 모듈의 여러 작업지시를 분리해 보려면 이력 응답에 work_order_id를 추가하는 방안을 협의한다."
+    }
+  },
+  "read_api": {
+    "db_health": {
+      "dashboard": "GET /api/db-status",
+      "core": ["GET /health/db"],
+      "db": ["SELECT 1"],
+      "core_response_example": { "status": "ok", "database": "connected" },
+      "browser_response_example": { "connected": true },
+      "failure": "대시보드 응답 503, connected=false"
+    },
+    "fleet": {
+      "dashboard": "GET /api/operations-layout",
+      "core": ["GET /api/fleet/summary", "GET /api/tools"],
+      "query": { "replay_minutes": "0 이상의 정수 또는 생략. 생략하면 각 모듈의 마지막 체크포인트." },
+      "db": ["model_registry", "predictions", "alarms"],
+      "core_summary_response_example": {
+        "model_version": "d0_unweighted_v1.0",
+        "as_of_mode": "replay",
+        "replayMinutes": 720,
+        "replayMaxMinutes": 17280,
+        "toolCount": 2,
+        "total": 2,
+        "monitored": 1,
+        "counts": { "normal": 0, "watch": 0, "priority": 1, "hold": 1 },
+        "activeAlarms": 1,
+        "alarmsLast24h": 1
+      },
+      "core_tools_response_example": {
+        "tools": [
+          {
+            "tool_id": "01M01",
+            "as_of": "2000-07-15T15:10:00+00:00",
+            "checkpoint_ts": "2000-07-15T15:10:00+00:00",
+            "status": "priority",
+            "fault": "cooling-loss",
+            "p1_prob": 0.259,
+            "p2_prob": 0.581,
+            "score": 0.259,
+            "is_fresh": true,
+            "window_age_minutes": 2,
+            "r2_triggered": false,
+            "r4_triggered": false,
+            "alarms_24h": 1,
+            "active_alarm": {
+              "alarm_id": 42,
+              "alarm_tier": "P1_new",
+              "fired_ts": "2000-07-15T15:00:00+00:00",
+              "active_until": "2000-07-16T03:00:00+00:00",
+              "ops_status": "expired",
+              "alarm_prob": 0.279
+            }
+          },
+          {
+            "tool_id": "01M02",
+            "as_of": "2000-07-15T16:10:00+00:00",
+            "checkpoint_ts": "2000-07-15T16:10:00+00:00",
+            "status": "hold",
+            "fault": null,
+            "p1_prob": null,
+            "p2_prob": null,
+            "score": null,
+            "is_fresh": false,
+            "window_age_minutes": 45,
+            "r2_triggered": false,
+            "r4_triggered": false,
+            "alarms_24h": 0,
+            "active_alarm": null
+          }
+        ]
+      },
+      "browser_response_example": {
+        "mode": "live",
+        "modelVersion": "d0_unweighted_v1.0",
+        "replayMinutes": 720,
+        "replayMaxMinutes": 17280,
+        "toolCount": 1,
+        "modulesPerTool": 2,
+        "total": 2,
+        "monitored": 1,
+        "counts": { "normal": 0, "watch": 0, "priority": 1, "hold": 1 },
+        "activeAlarms": 1,
+        "alarmsLast24h": 1,
+        "cases": {
+          "01M01": {
+            "status": "priority",
+            "fault": "cooling-loss",
+            "score": 0.259,
+            "pressure": null,
+            "p1_prob": 0.259,
+            "p2_prob": 0.581,
+            "detectedAt": "15:00",
+            "alarm": {
+              "alarm_id": 42,
+              "alarm_tier": "P1_new",
+              "fired_ts": "2000-07-15T15:00:00+00:00",
+              "active_until": "2000-07-16T03:00:00+00:00",
+              "ops_status": "expired",
+              "alarm_prob": 0.279
+            },
+            "asOf": "2000-07-15T15:10:00+00:00"
+          },
+          "01M02": {
+            "status": "hold",
+            "fault": null,
+            "score": 0,
+            "pressure": null,
+            "p1_prob": null,
+            "p2_prob": null,
+            "detectedAt": null,
+            "alarm": null,
+            "asOf": "2000-07-15T16:10:00+00:00"
+          }
+        }
+      },
+      "transform": "대시보드 서버는 Core의 tools 배열을 tool_id 기준 cases 객체로 변환한다. Core summary의 toolCount는 모듈 수, 브라우저의 toolCount는 모듈 2개로 구성된 설비 그룹 수다. active_alarm은 재생 시점의 유효 경보이고 ops_status는 현업 처리 상태다."
+    },
+    "trend": {
+      "dashboard": "GET /api/tools/{tool_id}/predictions",
+      "core": ["GET /api/tools/{tool_id}/predictions"],
+      "query": { "hours": 24, "step_minutes": 10, "replay_minutes": "선택. fleet과 같은 값 사용" },
+      "db": ["model_registry", "predictions", "alarms"],
+      "browser_response_example": {
+        "tool_id": "01M01",
+        "as_of": "2000-07-15T15:10:00+00:00",
+        "hours": 24,
+        "step_minutes": 10,
+        "thr_p1": 0.180233,
+        "thr_p2": 0.273669,
+        "points": [
+          { "ts": "2000-07-15T15:00:00+00:00", "p1": 0.279, "p2": 0.564, "fresh": true, "r2": false, "r4": false },
+          { "ts": "2000-07-15T15:10:00+00:00", "p1": 0.259, "p2": 0.581, "fresh": true, "r2": false, "r4": false }
+        ],
+        "alarms": [
+          {
+            "alarm_id": 42,
+            "alarm_tier": "P1_new",
+            "fired_ts": "2000-07-15T15:00:00+00:00",
+            "active_until": "2000-07-16T03:00:00+00:00",
+            "alarm_prob": 0.279
+          }
+        ]
+      },
+      "transform": "Core 응답을 그대로 전달한다."
+    },
+    "alarm_detail": {
+      "dashboard": "GET /api/alarms/{alarm_id}",
+      "core": ["GET /api/alarms/{alarm_id}"],
+      "db": ["alarms", "alarm_causes", "maintenance_feedback"],
+      "browser_response_example": {
+        "alarm": {
+          "alarm_id": 42,
+          "tool_id": "01M01",
+          "model_version": "d0_unweighted_v1.0",
+          "alarm_domain": "cooling_loss",
+          "alarm_tier": "P1_new",
+          "is_escalation": false,
+          "parent_alarm_id": null,
+          "fired_ts": "2000-07-15T15:00:00+00:00",
+          "active_until": "2000-07-16T03:00:00+00:00",
+          "alarm_prob": 0.279,
+          "threshold_used": 0.180233,
+          "shap_model_track": "P1_6h",
+          "base_logit": -4.3,
+          "history_abs_share_pct": 0,
+          "sensor_abs_share_pct": 100,
+          "ops_status": "expired",
+          "ack_by": null,
+          "ack_at": null
+        },
+        "subsystems": [
+          {
+            "subsystem": "냉각유량 변동·제어이상",
+            "group": "sensor",
+            "abs_share_pct": 100,
+            "risk_share_pct": 100,
+            "top_action": "냉각 유량과 유량 제어기를 점검하세요."
+          }
+        ],
+        "causes": [
+          {
+            "rank_in_group": 1,
+            "feature_group": "sensor",
+            "feature_name": "sample_cooling_flow_variability",
+            "feature_kr": "냉각 유량 변동성",
+            "subsystem": "냉각유량 변동·제어이상",
+            "feature_value": 1.99,
+            "shap_logit": 0.32,
+            "direction": "risk",
+            "abs_share_pct": 100,
+            "group_abs_share_pct": 100,
+            "recommended_action": "냉각 유량과 유량 제어기를 점검하세요."
+          }
+        ],
+        "parent": null,
+        "feedback": []
+      },
+      "transform": "Core 응답을 그대로 전달한다. 원인 예시는 형식 확인용으로 하나의 요인만 넣었다. parent, feedback, ack_by, ack_at은 현재 화면에서 렌더링하지 않는다."
+    },
+    "maintenance_logs": {
+      "dashboard": "GET /api/maintenance-logs",
+      "core": ["GET /api/maintenance-logs"],
+      "query": { "tool_id": "선택한 모듈 ID. 예: 01M01" },
+      "db": ["maintenance_logs"],
+      "core_response_example": {
+        "logs": [
+          {
+            "log_id": 301,
+            "tool_id": "01M01",
+            "alarm_id": 42,
+            "logged_at": "2026-12-03T10:10:00+09:00",
+            "log_type": "inspect",
+            "content": "냉각 유량 센서 연결 상태 점검",
+            "author": "설비 책임자",
+            "created_at": "2026-12-03T10:12:00+09:00",
+            "updated_at": "2026-12-03T10:12:00+09:00"
+          }
+        ]
+      },
+      "transform": "Core의 logs에 대시보드 서버가 세션 account와 변경 권한 검증용 token을 붙인다. DB팀이 별도로 제공할 키는 logs다."
+    },
+    "work_orders": {
+      "dashboard": "GET /api/work-orders",
+      "core": ["GET /api/work-orders", "GET /api/fleet/summary", "GET /api/tools"],
+      "db": ["work_orders", "work_history", "alarms", "alarm_causes"],
+      "core_response_example": {
+        "today": "2026-12-03",
+        "orders": [
+          {
+            "work_order_id": 7,
+            "module_id": "01M01",
+            "alarm_id": 42,
+            "owner": "설비 책임자",
+            "status": "pending",
+            "due_on": "2026-12-04",
+            "scheduled_on": "2026-12-04",
+            "version": 1,
+            "alarm_tier": "P1_new",
+            "alarm_prob": 0.279,
+            "threshold_used": 0.180233,
+            "fired_ts": "2000-07-15T15:00:00+00:00",
+            "fault": "cooling-loss",
+            "severity": "priority",
+            "top_subsystem": "냉각유량 변동·제어이상",
+            "top_action": "냉각 유량과 유량 제어기를 점검하세요."
+          }
+        ],
+        "history": [
+          {
+            "id": 81,
+            "module_id": "01M01",
+            "action": "submit",
+            "actor": "설비 책임자",
+            "role": "maintenance",
+            "note": "다음 가동 사이에 냉각 유량 점검 요청",
+            "at": "2026-12-03T10:15:00+09:00"
+          }
+        ]
+      },
+      "transform": "대시보드 서버가 세션 role, account, token과 fleet으로 계산한 module_total, alerts를 붙이며 orders에 pressure=null을 추가한다. role, account, token은 DB 응답용 태그에서 제외한다."
+    }
+  },
+  "write_api": {
+    "work_order_sync": {
+      "core": "POST /api/work-orders/sync",
+      "trigger": "Core 모드에서 대시보드 서버 시작 시 내부 호출",
+      "core_request_example": { "owner": "설비 책임자" },
+      "success_example": { "created": 1 },
+      "behavior": "진행 중 작업지시가 없는 장비의 최근 경보를 기준으로 검토 필요 작업지시를 만든다. 같은 경보의 작업지시는 중복 생성하지 않는다."
+    },
+    "maintenance_log_create": {
+      "dashboard": "POST /api/maintenance-logs",
+      "core": "POST /api/maintenance-logs",
+      "request_example": {
+        "tool_id": "01M01",
+        "alarm_id": 42,
+        "logged_at": "2026-12-03T10:10:00+09:00",
+        "log_type": "inspect",
+        "content": "냉각 유량 센서 연결 상태 점검"
+      },
+      "server_adds": ["author"],
+      "success": "201, 생성된 정비 기록 객체"
+    },
+    "maintenance_log_update": {
+      "dashboard": "PUT /api/maintenance-logs/{log_id}",
+      "core": "PUT /api/maintenance-logs/{log_id}",
+      "request": "브라우저 요청은 등록과 같은 형식. Core에는 logged_at, log_type, content, author를 전달한다.",
+      "success": "200, 수정된 정비 기록 객체"
+    },
+    "maintenance_log_delete": {
+      "dashboard": "DELETE /api/maintenance-logs/{log_id}",
+      "core": "DELETE /api/maintenance-logs/{log_id}",
+      "success_example": { "deleted": 301 }
+    },
+    "work_order_transition": {
+      "dashboard": "POST /api/work-orders/{module_id}",
+      "core": "POST /api/work-orders/{tool_id}/transition",
+      "request_example": { "action": "approve", "version": 1, "note": "승인합니다.", "scheduled_on": null },
+      "server_adds": ["actor", "role"],
+      "actions": ["submit", "approve", "reject", "complete", "restore"],
+      "success": "200, 갱신된 작업지시와 처리 이력"
+    },
+    "validation": "변경 요청의 X-Workflow-Token은 대시보드 세션에서 확인한다. 처리 사용자와 역할은 대시보드 서버가 전달한다."
+  },
+  "frontend_only": {
+    "login": ["로그인 문구와 양식", "빠른 로그인 버튼", "현재 계정과 권한은 서버 설정 및 세션에서 읽음"],
+    "header": ["메뉴 라벨", "재생·일시정지 버튼", "재생 속도 선택지", "밝은·어두운 화면 및 색상 팔레트"],
+    "equipment": ["장비 배치도 HTML·레이아웃", "상태별 색과 범례", "그래프 렌더링", "ion-mill.html의 3D 절개도", "장비 배치도 도움말 HTML", "경보 상세의 12시간 동안 유지 문구"],
+    "maintenance_logs": ["작업 유형의 한글 문구와 옵션", "저장·수정·삭제 버튼", "작성자 표시 이름 변환"],
+    "maintenance_work": ["상태 필터의 표시 문구", "역할과 상태에 따라 표시하는 버튼"],
+    "style_files": ["assets/theme.css", "assets/theme-palettes.css"]
+  },
+  "later_agreements": [
+    "관리자 계정 발급과 사용자 DB 연동은 별도 계약으로 정한다.",
+    "운영팀 수동 점검 요청, 계정 감사 이력, 관리자 콘솔은 제안 단계다.",
+    "DB 테이블명이 ERD에서 변경되면 Core에서 현재 API의 키와 타입으로 변환하는 방안을 우선 검토한다.",
+    "DB팀과는 tool_id, alarm_id 연결 및 fleet → trend → alarm_detail 순서로 먼저 확인한 후 정비 기록·정비 업무를 붙인다."
+  ]
+}

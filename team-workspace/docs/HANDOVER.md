@@ -112,14 +112,16 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 |---|---|
 | `app/dashboard_server.py` | core API 프록시 (로그인·역할 확인), 작업지시를 메인 DB로, 서버 시작 시 작업지시 동기화 |
 | `preview.py` | `--host` 옵션 (같은 망 공유) |
-| `assets/maintenance-log.js` (신규) | 정비 기록 패널 (시간·구분·내용 저장/수정/삭제, 작성자=로그인 계정) |
-| `assets/replay.js` (신규) | 공용 재생 막대 (헤더 한 줄, sessionStorage로 메뉴 이동 시 유지, 경보 알림) |
-| `assets/dashboard.js` | 운영 화면: 실데이터, 위험도 차트, 알람 카드, 위험도 추이 차트 |
-| `assets/maintenance.js` | 정비 화면: 실데이터, 위험도 차트, 원인 부위, 절개도 연동 |
-| `assets/lab-fleet.js` | 공용 모듈 레코드·위험도 차트 마크업·부위→부품 매핑 |
-| `assets/workspace.js` | 정비 업무: 냉각 손실 문구, 원인 부위·권장 조치 실데이터 |
-| `assets/lab-strings.js`, `login.js`, HTML 4개 | "데모" 문구 제거, KPI·로그인 상태를 활성 경보로 |
-| `ion-mill.html` | `part`/`desc` 파라미터로 부품 강조 |
+| `src/config.py` | 서버 기본값, Core 주소, 데모 및 화면 파일 경로 |
+| `src/core_client.py` | Core 요청과 오류 처리 |
+| `app/web/assets/maintenance-log.js` | 정비 기록 패널 (시간·구분·내용 저장/수정/삭제, 작성자=로그인 계정) |
+| `app/web/assets/replay.js` | 공용 재생 막대 (헤더 한 줄, sessionStorage로 메뉴 이동 시 유지, 경보 알림) |
+| `app/web/assets/dashboard.js` | 운영 화면: 실데이터, 위험도 차트, 알람 카드, 위험도 추이 차트 |
+| `app/web/assets/maintenance.js` | 정비 화면: 실데이터, 위험도 차트, 원인 부위, 절개도 연동 |
+| `app/web/assets/lab-fleet.js` | 공용 모듈 레코드·위험도 차트 마크업·부위→부품 매핑 |
+| `app/web/assets/workspace.js` | 정비 업무: 냉각 손실 문구, 원인 부위·권장 조치 실데이터 |
+| `app/web/assets/lab-strings.js`, `app/web/assets/login.js`, `app/web/`의 HTML | "데모" 문구 제거, KPI·로그인 상태를 활성 경보로 |
+| `app/web/ion-mill.html` | `part`/`desc` 파라미터로 부품 강조 |
 
 ---
 
@@ -138,6 +140,6 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 1. **정비 업무가 재생 시각과 안 맞음** — 작업지시 13건은 서버 시작 시 "장비별 가장 최근 경보"로 한 번 생성, 기한은 실제 오늘 날짜. 재생 중 경보 발생 시 작업지시 생성 + 재생 시계 기준 기한으로 바꾸는 작업 필요.
 2. **실제 고장 시점 미표시** — `outputs/final_system/final_event_classification.csv`에 실제 고장 191건(사전 경보 103 / 커버 20 / 늦음 2 / 놓침 50 / 관측불가 16)이 있으나 DB·화면에 없음. 차트에 표시하면 "경보 → 고장" 시연이 명확해짐. (첫 실제 고장: 재생 D+0 06:53, 09M01 압력 저하)
 3. **core API(8000) 무인증** — docker가 모든 인터페이스에 열어 둠. 대시보드는 같은 PC에서만 호출하므로 외부 공유 시 8000은 방화벽에서 열지 말 것 (또는 compose에서 `127.0.0.1:8000`으로 제한).
-4. **데모 모드 잔존** — `WAFERS_DATA_SOURCE=demo` 경로, `demo_fleet.json`, `work_orders.py`(SQLite)는 되돌리기용으로 남겨둠. 필요 없으면 삭제.
+4. **데모 모드 잔존** — `WAFERS_DATA_SOURCE=demo` 경로에서 `data/demo/demo_fleet.json`과 `app/demo_work_orders.py`(SQLite)를 사용.
 5. **B안(실시간 추론)** — 원본 parquet 20개 + `faults.parquet` + `manifest.json` 필요. 원본은 DB에 넣지 않고 파일로 두고 워커가 직접 읽는 구조 권장.
 6. 대시보드 작업지시를 처음 상태로 되돌리려면: `DELETE FROM work_history; DELETE FROM work_orders;` 후 대시보드 서버 재시작 (자동 재생성). 경보 상태는 `UPDATE alarms SET ops_status='expired';`.

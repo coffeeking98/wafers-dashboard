@@ -291,14 +291,15 @@ Edge / Chrome
 
 대시보드 저장소
 
-- [대시보드 서버 및 권한 검사](app/dashboard_server.py)
-- [공통 설비 화면](app/ion-mill-dashboard/aegisops_theme.html)
-- [장비 배치도·경보 상세·재생 연동](app/ion-mill-dashboard/assets/dashboard.js)
-- [장비별 테스트 경과시간 재생](app/ion-mill-dashboard/assets/replay.js)
-- [로그인 화면 DB 연결 상태 갱신](app/ion-mill-dashboard/assets/login.js)
-- [정비 기록 화면 CRUD](app/ion-mill-dashboard/assets/maintenance-log.js)
-- [정비 업무 화면 및 결재 동작](app/ion-mill-dashboard/assets/workspace.js)
-- [데모 작업지시 SQLite 구현](app/work_orders.py)
+- [대시보드 서버 및 권한 검사](../app/dashboard_server.py)
+- [Core API 호출과 오류 처리](../src/core_client.py)
+- [공통 설비 화면](../app/web/dashboard.html)
+- [장비 배치도·경보 상세·재생 연동](../app/web/assets/dashboard.js)
+- [장비별 테스트 경과시간 재생](../app/web/assets/replay.js)
+- [로그인 화면 DB 연결 상태 갱신](../app/web/assets/login.js)
+- [정비 기록 화면 CRUD](../app/web/assets/maintenance-log.js)
+- [정비 업무 화면 및 결재 동작](../app/web/assets/workspace.js)
+- [데모 작업지시 SQLite 구현](../app/demo_work_orders.py)
 - [실데이터 연동 인수인계](HANDOVER.md)
 
 Core 저장소 `C:/DashBoard/wafers-core-live-data`
