@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>로그인 | WAFERS 2안</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #141714;
+      --surface: #191d19;
+      --plot: #161a17;
+      --text: #f4f1e7;
+      --muted: #aab2a5;
+      --line: #343e34;
+      --field-border: #687566;
+      --accent: #d7f68a;
+      --pressed: #232b22;
+      --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+      --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+      --gutter: clamp(18px, 5vw, 64px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      display: flex;
+      min-height: 100svh;
+      flex-direction: column;
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font: 1rem/1.6 var(--sans);
+    }
+    h1, h2, p { margin: 0; }
+    a, input, button { color: inherit; font: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .wrap { width: min(100%, 1260px); padding-inline: var(--gutter); margin-inline: auto; }
+
+    .topbar { border-bottom: 1px solid var(--line); background: #111411; }
+    .topbar-inner { display: flex; min-height: 61px; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: inline-flex; align-items: center; gap: 12px; }
+    .brand-mark { position: relative; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); }
+    .brand-mark::before { position: absolute; inset: 4px; border: 1px solid; border-radius: 50%; opacity: .55; content: ""; }
+    .brand-mark::after { position: absolute; top: -2px; left: 11px; width: 2px; height: 28px; background: currentColor; transform: rotate(42deg); content: ""; }
+    .brand-name { font: 700 17px/1 var(--mono); letter-spacing: .11em; }
+    .preview-label { padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); font-size: .8125rem; }
+
+    /* 식각 설비 소개와 웨이퍼 그래픽 */
+    .login-layout {
+      display: grid;
+      flex: 1 0 auto;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
+      align-items: center;
+      gap: clamp(26px, 6vw, 104px);
+      padding-block: clamp(30px, 6vh, 84px);
+    }
+    .intro { min-width: 0; }
+    .intro-copy {
+      position: relative;
+      padding-inline-end: 8px;
+    }
+    .intro-copy::after {
+      position: absolute;
+      inset-block: -6px 0;
+      inset-inline-end: 0;
+      width: 2px;
+      background: var(--accent);
+      content: "";
+    }
+    .intro h1 {
+        font-size: 45px;
+        font-weight: 800;
+        letter-spacing: -.085em;
+        line-height: 1.07;
+        word-break: keep-all;
+
+        position: relative;
+        left: 0px;
+        top: -6px;
+        text-align: right;
+      }
+    .intro h1 span { display: block; }
+    .intro h1 span + span {display: block;}
+    /* .intro h1 span + span::before {
+      content: "";
+      display: block;
+      width: 175px;
+      height: 1px;
+      margin: 10px 0 10px auto;
+      background: var(--accent);
+      } */
+    .intro p {
+      margin-top: 16px;
+      margin-inline-start: 160px;
+      color: var(--muted);
+      word-break: keep-all;
+      text-align: right;
+      white-space: nowrap;
+      }
+    .wafer-field {
+      position: relative;
+      display: grid;
+      height: clamp(212px, 25vw, 288px);
+      overflow: hidden;
+      place-items: center;
+      margin-top: 28px;
+      border: 1px solid var(--line);
+      border-radius: 3px;
+      background:
+        linear-gradient(90deg, transparent calc(50% - .5px), var(--line) calc(50% - .5px), var(--line) calc(50% + .5px), transparent calc(50% + .5px)),
+        linear-gradient(transparent calc(50% - .5px), var(--line) calc(50% - .5px), var(--line) calc(50% + .5px), transparent calc(50% + .5px)),
+        radial-gradient(ellipse, #242d2080, transparent 73%),
+        var(--plot);
+    }
+    .wafer-field::before, .wafer-field::after {
+      position: absolute;
+      right: 13px;
+      left: 13px;
+      height: 6px;
+      border-inline: 1px solid #65765b;
+      content: "";
+    }
+    .wafer-field::before { top: 13px; border-top: 1px solid #65765b; }
+    .wafer-field::after { bottom: 13px; border-bottom: 1px solid #65765b; }
+    .wafer-ring {
+      display: grid;
+      width: clamp(160px, 20vw, 228px);
+      aspect-ratio: 1;
+      place-items: center;
+      border: 1px dashed #52624a;
+      border-radius: 50%;
+    }
+    .wafer-disc {
+      position: relative;
+      width: 89%;
+      aspect-ratio: 1;
+      overflow: hidden;
+      border: 1px solid #839979;
+      border-radius: 50%;
+      background: radial-gradient(circle, #344633 12%, #202b20 80%);
+      box-shadow: inset 0 0 0 7px #1b251c;
+    }
+    .wafer-disc::before {
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      background:
+        repeating-linear-gradient(0deg, #8fa8895c 0 1px, transparent 1px 13px),
+        repeating-linear-gradient(90deg, #8fa8895c 0 1px, transparent 1px 13px);
+      content: "";
+    }
+    .wafer-disc::after {
+      position: absolute;
+      bottom: -4px;
+      left: calc(50% - 4px);
+      width: 8px;
+      height: 8px;
+      border: 1px solid #839979;
+      background: var(--plot);
+      transform: rotate(45deg);
+      content: "";
+    }
+    .wafer-die { position: absolute; top: 40%; left: 55%; width: 12px; height: 12px; border: 1px solid #d7f68a; background: #d7f68a44; box-shadow: 0 0 0 3px #d7f68a21; }
+
+    /* 계정 입력과 빠른 로그인 */
+    .login-card { padding: clamp(22px, 3vw, 34px); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+    .login-card h2 { font-size: clamp(1.6rem, 3vw, 2rem); letter-spacing: -.055em; line-height: 1.2; }
+    .login-card-header p { margin-top: 8px; color: var(--muted); font-size: .875rem; word-break: keep-all; }
+    .account-form { display: grid; gap: 15px; margin-top: 24px; }
+    .field { display: grid; gap: 6px; min-width: 0; }
+    .field label, .quick-login h3 { font-size: .875rem; font-weight: 700; }
+    .field input {
+      width: 100%;
+      min-height: 46px;
+      padding: 9px 11px;
+      border: 1px solid var(--field-border);
+      border-radius: 3px;
+      background: var(--plot);
+    }
+    .field input::placeholder { color: var(--muted); font-size: .875rem; }
+    .password-field { position: relative; }
+    .password-field input { padding-inline-end: 72px; }
+    .password-toggle {
+      position: absolute;
+      inset-block: 1px;
+      inset-inline-end: 1px;
+      min-width: 60px;
+      padding-inline: 8px;
+      border: 0;
+      border-radius: 2px;
+      color: var(--muted);
+      background: transparent;
+      font-size: .875rem;
+      cursor: pointer;
+    }
+    .password-toggle:hover { color: var(--text); background: var(--pressed); }
+    .password-toggle:focus-visible { outline-offset: -3px; }
+    .primary-button {
+      min-height: 46px;
+      margin-top: 3px;
+      border: 1px solid var(--accent);
+      border-radius: 3px;
+      color: var(--page);
+      background: var(--accent);
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .primary-button:hover { border-color: #e7ffac; background: #e7ffac; }
+    .quick-login { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .quick-login h3 { margin: 0 0 8px; }
+    .quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .quick-button {
+      display: grid;
+      min-height: 44px;
+      place-items: center;
+      padding: 7px 5px;
+      border: 1px solid var(--field-border);
+      border-radius: 3px;
+      background: var(--plot);
+      font-size: .875rem;
+      text-align: center;
+      text-decoration: none;
+      word-break: keep-all;
+    }
+    .quick-button:hover { border-color: var(--accent); background: var(--pressed); }
+
+    @media (max-width: 1100px) {
+      .intro p { margin-inline-start: 0; white-space: normal; }
+    }
+    @media (max-width: 760px) {
+      .login-layout { max-width: 540px; flex: 0 0 auto; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+      .intro h1 { font-size: clamp(2rem, 7.5vw, 2.75rem); }
+      .intro h1 span { display: inline-block; }
+      .intro p { margin-top: 8px; font-size: .875rem; }
+      .wafer-field { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">WAFERS</span>
+      </div>
+      <span class="preview-label">디자인 미리보기</span>
+    </div>
+  </header>
+
+  <main class="wrap login-layout">
+    <section class="intro" aria-labelledby="intro-title">
+      <div class="intro-copy">
+        <h1 id="intro-title"><span>식각 설비</span> <span>운영 정비</span></h1>
+        <p>설비 현황과 냉각 고장 위험도를 확인합니다.</p>
+      </div>
+      <div class="wafer-field" aria-hidden="true">
+        <div class="wafer-ring">
+          <div class="wafer-disc"><span class="wafer-die"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="login-card" aria-labelledby="login-heading">
+      <header class="login-card-header">
+        <h2 id="login-heading">로그인</h2>
+        <p id="preview-notice">예시 값을 입력하거나,<br>
+          빠른 로그인으로 2안 현황을 열어보세요.
+        </p>
+      </header>
+
+      <!-- 미리보기에서 입력한 값이 전송되지 않도록 입력란에 name을 지정하지 않는다. -->
+      <form class="account-form" action="./option-2.html" autocomplete="off" aria-describedby="preview-notice">
+        <div class="field">
+          <label for="employee-id">계정 ID</label>
+          <input id="employee-id" type="text" placeholder="예시 계정 ID를 입력하세요" required>
+        </div>
+        <div class="field">
+          <label for="password-input">비밀번호</label>
+          <div class="password-field">
+            <input id="password-input" type="password" placeholder="예시 비밀번호를 입력하세요" required>
+            <button class="password-toggle" id="toggle-password-btn" type="button" aria-controls="password-input" aria-label="비밀번호 보기" hidden>보기</button>
+          </div>
+        </div>
+        <button class="primary-button" type="submit">로그인</button>
+      </form>
+
+      <section class="quick-login" aria-labelledby="quick-login-heading">
+        <h3 id="quick-login-heading">빠른 로그인</h3>
+        <div class="quick-actions">
+          <a class="quick-button" href="./option-2.html">운영으로 로그인</a>
+          <a class="quick-button" href="./option-2.html">설비로 로그인</a>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const password = document.querySelector("#password-input");
+    const togglePassword = document.querySelector("#toggle-password-btn");
+    togglePassword.hidden = false;
+    togglePassword.addEventListener("click", () => {
+      const showing = password.type === "password";
+      password.type = showing ? "text" : "password";
+      togglePassword.textContent = showing ? "숨기기" : "보기";
+      togglePassword.setAttribute("aria-label", showing ? "비밀번호 숨기기" : "비밀번호 보기");
+    });
+  </script>
+</body>
+</html>

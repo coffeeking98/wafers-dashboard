@@ -1,0 +1,820 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="WAFERS 설비 운영 현황 시안">
+  <title>설비 운영 현황 | WAFERS</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #141714;
+      --surface: #191d19;
+      --plot: #161a17;
+      --text: #f4f1e7;
+      --muted: #aab2a5;
+      --faint: #869283;
+      --line: #343e34;
+      --grid: #2a342b;
+      --six: #d7f68a;
+      --day: #9fc8fc;
+      --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+      --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+      --gutter: clamp(16px, 4vw, 65px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: 80px; }
+    html:has(.evidence-drawer[open]) { overflow: hidden; }
+    html:has(.evidence-drawer[open]) body { padding-inline-end: var(--evidence-scrollbar, 0px); }
+    body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 var(--sans); }
+    h1, h2, p, ul, dl, dd { margin: 0; }
+    ul { list-style: none; padding: 0; }
+    a, button { color: inherit; }
+    button { font: inherit; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--six); outline-offset: 3px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .skip-link { position: fixed; z-index: 2; top: 12px; left: 12px; padding: 9px 13px; color: var(--page); background: var(--six); }
+    .skip-link:not(:focus) { clip-path: inset(50%); }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .wrap { width: min(100%, 1590px); padding-inline: var(--gutter); margin-inline: auto; }
+    .status-attention, .status-total { --signal: var(--text); }
+    .status-normal { --signal: #b9cfaf; --tile: #212a21; }
+    .status-watch { --signal: #f6cb83; --tile: #322c21; }
+    .status-priority { --signal: #ffad9d; --tile: #3a2925; }
+    .status-idle { --signal: #a8b2af; --tile: #202522; }
+    .signal { color: var(--signal); }
+
+    .topbar {position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); background: #111411;}
+    .topbar-inner { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 10px 30px; }
+    .brand { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; text-decoration: none; }
+    .brand-mark { position: relative; width: 26px; height: 26px; border: 1px solid var(--six); border-radius: 50%; color: var(--six); }
+    .brand-mark::before { content: ""; position: absolute; inset: 4px; border: 1px solid; border-radius: 50%; opacity: .55; }
+    .brand-mark::after { content: ""; position: absolute; left: 11px; top: -2px; width: 2px; height: 28px; background: currentColor; transform: rotate(42deg); }
+    .brand-name { font: 700 17px/1 var(--mono); letter-spacing: .11em; }
+    .header-data-status { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .header-receiving { display: inline-flex; align-items: center; gap: 7px; color: var(--signal); font-weight: 700; }
+    .header-receiving::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+    .header-status-source { padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; }
+
+    .masthead { display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; padding-block: 30px 23px; }
+    .masthead-title, .masthead-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 13px; }
+    .masthead-title { column-gap: 20px; }
+    h1 { font-size: clamp(35px, 4.1vw, 40px); font-weight: 800; line-height: 1.16; letter-spacing: -.075em; }
+    .filter-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); background: var(--surface); cursor: pointer; }
+    .filter-toggle:hover, .filter-toggle[aria-expanded="true"] { border-color: var(--faint); }
+    .filter-chevron { width: 7px; height: 7px; margin: -4px 2px 0 0; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
+    .filter-toggle[aria-expanded="true"] .filter-chevron { margin-top: 4px; transform: rotate(225deg); }
+    .priority-count { display: inline-flex; align-items: center; gap: 6px; color: var(--signal); white-space: nowrap; }
+    .priority-count::before { width: 5px; height: 5px; background: currentColor; content: ""; }
+    .snapshot { display: flex; flex-wrap: wrap; gap: 3px 13px; align-items: center; color: var(--muted); padding-bottom: 4px; font-size: 12px; }
+    .snapshot-label { color: var(--text); }
+    .snapshot-label::before { display: inline-block; content: ""; width: 6px; height: 6px; margin-inline-end: 6px; border: 1px solid var(--muted); transform: rotate(45deg); vertical-align: 2px; }
+
+    .summary { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-block: 1px solid var(--line); background: var(--surface); }
+    .summary li + li { border-inline-start: 1px solid var(--line); }
+    .summary button { display: flex; position: relative; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; gap: 5px; padding: 7px clamp(9px, 1.2vw, 19px); border: 0; background: transparent; cursor: pointer; }
+    .summary button:is(:hover, [aria-pressed="true"]) { background: #232b22; }
+    .summary button[aria-pressed="true"]::after { position: absolute; inset: auto 0 -1px; height: 2px; background: var(--signal); content: ""; }
+    .summary button:focus-visible, .module:focus-visible, .record-button:focus-visible { outline-offset: -3px; }
+    .stat-title { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+    .stat-title::before { width: 5px; height: 5px; flex: none; background: var(--signal); content: ""; }
+    .stat-value { color: var(--signal); font-size: clamp(23px, 2.5vw, 34px); font-weight: 700; line-height: 1; }
+
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 20px; }
+    .section-heading h2, .trend-heading h2 { font-size: clamp(21px, 2vw, 28px); letter-spacing: -.052em; line-height: 1.25; }
+    .section-note { color: var(--muted); font-size: 12px; }
+    .equipment { padding-block: 24px 25px; }
+    .equipment-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+    .equipment-empty { display: grid; place-items: center; min-height: 68px; margin-top: 12px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); text-align: center; }
+    .equipment-column { min-width: 0; display: grid; align-content: start; gap: 4px; }
+    .equipment-name { color: var(--faint); padding-inline: 5px; font-size: 15px; }
+    .equipment-name b { color: var(--muted); }
+    .module { position: relative; display: flex; min-width: 0; min-height: 40px; align-items: center; justify-content: space-between; gap: 4px; padding: 6px clamp(7px, .85vw, 13px); border: 1px solid var(--line); border-radius: 3px; color: var(--signal); background: var(--tile); text-align: left; cursor: pointer; white-space: nowrap; }
+    .module b { color: var(--text); font-size: 14px; }
+    .module span { font-size: 12px; font-weight: 700; }
+    .module:is(.status-priority, .status-watch)::before { position: absolute; inset-block: 7px; inset-inline-start: -1px; width: 2px; background: var(--signal); content: ""; }
+    .module:hover { border-color: var(--signal); }
+    .module[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+    .module[aria-pressed="true"]::before { background: var(--text); }
+
+    .trend { padding: clamp(13px, 2vw, 28px); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+    .trend-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 15px 24px; }
+    .trend-heading { flex: 1 1 284px; }
+    .trend-module { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 9px; margin-top: 8px; }
+    .module-id { color: var(--text); font-size: 17px; font-weight: 700; }
+    .status-tag { padding: 1px 6px; border-radius: 2px; color: var(--signal); background: var(--tile); font-size: 12px; font-weight: 700; }
+    .trend-context { color: var(--muted); font-size: 12px; }
+    .readings { display: flex; gap: clamp(14px, 2vw, 29px); }
+    .reading + .reading { border-inline-start: 1px solid var(--line); padding-inline-start: clamp(14px, 2vw, 29px); }
+    .reading dt { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .reading dt::before { width: 15px; border-top: 2px solid var(--series); content: ""; }
+    .reading dd { margin-top: 4px; }
+    .risk-trigger { display: grid; justify-items: start; gap: 5px; min-height: 44px; margin-inline-start: -4px; padding: 2px 4px; border: 0; border-radius: 3px; color: var(--series); background: transparent; text-align: left; cursor: pointer; }
+    .risk-trigger:enabled:hover { background: var(--page); }
+    .risk-trigger:disabled { color: var(--muted); cursor: default; }
+    .risk-trigger:disabled .risk-hint { display: none; }
+    .risk-value, .evidence-value { font-family: var(--mono); font-size: clamp(27px, 3.5vw, 48px); font-weight: 700; line-height: 1; letter-spacing: -.05em; }
+    .risk-unit { margin-inline-start: 2px; font-size: .54em; }
+    .risk-hint { color: var(--muted); font-size: 12px; line-height: 1.3; text-decoration: underline; text-underline-offset: 3px; }
+    .risk-trigger:enabled:hover .risk-hint { color: var(--series); }
+    .series-six { --series: var(--six); }
+    .series-day { --series: var(--day); }
+    .chart { margin: 19px 0 0; }
+    .chart-surface { padding: 9px 10px 3px 3px; border: 1px solid var(--grid); border-radius: 3px; background: var(--plot); }
+    canvas { display: block; width: 100%; height: clamp(245px, 25vw, 365px); }
+    .chart-empty { display: grid; place-items: center; min-height: 190px; color: var(--muted); text-align: center; }
+    .chart-caption { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 5px 18px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+    .thresholds { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+    .thresholds li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .thresholds li::before { display: block; width: 18px; border-top: 2px dashed #9aab83; content: ""; }
+    .thresholds li + li::before { border-top: 2px dotted #a2aebb; }
+    .marker-note { margin-top: 9px; color: var(--text); font-size: 12px; }
+
+    .history { padding-block: 25px 43px; }
+    .history-list { margin-top: 12px; border-top: 1px solid var(--line); }
+    .history-list li { border-bottom: 1px solid var(--line); }
+    .record { display: grid; grid-template-columns: 144px minmax(115px, .55fr) minmax(0, 1.45fr) auto; align-items: center; gap: 5px 16px; width: 100%; padding: 11px 12px; border: 0; background: transparent; text-align: left; }
+    .record-button { cursor: pointer; }
+    .record-button:hover, .record-button[aria-pressed="true"] { background: var(--surface); }
+    .record time, .record-detail, .history-empty { color: var(--muted); font-size: 12px; }
+    .record-event { font-size: 14px; }
+    .record-arrow { color: var(--six); font-size: 12px; white-space: nowrap; }
+    .history-empty { padding: 14px 12px; }
+
+    /* 숫자를 눌러 여는 우측 산출 근거 패널 */
+    .evidence-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
+    .evidence-header h2 { font-size: 20px; letter-spacing: -.035em; }
+    .evidence-close { min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 3px; color: var(--text); background: transparent; font-size: 23px; line-height: 1; cursor: pointer; }
+    .evidence-close:hover { background: var(--page); }
+    .evidence-content { display: grid; gap: 22px; padding: 22px 18px 28px; }
+    .evidence-summary { display: grid; justify-items: start; gap: 8px; }
+    .evidence-context { font-size: 17px; font-weight: 700; }
+    .evidence-value { color: var(--series); font-size: clamp(42px, 7vw, 55px); }
+    .evidence-meta { display: grid; gap: 4px; margin-top: 2px; color: var(--muted); font-size: 13px; }
+    .evidence-meta div { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+    .evidence-meta dd { color: var(--text); }
+    .evidence-section { display: grid; gap: 9px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .evidence-section h3 { margin: 0; font-size: 16px; }
+    .evidence-section p { color: var(--muted); font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
+    .evidence-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; }
+    .evidence-sample { color: var(--muted); font-size: 12px; }
+    .evidence-factors { display: grid; gap: 6px; }
+    .evidence-factors li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 8px 10px; border-radius: 3px; background: var(--plot); }
+    .evidence-factors li p { grid-column: 1 / -1; }
+    .evidence-effect { color: var(--signal); font-size: 12px; white-space: nowrap; }
+
+    @media (max-width: 1050px) {
+      .equipment-grid { gap: 6px; }
+      .module { padding-inline: 6px; }
+      .module b { font-size: 13px; }
+    }
+
+    @media (max-width: 880px) {
+      .equipment-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 11px; }
+      .module { padding-inline: clamp(5px, 1.4vw, 12px); }
+      .record { grid-template-columns: 126px minmax(0, .7fr) minmax(0, 1.3fr) auto; gap: 5px 10px; }
+    }
+
+    @media (max-width: 580px) {
+      .topbar-inner { min-height: 52px; gap: 7px 12px; }
+      .brand { gap: 7px; }
+      .brand-mark { scale: .82; margin-inline: -2px; }
+      .brand-name { font-size: 13px; }
+      .masthead { align-items: flex-start; flex-direction: column; padding-block: 23px 17px; }
+      .snapshot { padding: 0; }
+      .summary button { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 64px; padding: 7px 8px; gap: 4px; }
+      .stat-title { gap: 4px; font-size: 12px; }
+      .stat-title::before { width: 4px; height: 4px; }
+      .equipment { padding-block: 21px; }
+      .equipment-name { font-size: 13px; }
+      .module { min-height: 44px; }
+      .module b { font-size: 14px; }
+      .trend-top { row-gap: 12px; }
+      .chart { margin-top: 13px; }
+      .record { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+      .record time { grid-area: 1 / 1; }
+      .record-event { grid-area: 2 / 1; }
+      .record-detail { grid-area: 3 / 1 / 4 / -1; }
+      .record-arrow { grid-area: 1 / 2; }
+    }
+
+    @media (max-width: 480px) {
+      .header-data-status time { display: none; }
+      .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .summary li:nth-child(4) { border-inline-start: 0; }
+      .summary li:nth-child(n+4) { border-top: 1px solid var(--line); }
+      .equipment-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 370px) {
+      .summary button { padding-inline: 5px; }
+    }
+  </style>
+  <link rel="stylesheet" href="./evidence-cutaway.css">
+</head>
+<body id="overview">
+  <a class="skip-link" href="#dashboard">본문 바로가기</a>
+
+  <!-- 고정 헤더와 시연용 데이터 수신 상태 -->
+  <header class="topbar">
+    <div class="topbar-inner wrap">
+      <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">WAFERS</span></a>
+      <div class="header-data-status">
+        <span class="header-receiving status-normal">수신 중</span>
+        <time class="mono" id="header-received-at"></time>
+        <span class="header-status-source">예시</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap" id="dashboard" tabindex="-1">
+    <div class="masthead">
+      <div class="masthead-title">
+        <h1>설비 운영 현황</h1>
+        <div class="masthead-controls">
+          <button class="filter-toggle" id="filter-toggle" type="button" aria-expanded="false" aria-controls="filter-panel">
+            <span id="filter-label">상태 필터 · 확인 대상</span><span class="filter-chevron" aria-hidden="true"></span>
+          </button>
+          <span class="priority-count status-priority">우선 점검 <strong class="mono" id="priority-count"></strong></span>
+        </div>
+      </div>
+      <p class="snapshot"><span class="snapshot-label">예시 데이터</span><time class="mono" id="snapshot"></time></p>
+    </div>
+
+    <!-- 모듈 상태 집계 및 필터 -->
+    <section id="filter-panel" aria-label="상태별 모듈 수와 필터" hidden>
+      <ul class="summary" id="summary"></ul>
+    </section>
+
+    <!-- 설비별 모듈과 선택 상태 -->
+    <section class="equipment" id="equipment" aria-labelledby="equipment-title">
+      <div class="section-heading">
+        <h2 id="equipment-title">확인이 설비</h2>
+        <p class="section-note" id="equipment-note">모듈 선택 시 위험도와 조치 기록이 바뀝니다.</p>
+      </div>
+      <ul id="module-grid" class="equipment-grid"></ul>
+      <p id="equipment-empty" class="equipment-empty" hidden></p>
+    </section>
+
+    <!-- 선택한 모듈의 위험 수치와 최근 24시간 추이 -->
+    <section class="trend" id="trend" aria-labelledby="trend-title">
+      <div class="trend-top">
+        <div class="trend-heading">
+          <h2 id="trend-title">냉각 고장 위험 추이</h2>
+          <p id="trend-module" class="trend-module"></p>
+        </div>
+        <dl class="readings">
+          <div class="reading series-six">
+            <dt>향후 6시간</dt>
+            <dd><button class="risk-trigger" id="evidence-trigger-six" type="button" aria-haspopup="dialog" aria-controls="risk-evidence" disabled><span class="risk-value" id="risk-six">—</span><span class="risk-hint">근거 보기</span></button></dd>
+          </div>
+          <div class="reading series-day">
+            <dt>향후 24시간</dt>
+            <dd><button class="risk-trigger" id="evidence-trigger-day" type="button" aria-haspopup="dialog" aria-controls="risk-evidence" disabled><span class="risk-value" id="risk-day">—</span><span class="risk-hint">근거 보기</span></button></dd>
+          </div>
+        </dl>
+      </div>
+      <figure class="chart">
+        <div class="chart-surface">
+          <canvas id="chart" role="img" tabindex="-1" aria-label="최근 24시간 위험도 추이" aria-describedby="chart-period"></canvas>
+          <p class="chart-empty" id="chart-empty" hidden>대기 중인 모듈의 위험도 데이터가 없습니다.</p>
+        </div>
+        <figcaption class="chart-caption" id="chart-caption">
+          <ul class="thresholds" aria-label="그래프 기준선">
+            <li id="limit-six"></li>
+            <li id="limit-day"></li>
+          </ul>
+          <p id="chart-period"></p>
+        </figcaption>
+        <p class="marker-note" id="chart-marker" hidden></p>
+      </figure>
+    </section>
+
+    <!-- 선택한 모듈의 최근 조치 기록 -->
+    <section class="history" id="history" aria-labelledby="history-title">
+      <div class="section-heading">
+        <h2 id="history-title">최근 조치 기록</h2>
+        <p class="section-note" id="history-module"></p>
+      </div>
+      <ul id="history-list" class="history-list"></ul>
+    </section>
+    <p id="announcement" class="sr-only" aria-live="polite"></p>
+    <noscript>설비 상태와 그래프를 보려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+  </main>
+
+  <dialog class="evidence-drawer" id="risk-evidence" aria-labelledby="evidence-title">
+    <div class="evidence-cutaway-stage" hidden>
+      <section class="evidence-cutaway-card" aria-labelledby="evidence-cutaway-title" hidden>
+        <header class="evidence-cutaway-header">
+          <h3 id="evidence-cutaway-title">추정 점검 위치</h3>
+          <p class="evidence-cutaway-context"></p>
+        </header>
+        <iframe class="evidence-cutaway-frame" title="설비 절면도" tabindex="-1"></iframe>
+      </section>
+    </div>
+    <div class="evidence-panel">
+      <header class="evidence-header">
+        <h2 id="evidence-title">산출 근거</h2>
+        <button class="evidence-close" id="evidence-close" type="button" aria-label="산출 근거 닫기" autofocus>×</button>
+      </header>
+      <div class="evidence-content">
+        <div class="evidence-summary">
+          <p class="evidence-context" id="evidence-context"></p>
+          <p class="evidence-value" id="evidence-value"></p>
+          <dl class="evidence-meta">
+            <div><dt>경보 기준</dt><dd id="evidence-threshold"></dd></div>
+            <div><dt>예측 기준 시각</dt><dd id="evidence-time"></dd></div>
+          </dl>
+        </div>
+        <details class="evidence-cutaway-fold" hidden>
+          <summary>절면도 보기</summary>
+        </details>
+        <section class="evidence-section" aria-labelledby="evidence-factors-title">
+          <div class="evidence-heading"><h3 id="evidence-factors-title">주요 기여 요인</h3><span class="evidence-sample">시연용 예시</span></div>
+          <p id="evidence-example-note">요인과 방향은 화면 확인용 예시입니다.</p>
+          <ul class="evidence-factors" id="evidence-factors"></ul>
+        </section>
+        <section class="evidence-section" aria-labelledby="evidence-model-title">
+          <h3 id="evidence-model-title">모델 설명</h3>
+          <p id="evidence-model"></p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="./evidence-cutaway.js"></script>
+  <script>
+    // 예시 데이터: 설비 상태, 위험도 기준과 예측값, 추이, 조치 기록.
+    const demo = {
+      snapshot: '2026-12-03T09:00:00+09:00',
+      defaultModule: '03M02',
+      limits: { six: 18, day: 27.4 },
+      // 개별 추이가 없는 모듈은 상태별 비율에 현재 위험도를 곱해 그립니다.
+      profile: {
+        normal: [0.82, 0.74, 0.83, 0.67, 0.78, 0.85, 0.78, 0.67, 0.82, 0.92, 0.86, 0.95, 1],
+        watch: [0.42, 0.38, 0.53, 0.46, 0.59, 0.54, 0.68, 0.74, 0.71, 0.87, 0.84, 0.95, 1]
+      },
+      modules: [
+        { id: '01M01', status: 'normal', six: 6.2, day: 10.5 },
+        { id: '01M02', status: 'normal', six: 8.4, day: 13.8 },
+        { id: '02M01', status: 'normal', six: 5.8, day: 9.3 },
+        { id: '02M02', status: 'idle' },
+        { id: '03M01', status: 'normal', six: 9.7, day: 15.3 },
+        {
+          id: '03M02', status: 'priority', six: 48.3, day: 60.1, issued: 44.7,
+          action: '냉각 유량 변동 · 현장 점검',
+          hourlySix: [9.4, 10.1, 13.2, 11.7, 17.2, 16.8, 22.4, 20.5, 26.3, 29.3, 27.6, 34.7, 32.1, 43.2, 40.5, 46.3, 39.8, 44.7, 47.8, 44.1, 50.4, 48.3, 52.4, 46.4, 48.3],
+          hourlyDay: [23.4, 24.8, 26.7, 25.9, 28.7, 30.9, 33.2, 34.4, 35.8, 38.1, 37.3, 40.4, 43.7, 44.9, 47.1, 47.6, 50.5, 52.3, 54.7, 53.6, 56.3, 56.8, 59.4, 58.8, 60.1],
+          history: [
+            ['2026-12-03T08:42:00+09:00', '현장 점검 배정', '냉각수 유량 센서와 밸브 개도 확인 요청'],
+            ['2026-12-03T02:00:00+09:00', '우선 조치 발령', '발령 당시 6시간 위험도 44.7%'],
+            ['2026-12-02T16:30:00+09:00', '정기 점검 완료', '냉각수 공급 압력과 필터 상태 확인']
+          ]
+        },
+        { id: '04M01', status: 'normal', six: 7.2, day: 10.8 },
+        { id: '04M02', status: 'normal', six: 10.8, day: 17.1 },
+        { id: '05M01', status: 'idle' },
+        { id: '05M02', status: 'normal', six: 7.8, day: 14.2 },
+        { id: '06M01', status: 'normal', six: 6.4, day: 11.6 },
+        { id: '06M02', status: 'normal', six: 12.2, day: 18.6 },
+        {
+          id: '07M01', status: 'watch', six: 16.4, day: 33.2, action: '온도 상승 추세 관찰',
+          history: [['2026-12-03T08:35:00+09:00', '온도 추이 확인', '다음 점검에서 냉각부 상태 확인 예정']]
+        },
+        { id: '07M02', status: 'normal', six: 8.6, day: 12.4 },
+        { id: '08M01', status: 'normal', six: 9.4, day: 14.6 },
+        { id: '08M02', status: 'normal', six: 5.7, day: 10.3 },
+        {
+          id: '09M01', status: 'normal', six: 11.1, day: 16.2,
+          history: [['2026-12-02T14:40:00+09:00', '센서 상태 점검', '센서 고정 상태와 신호 확인']]
+        },
+        {
+          id: '09M02', status: 'watch', six: 14.8, day: 29.4, action: '진동 변동 폭 관찰',
+          history: [['2026-12-03T07:50:00+09:00', '진동 신호 확인', '변동 폭 증가로 관찰 유지']]
+        },
+        { id: '10M01', status: 'idle' },
+        { id: '10M02', status: 'normal', six: 8.3, day: 12.7 }
+      ]
+    };
+
+    // 모듈·예측 구간별 시연용 기여 요인. 네 번째 값은 절면도에서 짚을 부품 키입니다.
+    const demoFactors = {
+      '03M02': {
+        six: [
+          ['up', '최근 냉각수 유량 변동', '직전 측정 구간의 유량이 평소보다 크게 흔들린 상황을 가정했습니다.', 'flow'],
+          ['up', '밸브 개도 변화', '유량 변동과 함께 밸브 개도가 자주 바뀐 상황을 반영했습니다.'],
+          ['down', '공급 압력 유지', '냉각수 공급 압력은 평소 범위에 머문 상황을 가정했습니다.']
+        ],
+        day: [
+          ['up', '반복된 유량 불안정', '최근 하루 동안 유량 불안정이 여러 차례 나타난 상황을 가정했습니다.', 'flow'],
+          ['up', '유사 고장 후 재발 이력', '앞선 냉각 이상과 비슷한 패턴이 되풀이된 상황을 반영했습니다.'],
+          ['down', '최근 정기 점검', '최근 점검에서 공급 압력과 필터 상태가 확인된 상황을 가정했습니다.']
+        ]
+      },
+      '07M01': {
+        six: [
+          ['up', '냉각부 온도 상승', '최근 짧은 구간에서 온도가 상승한 상황을 가정했습니다.'],
+          ['down', '유량 유지', '같은 구간에서 냉각수 유량은 평소 범위에 머문 상황을 가정했습니다.']
+        ],
+        day: [
+          ['up', '온도 상승 추세', '여러 측정 구간에서 온도 상승이 반복된 상황을 가정했습니다.'],
+          ['down', '공급 압력 유지', '관찰 기간 동안 공급 압력이 안정적인 상황을 가정했습니다.']
+        ]
+      },
+      '09M02': {
+        six: [
+          ['up', '진동 변동 폭 증가', '최근 진동이 일시적으로 커진 상황을 가정했습니다.'],
+          ['down', '유량 안정', '직전 구간의 냉각수 유량이 안정적인 상황을 가정했습니다.']
+        ],
+        day: [
+          ['up', '진동 변화 반복', '하루 동안 진동 변동이 되풀이된 상황을 가정했습니다.'],
+          ['down', '공급 압력 유지', '관찰 기간 동안 공급 압력이 평소 범위에 머문 상황을 가정했습니다.']
+        ]
+      },
+      normal: {
+        six: [['down', '최근 냉각 신호 안정', '짧은 관측 구간의 유량과 압력이 안정적인 상황을 가정했습니다.']],
+        day: [['down', '이상 징후 반복 빈도 낮음', '최근 하루 동안 냉각 신호의 반복적인 이상이 적은 상황을 가정했습니다.']]
+      }
+    };
+
+    const horizonLabels = { six: '향후 6시간', day: '향후 24시간' };
+    const statusLabels = { attention: '확인 대상', total: '전체', normal: '정상', watch: '관찰', priority: '우선', idle: '대기' };
+    const byId = id => document.getElementById(id);
+    const canvas = byId('chart');
+    const evidenceDrawer = byId('risk-evidence');
+    const filterPanel = byId('filter-panel');
+    const filterToggle = byId('filter-toggle');
+    const snapshotAt = Date.parse(demo.snapshot);
+    const hourMs = 3600000;
+    const from = snapshotAt - 24 * hourMs;
+    const filterButtons = new Map();
+    const equipmentGroups = new Map();
+    const moduleButtons = new Map();
+    const colors = getComputedStyle(document.documentElement);
+    const color = name => colors.getPropertyValue(name).trim();
+    let selected;
+    let marker = null;
+    let evidenceOpener;
+
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function riskText(value) {
+      return value === undefined ? '—' : `${value.toFixed(1)}%`;
+    }
+
+    function dateText(value) {
+      return `${value.slice(0, 10).replaceAll('-', '.')} ${value.slice(11, 16)}`;
+    }
+
+    function matchesFilter(module, status) {
+      if (status === 'attention') return module.status === 'watch' || module.status === 'priority';
+      return status === 'total' || module.status === status;
+    }
+
+    function renderBoard() {
+      ['attention', 'total', 'normal', 'watch', 'priority'].forEach(status => {
+        const label = statusLabels[status];
+        const count = demo.modules.filter(module => matchesFilter(module, status)).length;
+        if (status === 'priority') byId('priority-count').textContent = count;
+        const item = element('li');
+        const button = element('button', `status-${status}`);
+        button.type = 'button';
+        button.setAttribute('aria-controls', 'module-grid');
+        button.setAttribute('aria-label', `${label} 모듈 ${count}개 보기`);
+        button.append(element('span', 'stat-title', label), element('strong', 'stat-value mono', String(count).padStart(2, '0')));
+        button.addEventListener('click', () => setFilter(status));
+        filterButtons.set(status, button);
+        item.append(button);
+        byId('summary').append(item);
+      });
+
+      demo.modules.forEach(module => {
+        const name = module.id.slice(0, 2);
+        if (!equipmentGroups.has(name)) {
+          const column = element('li', 'equipment-column');
+          const heading = element('p', 'equipment-name');
+          heading.append(element('b', 'mono', name), '호기');
+          column.append(heading);
+          equipmentGroups.set(name, column);
+          byId('module-grid').append(column);
+        }
+
+        const button = element('button', `module status-${module.status}`);
+        button.type = 'button';
+        button.setAttribute('aria-label', `${module.id} ${statusLabels[module.status]}`);
+        button.setAttribute('aria-controls', 'trend history');
+        button.append(element('b', 'mono', module.id.slice(2)), element('span', null, statusLabels[module.status]));
+        button.addEventListener('click', () => showModule(module));
+        moduleButtons.set(module.id, button);
+        equipmentGroups.get(name).append(button);
+      });
+    }
+
+    function setFilter(status, announce = true) {
+      const label = statusLabels[status];
+      byId('filter-label').textContent = status === 'total' ? '상태 필터' : `상태 필터 · ${label}`;
+      filterButtons.forEach((button, key) => button.setAttribute('aria-pressed', String(key === status)));
+
+      const matches = demo.modules.filter(module => matchesFilter(module, status));
+      const matchingIds = new Set(matches.map(module => module.id));
+      const matchingGroups = new Set(matches.map(module => module.id.slice(0, 2)));
+      moduleButtons.forEach((button, id) => { button.hidden = !matchingIds.has(id); });
+      equipmentGroups.forEach((column, name) => { column.hidden = !matchingGroups.has(name); });
+
+      const hasMatches = matches.length > 0;
+      const overview = `${label} · ${matchingGroups.size}호기, 모듈 ${matches.length}개`;
+      const emptyMessage = status === 'attention' ? '현재 관찰·우선 점검 대상 없음' : '해당 상태의 모듈이 없습니다.';
+      byId('equipment-note').textContent = overview;
+      byId('equipment-note').hidden = !hasMatches;
+      byId('module-grid').hidden = !hasMatches;
+      byId('equipment-empty').textContent = emptyMessage;
+      byId('equipment-empty').hidden = hasMatches;
+
+      if (!matchingIds.has(selected?.id)) {
+        showModule(matches.find(module => module.id === demo.defaultModule) ?? matches[0], false);
+      }
+      if (announce) {
+        byId('announcement').textContent = selected ? `${overview}. ${selected.id}의 위험도를 표시합니다.` : emptyMessage;
+      }
+    }
+
+    function setReading(id, value) {
+      const reading = byId(id);
+      reading.textContent = value === undefined ? '—' : value.toFixed(1);
+      if (value !== undefined) reading.append(element('span', 'risk-unit', '%'));
+    }
+
+    function updateReading(horizon, value) {
+      setReading(`risk-${horizon}`, value);
+      const trigger = byId(`evidence-trigger-${horizon}`);
+      trigger.disabled = value === undefined;
+      trigger.setAttribute('aria-label', trigger.disabled
+        ? `${horizonLabels[horizon]} 위험도 데이터 없음`
+        : `${horizonLabels[horizon]} 위험도 ${riskText(value)} 산출 근거 보기`);
+    }
+
+    function openEvidence(horizon, trigger) {
+      const value = selected?.[horizon];
+      if (value === undefined || evidenceDrawer.open) return;
+
+      const period = horizonLabels[horizon];
+      const predictionContext = `${selected.id} · ${period}`;
+      byId('evidence-context').textContent = predictionContext;
+      byId('evidence-value').className = `evidence-value series-${horizon}`;
+      setReading('evidence-value', value);
+      byId('evidence-threshold').textContent = riskText(demo.limits[horizon]);
+      byId('evidence-time').textContent = `${dateText(demo.snapshot)} KST`;
+      byId('evidence-model').textContent = `설비 센서 신호와 고장 이력을 바탕으로 ${period} 안에 냉각 계통 고장이 발생할 가능성을 추정합니다. 경보 기준은 해당 예측 구간의 위험도를 비교하는 데 사용합니다.`;
+
+      const ownFactors = demoFactors[selected.id]?.[horizon];
+      const factors = ownFactors ?? demoFactors[selected.status]?.[horizon] ?? [];
+      const note = byId('evidence-example-note');
+      note.textContent = ownFactors ? '요인과 방향은 화면 확인용 예시입니다.'
+        : factors.length ? '정상 모듈에 공통으로 적용한 예시 설명입니다.'
+        : '이 예측 구간에 등록된 예시 요인이 없습니다.';
+
+      byId('evidence-factors').replaceChildren(...factors.map(([direction, name, detail]) => {
+        const row = element('li');
+        const effect = direction === 'up' ? 'status-priority' : 'status-normal';
+        row.append(element('strong', null, name), element('span', `evidence-effect ${effect}`, direction === 'up' ? '위험 증가' : '위험 감소'), element('p', null, detail));
+        return row;
+      }));
+
+      const cutawayFactor = ownFactors?.find(([direction, , , part]) => direction === 'up' && part);
+      evidenceOverlay.showCutaway(cutawayFactor, predictionContext);
+      evidenceOpener = trigger;
+      const root = document.documentElement;
+      root.style.setProperty('--evidence-scrollbar', `${window.innerWidth - root.clientWidth}px`);
+      evidenceDrawer.showModal();
+      evidenceOverlay.panel.scrollTop = 0;
+    }
+
+    function showModule(module, announce = true) {
+      selected = module;
+      marker = null;
+      byId('chart-marker').hidden = true;
+      canvas.setAttribute('aria-describedby', 'chart-period');
+      moduleButtons.forEach((button, id) => button.setAttribute('aria-pressed', String(id === module?.id)));
+      const heading = byId('trend-module');
+      heading.replaceChildren();
+      if (module) {
+        heading.append(element('span', 'module-id mono', module.id), element('span', `status-tag status-${module.status}`, statusLabels[module.status]));
+        if (module.action) heading.append(element('span', 'trend-context', module.action));
+        if (module.issued !== undefined) heading.append(element('span', 'trend-context', `발령 당시 6시간 ${riskText(module.issued)}`));
+      }
+
+      updateReading('six', module?.six);
+      updateReading('day', module?.day);
+      const hasRisk = module?.six !== undefined;
+      const summary = hasRisk
+        ? `${module.id} 최근 24시간 냉각 고장 위험 추이. 현재 향후 6시간 위험도 ${riskText(module.six)}, 향후 24시간 위험도 ${riskText(module.day)}. 6시간 기준 ${riskText(demo.limits.six)}, 24시간 기준 ${riskText(demo.limits.day)}.`
+        : module ? `${module.id} 대기 중. 위험도 데이터 없음.` : '표시할 모듈이 없습니다.';
+      canvas.hidden = !hasRisk;
+      canvas.setAttribute('aria-label', summary);
+      byId('chart-empty').hidden = hasRisk;
+      byId('chart-empty').textContent = module ? '대기 중인 모듈의 위험도 데이터가 없습니다.' : '표시할 모듈이 없습니다.';
+      byId('chart-caption').hidden = !hasRisk;
+      renderHistory();
+      drawChart();
+      if (announce) byId('announcement').textContent = summary;
+    }
+
+    function renderHistory() {
+      const list = byId('history-list');
+      list.replaceChildren();
+      byId('history-module').textContent = selected ? `${selected.id} · 조치 시각 KST` : '';
+      const records = selected?.history ?? [];
+      if (!records.length) list.append(element('li', 'history-empty', '등록된 예시 조치 기록이 없습니다.'));
+
+      records.forEach(([time, title, detail]) => {
+        const timestamp = Date.parse(time);
+        const canMark = !canvas.hidden && timestamp >= from && timestamp <= snapshotAt;
+        const item = element('li');
+        const record = element(canMark ? 'button' : 'div', canMark ? 'record record-button' : 'record');
+        const date = element('time', 'mono', dateText(time));
+        date.dateTime = time;
+        record.append(date, element('strong', 'record-event', title), element('span', 'record-detail', detail));
+        if (canMark) {
+          record.type = 'button';
+          record.setAttribute('aria-pressed', 'false');
+          record.setAttribute('aria-controls', 'chart chart-marker');
+          record.append(element('span', 'record-arrow', '차트에 표시 ↑'));
+          record.addEventListener('click', () => {
+            if (marker?.button === record) {
+              clearMarker();
+              return;
+            }
+            clearMarker();
+            marker = { timestamp, button: record };
+            record.setAttribute('aria-pressed', 'true');
+            const note = byId('chart-marker');
+            note.textContent = `${dateText(time)} KST · ${title}`;
+            note.hidden = false;
+            canvas.setAttribute('aria-describedby', 'chart-period chart-marker');
+            drawChart();
+            canvas.focus({ preventScroll: true });
+            byId('trend').scrollIntoView({ block: 'start' });
+          });
+        }
+        item.append(record);
+        list.append(item);
+      });
+    }
+
+    function clearMarker() {
+      if (!marker) return;
+      marker.button.setAttribute('aria-pressed', 'false');
+      marker = null;
+      byId('chart-marker').hidden = true;
+      canvas.setAttribute('aria-describedby', 'chart-period');
+      drawChart();
+    }
+
+    const kstTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const kstDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', day: 'numeric' });
+
+    function drawChart() {
+      if (canvas.hidden) return;
+      const { width, height } = canvas.getBoundingClientRect();
+      const context = canvas.getContext('2d');
+      if (!context || !width || !height) return;
+
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+      const plot = { left: 44, top: 13, right: width - 10, bottom: height - 25 };
+      const xAt = fraction => plot.left + fraction * (plot.right - plot.left);
+      const yAt = value => plot.bottom - value * (plot.bottom - plot.top) / 100;
+      const grid = color('--grid');
+      const axisText = color('--muted');
+      context.textBaseline = 'middle';
+      context.font = `12px ${color('--mono')}`;
+
+      function line(x1, y1, x2, y2, tone, weight = 1, dash = []) {
+        context.strokeStyle = tone;
+        context.lineWidth = weight;
+        context.setLineDash(dash);
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.stroke();
+        context.setLineDash([]);
+      }
+
+      context.textAlign = 'right';
+      context.fillStyle = axisText;
+      [0, 20, 40, 60, 80, 100].forEach(value => {
+        const y = yAt(value);
+        line(plot.left, y, plot.right, y, grid);
+        context.fillText(`${value}%`, plot.left - 8, y);
+      });
+
+      const ticks = width < 320 ? [0, 12, 24] : width < 550 ? [0, 8, 16, 24] : [0, 4, 8, 12, 16, 20, 24];
+      ticks.forEach(step => {
+        const x = xAt(step / 24);
+        line(x, plot.top, x, plot.bottom, grid);
+        context.textAlign = step === 0 ? 'left' : step === 24 ? 'right' : 'center';
+        const time = from + step * hourMs;
+        const label = step === 0 || step === 24 ? `${kstDay.format(time)} ${kstTime.format(time)}` : kstTime.format(time);
+        context.fillText(label, x, height - 8);
+      });
+
+      const profile = demo.profile[selected.status];
+      const six = selected.hourlySix ?? profile.map(part => part * selected.six);
+      const day = selected.hourlyDay ?? profile.map(part => (.39 + part * .61) * selected.day);
+
+      function path(values) {
+        const points = values.map((value, index) => [xAt(index / (values.length - 1)), yAt(value)]);
+        context.beginPath();
+        context.moveTo(...points[0]);
+        points.slice(1).forEach(point => context.lineTo(...point));
+      }
+
+      function shade(values, topColor) {
+        path(values);
+        context.lineTo(plot.right, plot.bottom);
+        context.lineTo(plot.left, plot.bottom);
+        context.closePath();
+        const gradient = context.createLinearGradient(0, plot.top, 0, plot.bottom);
+        gradient.addColorStop(0, topColor);
+        gradient.addColorStop(1, 'transparent');
+        context.fillStyle = gradient;
+        context.fill();
+      }
+
+      function series(values, tone) {
+        path(values);
+        context.strokeStyle = tone;
+        context.lineWidth = 2.5;
+        context.lineJoin = 'round';
+        context.lineCap = 'round';
+        context.stroke();
+        context.fillStyle = tone;
+        context.beginPath();
+        context.arc(plot.right, yAt(values.at(-1)), 4, 0, 2 * Math.PI);
+        context.fill();
+      }
+
+      shade(day, 'rgba(159, 200, 252, .22)');
+      shade(six, 'rgba(215, 246, 138, .17)');
+      line(plot.left, yAt(demo.limits.six), plot.right, yAt(demo.limits.six), '#9aab83', 1.3, [6, 5]);
+      line(plot.left, yAt(demo.limits.day), plot.right, yAt(demo.limits.day), '#a2aebb', 1.3, [2, 5]);
+      series(day, color('--day'));
+      series(six, color('--six'));
+
+      if (marker) {
+        const x = xAt((marker.timestamp - from) / (snapshotAt - from));
+        const text = kstTime.format(marker.timestamp);
+        const badgeWidth = context.measureText(text).width + 12;
+        const left = Math.max(plot.left, Math.min(x - badgeWidth / 2, plot.right - badgeWidth));
+        line(x, plot.top, x, plot.bottom, color('--text'), 1, [4, 4]);
+        context.fillStyle = color('--text');
+        context.fillRect(left, plot.top, badgeWidth, 17);
+        context.fillStyle = color('--plot');
+        context.textAlign = 'center';
+        context.fillText(text, left + badgeWidth / 2, plot.top + 9);
+      }
+    }
+
+    const headerReceivedAt = byId('header-received-at');
+    headerReceivedAt.dateTime = demo.snapshot;
+    headerReceivedAt.textContent = kstTime.format(snapshotAt);
+    const snapshot = byId('snapshot');
+    snapshot.dateTime = demo.snapshot;
+    snapshot.textContent = `기준 ${dateText(demo.snapshot)} KST`;
+    byId('limit-six').textContent = `6시간 기준 ${riskText(demo.limits.six)}`;
+    byId('limit-day').textContent = `24시간 기준 ${riskText(demo.limits.day)}`;
+    byId('chart-period').textContent = `최근 24시간 · ${kstDay.format(from)} ${kstTime.format(from)} – ${kstDay.format(snapshotAt)} ${kstTime.format(snapshotAt)} KST`;
+    renderBoard();
+    setFilter('attention', false);
+    filterToggle.addEventListener('click', () => {
+      const expanded = filterPanel.hidden;
+      filterPanel.hidden = !expanded;
+      filterToggle.setAttribute('aria-expanded', String(expanded));
+    });
+    Object.keys(horizonLabels).forEach(horizon => {
+      byId(`evidence-trigger-${horizon}`).addEventListener('click', event => openEvidence(horizon, event.currentTarget));
+    });
+    byId('evidence-close').addEventListener('click', () => evidenceDrawer.close());
+    evidenceDrawer.addEventListener('close', () => {
+      document.documentElement.style.removeProperty('--evidence-scrollbar');
+      evidenceOpener?.focus({ preventScroll: true });
+    });
+    canvas.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !marker) return;
+      const { button } = marker;
+      clearMarker();
+      button.focus();
+    });
+    new ResizeObserver(drawChart).observe(canvas);
+  </script>
+</body>
+</html>
