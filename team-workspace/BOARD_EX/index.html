@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="WAFERS 설비 운영 현황 시안">
+  <title>설비 운영 현황 | WAFERS</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f3f5f8;
+      --panel: #ffffff;
+      --sidebar: #21242f;
+      --sidebar-text: #b8bfce;
+      --sidebar-active: #34374a;
+      --brand: #dad6ff;
+      --ink: #17243a;
+      --text: #344159;
+      --muted: #5d6a7f;
+      --line: #e0e6ef;
+      --line-soft: #e9edf3;
+      --accent: #5148bb;
+      --accent-soft: #efedff;
+      --teal: #08756e;
+      --teal-soft: #e7f5f2;
+      --danger: #a5253a;
+      --danger-soft: #fbe9ed;
+      --watch: #805200;
+      --watch-soft: #fff1d8;
+      --idle: #536077;
+      --idle-soft: #edf1f6;
+      --chart-6: #5248c6;
+      --chart-24: #00786e;
+      --chart-limit-6: #738097;
+      --chart-limit-24: #956926;
+      --radius: 12px;
+      --font: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: 20px; }
+    body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.55 var(--font); }
+    button { font: inherit; }
+    a { color: inherit; }
+    h1, h2, p, ul, ol, dl, dd { margin: 0; }
+    ul, ol { padding: 0; list-style: none; }
+    [hidden] { display: none !important; }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .skip-link { position: fixed; z-index: 2; top: 12px; left: 12px; padding: 8px 14px; background: var(--panel); color: var(--accent); }
+    .skip-link:not(:focus) { clip-path: inset(50%); }
+
+    .shell { display: grid; grid-template-columns: 204px minmax(0, 1fr); min-height: 100vh; }
+
+    .sidebar {
+      position: sticky;
+      inset-block-start: 0;
+      align-self: start;
+      min-height: 100vh;
+      padding: 30px 16px;
+      background: var(--sidebar);
+      color: var(--sidebar-text);
+    }
+
+    .brand { display: flex; align-items: center; gap: 11px; margin: 0 8px 41px; }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--brand);
+      color: var(--sidebar);
+      font: 800 16px/1 system-ui, sans-serif;
+    }
+
+    .brand-name { color: var(--panel); font: 750 20px/1 system-ui, sans-serif; letter-spacing: .055em; }
+    .side-nav { display: grid; gap: 4px; }
+
+    .side-nav a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 43px;
+      padding: 8px 11px;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 650;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .side-nav a:hover { color: var(--panel); }
+    .side-nav a[aria-current] { background: var(--sidebar-active); color: var(--brand); }
+    .side-nav a:focus-visible { outline-color: var(--brand); }
+
+    .nav-icon { position: relative; display: block; width: 15px; height: 15px; flex: 0 0 15px; }
+    .nav-icon::before, .nav-icon::after { position: absolute; content: ""; }
+    .nav-overview { border-bottom: 1.5px solid; border-left: 1.5px solid; border-radius: 0 0 0 2px; }
+    .nav-overview::before { left: 3px; bottom: 2px; width: 2px; height: 5px; background: currentColor; }
+    .nav-overview::after { left: 6px; bottom: 2px; width: 2px; height: 9px; background: currentColor; box-shadow: 3px 2px 0 currentColor; }
+    .nav-layout { border: 1.5px solid; border-radius: 3px; }
+    .nav-layout::before { inset: 0 auto 0 5px; border-left: 1.5px solid; }
+    .nav-layout::after { inset: 5px 0 auto; border-top: 1.5px solid; }
+    .nav-history { border: 1.5px solid; border-radius: 50%; }
+    .nav-history::before { top: 2px; left: 5px; width: 4px; height: 5px; border-bottom: 1.5px solid; border-left: 1.5px solid; }
+
+    .workspace { width: min(100%, 1580px); margin-inline: auto; padding: 33px clamp(22px, 2.7vw, 46px) 38px; }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px 24px;
+      margin-bottom: 26px;
+    }
+
+    .page-header h1 { color: var(--ink); font-size: clamp(27px, 2.8vw, 36px); line-height: 1.25; letter-spacing: -.045em; }
+    .snapshot { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; justify-content: flex-end; }
+    .sample-label { padding: 4px 8px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 750; white-space: nowrap; }
+    .snapshot time { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .numeric { font-variant-numeric: tabular-nums; }
+    .dashboard { display: grid; gap: 20px; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+    .metric, .card { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+    .metric { padding: 16px 17px 15px; }
+    .metric-label { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 14px; font-weight: 700; }
+    .metric-value { display: flex; align-items: baseline; gap: 5px; margin-top: 6px; color: var(--ink); line-height: 1.25; }
+    .metric-value strong { font-size: clamp(26px, 2.9vw, 36px); font-weight: 780; letter-spacing: -.05em; }
+    .metric-value small { color: var(--muted); font-size: 13px; }
+    .metric-note { display: flex; align-items: center; gap: 5px; margin-top: 5px; color: var(--muted); font-size: 12px; }
+
+    .status-dot { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+    .status-priority { --status-color: var(--danger); --status-fill: var(--danger-soft); }
+    .status-watch { --status-color: var(--watch); --status-fill: var(--watch-soft); }
+    .status-normal { --status-color: var(--teal); --status-fill: var(--teal-soft); }
+    .status-idle { --status-color: var(--idle); --status-fill: var(--idle-soft); }
+    .status-mark { color: var(--status-color); }
+
+    .primary-grid { display: grid; grid-template-columns: minmax(234px, .71fr) minmax(0, 2fr); gap: 20px; align-items: stretch; }
+    .secondary-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .card { padding: 20px; }
+    .card-header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; }
+    .card-title { color: var(--ink); font-size: 18px; font-weight: 780; line-height: 1.35; letter-spacing: -.025em; }
+    .card-context { color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+    .action-list { display: grid; gap: 1px; margin-top: 13px; }
+    .action-list li + li { border-top: 1px solid var(--line-soft); }
+
+    .action {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: start;
+      width: 100%;
+      gap: 8px;
+      padding: 12px 9px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: var(--panel);
+      color: var(--text);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .action:hover { background: var(--page); }
+    .action[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .action-copy { min-width: 0; }
+    .action-name { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; color: var(--ink); font-size: 14px; }
+    .status-text { padding: 2px 5px; border-radius: 4px; background: var(--status-fill); color: var(--status-color); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .action-message { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .action-risk { padding-top: 1px; color: var(--status-color); font-size: 14px; font-weight: 750; text-align: right; white-space: nowrap; }
+    .action-risk small { display: block; color: var(--muted); font-size: 12px; font-weight: 500; }
+
+    .trend-header { margin-bottom: 14px; }
+    .trend-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 9px; }
+    .selected-module { display: flex; align-items: center; gap: 7px; color: var(--ink); font-size: 14px; font-weight: 750; }
+    .readings { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 17px; }
+    .reading { min-width: 95px; }
+    .reading dt { color: var(--muted); font-size: 12px; line-height: 1.3; }
+    .reading dd { margin-top: 4px; color: var(--ink); font-size: clamp(20px, 2.6vw, 32px); font-weight: 770; line-height: 1.12; letter-spacing: -.045em; white-space: nowrap; }
+    .reading dd span { margin-inline-start: 1px; font-size: .57em; }
+    .reading + .reading { padding-inline-start: 15px; border-inline-start: 1px solid var(--line); }
+    .reading-current dt::before { display: inline-block; width: 7px; height: 7px; margin-inline-end: 6px; border-radius: 50%; background: var(--series-color); content: ""; vertical-align: 1px; }
+    .reading-reference dd { font-size: clamp(17px, 1.9vw, 22px); }
+    .series-6 { --series-color: var(--chart-6); }
+    .series-24 { --series-color: var(--chart-24); }
+    .series-limit-6 { --series-color: var(--chart-limit-6); }
+    .series-limit-24 { --series-color: var(--chart-limit-24); }
+
+    .chart-frame { position: relative; margin-top: 14px; }
+    .chart-frame canvas { display: block; width: 100%; height: clamp(175px, 15.2vw, 234px); }
+    .chart-empty { display: grid; min-height: 175px; place-items: center; padding: 16px; border-block: 1px solid var(--line-soft); color: var(--muted); font-size: 14px; text-align: center; }
+    .chart-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 14px; margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .chart-legend li { display: flex; align-items: center; gap: 5px; }
+    .chart-legend li::before { width: 15px; border-top: 2px solid var(--series-color); content: ""; }
+    .chart-legend .series-limit-6::before { border-top-style: dashed; }
+    .chart-legend .series-limit-24::before { border-top-style: dotted; }
+
+    .equipment-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 13px; }
+    .equipment-group { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 6px; border: 1px solid var(--line-soft); border-radius: 7px; background: var(--page); }
+    .equipment-name { padding-inline: 1px; color: var(--muted); font-size: 12px; }
+
+    .module {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1px 4px;
+      min-width: 0;
+      min-height: 29px;
+      padding: 3px 4px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background: var(--status-fill);
+      color: var(--status-color);
+      font-size: 12px;
+      line-height: 1.4;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .module:hover { border-color: var(--status-color); }
+    .module[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .module b { color: var(--ink); font-weight: 750; }
+
+    .history-list { margin-top: 9px; }
+    .history-list li + li { border-top: 1px solid var(--line-soft); }
+    .history-entry { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 11px; padding-block: 9px; }
+    .history-date { color: var(--muted); font-size: 12px; line-height: 1.5; white-space: nowrap; }
+    .history-date span { display: block; }
+    .history-event { display: block; color: var(--ink); font-size: 14px; font-weight: 730; }
+    .history-detail, .history-empty { color: var(--muted); font-size: 12px; }
+    .history-note { margin-top: 8px; color: var(--muted); font-size: 12px; }
+
+    @media (max-width: 1120px) {
+      .shell { grid-template-columns: 167px minmax(0, 1fr); }
+      .sidebar { padding-inline: 12px; }
+      .workspace { padding-inline: 22px; }
+      .primary-grid { grid-template-columns: minmax(210px, .73fr) minmax(0, 2fr); }
+      .secondary-grid, .primary-grid { gap: 14px; }
+      .card { padding: 16px; }
+      .readings { gap: 6px 12px; }
+      .reading { min-width: auto; }
+      .reading + .reading { padding-inline-start: 11px; }
+    }
+
+    @media (max-width: 900px) {
+      .shell { display: block; }
+      .sidebar { position: static; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 9px 18px; min-height: 0; padding: 12px 20px; }
+      .brand { margin: 0; }
+      .side-nav { display: flex; flex-wrap: wrap; }
+      .side-nav a { min-height: 38px; }
+      .workspace { padding-top: 24px; }
+    }
+
+    @media (max-width: 680px) {
+      .workspace { padding: 21px 14px 24px; }
+      .sidebar { padding-inline: 14px; }
+      .page-header { align-items: flex-start; flex-direction: column; margin-bottom: 16px; gap: 7px; }
+      .snapshot { justify-content: flex-start; }
+      .dashboard { gap: 14px; }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .metric { padding: 11px 12px; }
+      .primary-grid, .secondary-grid { grid-template-columns: minmax(0, 1fr); }
+      .trend-card { grid-row: 1; }
+      .action { min-height: 52px; }
+      .module { min-height: 36px; }
+    }
+
+    @media (max-width: 400px) {
+      .side-nav a { gap: 6px; padding-inline: 8px; }
+      .card { padding: 13px; }
+      .readings { gap: 8px 7px; }
+      .reading + .reading { padding-inline-start: 7px; }
+      .equipment-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#dashboard">본문 바로가기</a>
+  <div class="shell" id="overview">
+    <!-- 사이드바 -->
+    <aside class="sidebar" aria-label="WAFERS 메뉴">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">W</span>
+        <strong class="brand-name">WAFERS</strong>
+      </div>
+      <nav class="side-nav" aria-label="주 메뉴">
+        <a href="#overview" aria-current="location"><span class="nav-icon nav-overview" aria-hidden="true"></span>현황</a>
+        <a href="#equipment"><span class="nav-icon nav-layout" aria-hidden="true"></span>설비 배치</a>
+        <a href="#history"><span class="nav-icon nav-history" aria-hidden="true"></span>정비·이력</a>
+      </nav>
+    </aside>
+
+    <div class="workspace">
+      <!-- 상단 제목과 예시 기준 시각 -->
+      <header class="page-header">
+        <h1>설비 운영 현황</h1>
+        <div class="snapshot">
+          <span class="sample-label">예시 데이터</span>
+          <time id="snapshot" class="numeric"></time>
+        </div>
+      </header>
+
+      <main class="dashboard" id="dashboard" tabindex="-1">
+        <!-- 가동 상태 요약 -->
+        <section aria-labelledby="summary-title">
+          <h2 id="summary-title" class="sr-only">모듈 상태 요약</h2>
+          <ul id="metrics" class="metrics"></ul>
+        </section>
+
+        <div class="primary-grid">
+          <!-- 우선순위 조치 목록 -->
+          <section class="card action-card" aria-labelledby="actions-title">
+            <div class="card-header">
+              <h2 id="actions-title" class="card-title">조치 우선순위</h2>
+              <p class="card-context">기준을 넘은 위험도</p>
+            </div>
+            <ul id="actions" class="action-list"></ul>
+          </section>
+
+          <!-- 선택한 모듈의 위험 수치와 최근 24시간 추이 -->
+          <section class="card trend-card" id="trend" aria-labelledby="trend-title">
+            <div class="card-header trend-header">
+              <div class="trend-heading">
+                <h2 id="trend-title" class="card-title">냉각 고장 위험 추이</h2>
+                <p class="card-context">최근 24시간</p>
+              </div>
+              <p id="trend-module" class="selected-module numeric"></p>
+            </div>
+            <dl class="readings numeric">
+              <div class="reading reading-current series-6"><dt>향후 6시간</dt><dd id="risk-6"></dd></div>
+              <div class="reading reading-current series-24"><dt>향후 24시간</dt><dd id="risk-24"></dd></div>
+              <div class="reading reading-reference"><dt>발령 시 6시간</dt><dd id="risk-issued"></dd></div>
+              <div class="reading reading-reference"><dt>6시간 기준</dt><dd id="risk-limit"></dd></div>
+            </dl>
+            <div class="chart-frame">
+              <canvas id="trend-chart" role="img" aria-label="최근 24시간 냉각 고장 위험 추이"></canvas>
+              <p id="chart-empty" class="chart-empty" hidden>대기 중인 모듈의 위험도 데이터가 없습니다.</p>
+            </div>
+            <ul id="chart-legend" class="chart-legend" aria-label="그래프 범례">
+              <li class="series-6">향후 6시간 위험도</li>
+              <li class="series-24">향후 24시간 위험도</li>
+              <li class="series-limit-6" id="legend-limit-6">6시간 기준</li>
+              <li class="series-limit-24" id="legend-limit-24">24시간 기준</li>
+            </ul>
+          </section>
+        </div>
+
+        <div class="secondary-grid">
+          <!-- 설비별 모듈 배치 -->
+          <section class="card" id="equipment" aria-labelledby="equipment-title" tabindex="-1">
+            <div class="card-header">
+              <h2 id="equipment-title" class="card-title">설비 배치</h2>
+              <p class="card-context">모듈을 선택해 상세 보기</p>
+            </div>
+            <div id="module-grid" class="equipment-grid"></div>
+          </section>
+
+          <!-- 선택한 모듈의 최근 조치 기록 -->
+          <section class="card" id="history" aria-labelledby="history-title" tabindex="-1">
+            <div class="card-header">
+              <h2 id="history-title" class="card-title">최근 조치 기록</h2>
+              <p id="history-module" class="card-context numeric"></p>
+            </div>
+            <ul id="history-list" class="history-list"></ul>
+            <p id="history-note" class="history-note">기록은 조치 시각 기준 (KST)</p>
+          </section>
+        </div>
+        <p id="selection-announcement" class="sr-only" aria-live="polite"></p>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // 예시 데이터: 설비 번호, 위험도 기준과 예측값, 추이와 조치 기록.
+    const demo = {
+      snapshot: '2026-12-03T09:00:00+09:00',
+      defaultModule: '03M02',
+      limits: { six: 18, day: 27.4 },
+      // 개별 추이가 없는 모듈은 상태별 비율에 현재 위험도를 곱해 그립니다.
+      profile: {
+        normal: [0.82, 0.74, 0.83, 0.67, 0.78, 0.85, 0.78, 0.67, 0.82, 0.92, 0.86, 0.95, 1],
+        watch: [0.42, 0.38, 0.53, 0.46, 0.59, 0.54, 0.68, 0.74, 0.71, 0.87, 0.84, 0.95, 1]
+      },
+      modules: [
+        { id: '01M01', status: 'normal', six: 6.2, day: 10.5 },
+        { id: '01M02', status: 'normal', six: 8.4, day: 13.8 },
+        { id: '02M01', status: 'normal', six: 5.8, day: 9.3 },
+        { id: '02M02', status: 'idle' },
+        { id: '03M01', status: 'normal', six: 9.7, day: 15.3 },
+        {
+          id: '03M02', status: 'priority', six: 48.3, day: 60.1, issued: 44.7,
+          action: '냉각 유량 변동 · 현장 점검',
+          hourlySix: [9.4, 10.1, 13.2, 11.7, 17.2, 16.8, 22.4, 20.5, 26.3, 29.3, 27.6, 34.7, 32.1, 43.2, 40.5, 46.3, 39.8, 44.7, 47.8, 44.1, 50.4, 48.3, 52.4, 46.4, 48.3],
+          hourlyDay: [23.4, 24.8, 26.7, 25.9, 28.7, 30.9, 33.2, 34.4, 35.8, 38.1, 37.3, 40.4, 43.7, 44.9, 47.1, 47.6, 50.5, 52.3, 54.7, 53.6, 56.3, 56.8, 59.4, 58.8, 60.1],
+          history: [
+            ['2026-12-03T08:42:00+09:00', '현장 점검 배정', '냉각수 유량 센서와 밸브 개도 확인 요청'],
+            ['2026-12-03T02:00:00+09:00', '우선 조치 발령', '발령 당시 6시간 위험도 44.7%'],
+            ['2026-12-02T16:30:00+09:00', '정기 점검 완료', '냉각수 공급 압력과 필터 상태 확인']
+          ]
+        },
+        { id: '04M01', status: 'normal', six: 7.2, day: 10.8 },
+        { id: '04M02', status: 'normal', six: 10.8, day: 17.1 },
+        { id: '05M01', status: 'idle' },
+        { id: '05M02', status: 'normal', six: 7.8, day: 14.2 },
+        { id: '06M01', status: 'normal', six: 6.4, day: 11.6 },
+        { id: '06M02', status: 'normal', six: 12.2, day: 18.6 },
+        {
+          id: '07M01', status: 'watch', six: 16.4, day: 33.2, action: '온도 상승 추세 관찰',
+          history: [['2026-12-03T08:35:00+09:00', '온도 추이 확인', '다음 점검에서 냉각부 상태 확인 예정']]
+        },
+        { id: '07M02', status: 'normal', six: 8.6, day: 12.4 },
+        { id: '08M01', status: 'normal', six: 9.4, day: 14.6 },
+        { id: '08M02', status: 'normal', six: 5.7, day: 10.3 },
+        {
+          id: '09M01', status: 'normal', six: 11.1, day: 16.2,
+          history: [['2026-12-02T14:40:00+09:00', '센서 상태 점검', '센서 고정 상태와 신호 확인']]
+        },
+        {
+          id: '09M02', status: 'watch', six: 14.8, day: 29.4, action: '진동 변동 폭 관찰',
+          history: [['2026-12-03T07:50:00+09:00', '진동 신호 확인', '변동 폭 증가로 관찰 유지']]
+        },
+        { id: '10M01', status: 'idle' },
+        { id: '10M02', status: 'normal', six: 8.3, day: 12.7 }
+      ]
+    };
+
+    const labels = { priority: '우선', watch: '관찰', normal: '정상', idle: '대기' };
+    const modules = new Map(demo.modules.map(module => [module.id, module]));
+    const byId = id => document.getElementById(id);
+    const metrics = byId('metrics');
+    const actions = byId('actions');
+    const moduleGrid = byId('module-grid');
+    const historyList = byId('history-list');
+    const canvas = byId('trend-chart');
+    const chartEmpty = byId('chart-empty');
+    const selectionButtons = [];
+    let selectedModule = modules.get(demo.defaultModule);
+
+    function node(tag, className, value) {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (value !== undefined) element.textContent = value;
+      return element;
+    }
+
+    function statusLabel(module) {
+      return node('span', `status-text status-${module.status} status-mark`, labels[module.status]);
+    }
+
+    function riskText(value) {
+      return value === undefined ? '—' : `${value.toFixed(1)}%`;
+    }
+
+    function renderSummary() {
+      const rows = [
+        { label: '전체 모듈', value: demo.modules.length, note: ['idle', '대기'] },
+        { label: '정상 가동', status: 'normal' },
+        { label: '관찰 필요', status: 'watch' },
+        { label: '우선 조치', status: 'priority' }
+      ];
+
+      rows.forEach(row => {
+        const metric = node('li', 'metric');
+        const label = node('div', 'metric-label');
+        if (row.status) label.append(node('span', `status-dot status-${row.status} status-mark`));
+        label.append(document.createTextNode(row.label));
+        const count = row.value ?? demo.modules.filter(module => module.status === row.status).length;
+        const value = node('p', 'metric-value numeric');
+        value.append(node('strong', null, count), node('small', null, '개'));
+        metric.append(label, value);
+
+        if (row.note) {
+          const [status, noteLabel] = row.note;
+          const noteCount = demo.modules.filter(module => module.status === status).length;
+          const note = node('p', 'metric-note numeric');
+          note.append(node('span', `status-dot status-${status} status-mark`), document.createTextNode(`${noteLabel} ${noteCount}개 포함`));
+          metric.append(note);
+        }
+        metrics.append(metric);
+      });
+    }
+
+    function selectionButton(module, className) {
+      const button = node('button', `${className} status-${module.status}`);
+      button.type = 'button';
+      button.setAttribute('aria-pressed', 'false');
+      button.addEventListener('click', () => {
+        selectModule(module);
+        revealTrend();
+      });
+      selectionButtons.push({ button, id: module.id });
+      return button;
+    }
+
+    function renderActions() {
+      const actionRisk = module => module.status === 'priority' ? module.six : module.day;
+      const flagged = demo.modules.filter(module => module.action).sort((first, second) => {
+        if (first.status !== second.status) return first.status === 'priority' ? -1 : 1;
+        return actionRisk(second) - actionRisk(first);
+      });
+      flagged.forEach(module => {
+        const item = node('li');
+        const button = selectionButton(module, 'action');
+        const copy = node('span', 'action-copy');
+        const name = node('span', 'action-name numeric');
+        name.append(node('strong', null, module.id), statusLabel(module));
+        copy.append(name, node('span', 'action-message', module.action));
+        const risk = node('span', 'action-risk numeric', riskText(actionRisk(module)));
+        risk.append(node('small', null, module.status === 'priority' ? '6시간' : '24시간'));
+        button.append(copy, risk);
+        item.append(button);
+        actions.append(item);
+      });
+    }
+
+    function renderEquipment() {
+      const groups = new Map();
+      demo.modules.forEach(module => {
+        const equipment = module.id.slice(0, 2);
+        if (!groups.has(equipment)) {
+          const group = node('div', 'equipment-group');
+          group.append(node('span', 'equipment-name numeric', `${equipment}호기`));
+          moduleGrid.append(group);
+          groups.set(equipment, group);
+        }
+
+        const button = selectionButton(module, 'module numeric');
+        button.setAttribute('aria-label', `${module.id} ${labels[module.status]}`);
+        button.append(node('b', null, module.id.slice(2)), node('span', null, labels[module.status]));
+        groups.get(equipment).append(button);
+      });
+    }
+
+    function setReading(id, value) {
+      const reading = byId(id);
+      reading.textContent = value === undefined ? '—' : value.toFixed(1);
+      if (value !== undefined) reading.append(node('span', null, '%'));
+    }
+
+    function renderHistory(module) {
+      byId('history-module').textContent = module.id;
+      const records = module.history ?? [];
+      byId('history-note').hidden = records.length === 0;
+      historyList.replaceChildren();
+
+      if (records.length === 0) {
+        historyList.append(node('li', 'history-empty', '등록된 예시 조치 기록이 없습니다.'));
+        return;
+      }
+
+      records.forEach(([dateTime, event, detail]) => {
+        const entry = node('li', 'history-entry');
+        const time = node('time', 'history-date numeric');
+        time.dateTime = dateTime;
+        time.append(node('span', null, dateTime.slice(0, 10).replaceAll('-', '.')), node('span', null, dateTime.slice(11, 16)));
+        const copy = node('div');
+        copy.append(node('strong', 'history-event', event), node('p', 'history-detail', detail));
+        entry.append(time, copy);
+        historyList.append(entry);
+      });
+    }
+
+    function selectModule(module, announce = true) {
+      selectedModule = module;
+      selectionButtons.forEach(({ button, id }) => button.setAttribute('aria-pressed', String(id === module.id)));
+      byId('trend-module').replaceChildren(node('span', null, module.id), statusLabel(module));
+      setReading('risk-6', module.six);
+      setReading('risk-24', module.day);
+      setReading('risk-issued', module.issued);
+      setReading('risk-limit', demo.limits.six);
+      renderHistory(module);
+
+      const hasReadings = module.six !== undefined;
+      canvas.hidden = !hasReadings;
+      chartEmpty.hidden = hasReadings;
+      byId('chart-legend').hidden = !hasReadings;
+      const summary = hasReadings
+        ? `${module.id} 최근 24시간 냉각 고장 위험 추이. 향후 6시간 위험도 ${riskText(module.six)}, 향후 24시간 위험도 ${riskText(module.day)}. 6시간 기준 ${riskText(demo.limits.six)}, 24시간 기준 ${riskText(demo.limits.day)}.`
+        : `${module.id} 대기 중. 위험도 데이터 없음.`;
+      canvas.setAttribute('aria-label', summary);
+      if (announce) byId('selection-announcement').textContent = summary;
+      drawChart();
+    }
+
+    function revealTrend() {
+      const chart = canvas.hidden ? chartEmpty : canvas;
+      const { top, bottom } = chart.getBoundingClientRect();
+      if (top < window.innerHeight && bottom > 0) return;
+
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      byId('trend').scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+
+    const chartStyle = getComputedStyle(document.documentElement);
+    const color = variable => chartStyle.getPropertyValue(variable).trim();
+    const clock = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    const dayOfMonth = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', day: 'numeric' });
+
+    function drawChart() {
+      if (canvas.hidden) return;
+      const context = canvas.getContext('2d');
+      const { width, height } = canvas.getBoundingClientRect();
+      if (!context || !width || !height) return;
+
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      const plot = { left: 43, top: 11, right: width - 15, bottom: height - 24 };
+      const xAt = fraction => plot.left + fraction * (plot.right - plot.left);
+      const yAt = value => plot.bottom - (value / 100) * (plot.bottom - plot.top);
+      context.font = `12px ${color('--font')}`;
+      context.textBaseline = 'middle';
+      context.textAlign = 'right';
+      context.fillStyle = color('--muted');
+
+      for (const value of [0, 20, 40, 60, 80, 100]) {
+        const y = yAt(value);
+        context.strokeStyle = color('--line-soft');
+        context.lineWidth = 1;
+        context.beginPath();
+        context.moveTo(plot.left, y);
+        context.lineTo(plot.right, y);
+        context.stroke();
+        context.fillText(`${value}%`, plot.left - 7, y);
+      }
+
+      const hour = 60 * 60 * 1000;
+      const endTime = new Date(demo.snapshot).getTime();
+      const tickHours = width < 280 ? [0, 12, 24] : width < 530 ? [0, 8, 16, 24] : [0, 4, 8, 12, 16, 20, 24];
+      tickHours.forEach(step => {
+        context.textAlign = step === 0 ? 'left' : step === 24 ? 'right' : 'center';
+        const time = new Date(endTime - (24 - step) * hour);
+        const label = step === 0 || step === 24 ? `${dayOfMonth.format(time)} ${clock.format(time)}` : clock.format(time);
+        context.fillText(label, xAt(step / 24), height - 9);
+      });
+
+      context.lineWidth = 1.5;
+      const thresholds = [
+        [demo.limits.six, '--chart-limit-6', [5, 4]],
+        [demo.limits.day, '--chart-limit-24', [2, 4]]
+      ];
+      thresholds.forEach(([value, variable, dash]) => {
+        context.strokeStyle = color(variable);
+        context.setLineDash(dash);
+        context.beginPath();
+        context.moveTo(plot.left, yAt(value));
+        context.lineTo(plot.right, yAt(value));
+        context.stroke();
+      });
+      context.setLineDash([]);
+
+      const profile = demo.profile[selectedModule.status];
+      const hourlySix = selectedModule.hourlySix ?? profile.map(ratio => ratio * selectedModule.six);
+      const hourlyDay = selectedModule.hourlyDay ?? profile.map(ratio => (0.39 + ratio * 0.61) * selectedModule.day);
+
+      function drawLine(values, shade) {
+        context.strokeStyle = shade;
+        context.lineWidth = 2.5;
+        context.lineJoin = 'round';
+        context.lineCap = 'round';
+        context.beginPath();
+        values.forEach((value, index) => {
+          const x = xAt(index / (values.length - 1));
+          const y = yAt(value);
+          if (index === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        });
+        context.stroke();
+        context.fillStyle = shade;
+        context.beginPath();
+        context.arc(plot.right, yAt(values.at(-1)), 3.5, 0, Math.PI * 2);
+        context.fill();
+      }
+
+      drawLine(hourlyDay, color('--chart-24'));
+      drawLine(hourlySix, color('--chart-6'));
+    }
+
+    function updateNavigation() {
+      const target = ['#equipment', '#history'].includes(location.hash) ? location.hash : '#overview';
+      document.querySelectorAll('.side-nav a').forEach(link => {
+        if (link.getAttribute('href') === target) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
+
+    const snapshot = byId('snapshot');
+    snapshot.dateTime = demo.snapshot;
+    snapshot.textContent = `기준 ${demo.snapshot.slice(0, 10).replaceAll('-', '.')} ${demo.snapshot.slice(11, 16)} KST`;
+    byId('legend-limit-6').textContent = `6시간 기준 ${riskText(demo.limits.six)}`;
+    byId('legend-limit-24').textContent = `24시간 기준 ${riskText(demo.limits.day)}`;
+    renderSummary();
+    renderActions();
+    renderEquipment();
+    selectModule(selectedModule, false);
+    updateNavigation();
+    window.addEventListener('hashchange', updateNavigation);
+    new ResizeObserver(drawChart).observe(canvas);
+  </script>
+</body>
+</html>

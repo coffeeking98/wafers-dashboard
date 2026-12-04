@@ -34,14 +34,32 @@
     .drawing { margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
     .stage {
       position: relative;
+      display: flow-root;
       isolation: isolate;
-      background: radial-gradient(ellipse at 50% 44%, #172741, #0b1424 73%);
+      background: radial-gradient(ellipse at 51% 94%, #17403d65, transparent 50%),
+        radial-gradient(ellipse at 50% 40%, #17243b, #0b1424 72%);
     }
     canvas {
       display: block;
       width: 100%;
       height: clamp(358px, 57vw, 550px);
     }
+    .diagram-key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 16px;
+      margin: 0;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      color: #b8c9df;
+      font-size: .75rem;
+      list-style: none;
+    }
+    .diagram-key li { display: inline-flex; align-items: center; gap: 6px; }
+    .diagram-key li::before { width: 11px; height: 3px; border-radius: 1px; background: var(--zone-color); content: ""; }
+    .key-shell { --zone-color: #a1b4c7; }
+    .key-process { --zone-color: #cebbff; }
+    .key-cooling { --zone-color: #69d7c5; }
     .controls {
       display: flex;
       align-items: center;
@@ -78,7 +96,11 @@
     }
     .target:focus-visible { outline: 1px dashed var(--focus); outline-offset: 2px; }
     .target[data-active="true"] { border-color: color-mix(in srgb, var(--marker) 55%, transparent); }
-    .stage[data-alert="true"] { --marker: #ffb478; }
+    .stage[data-alert="true"] { --marker: #ffad57; }
+    .stage[data-alert="true"] .target[data-active="true"] {
+      border: 2px solid var(--marker);
+      box-shadow: 0 0 0 1px #24170d, inset 0 0 12px #ffad5733;
+    }
     .marker, .leader, .callout { position: absolute; pointer-events: none; }
     .marker {
       z-index: 2;
@@ -91,6 +113,18 @@
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker) 23%, transparent);
     }
     .leader { z-index: 1; height: 1px; background: var(--marker); transform-origin: 0 50%; }
+    .stage[data-alert="true"] .marker {
+      width: 13px;
+      height: 13px;
+      margin: -6.5px 0 0 -6.5px;
+      border: 2px solid #fff1db;
+      box-shadow: 0 0 0 2px #24170d, 0 0 0 4px var(--marker), 0 0 0 8px #ffad5733;
+    }
+    .stage[data-alert="true"] .leader {
+      height: 2px;
+      margin-top: -1px;
+      box-shadow: 0 0 0 1px #24170d;
+    }
     .callout {
       z-index: 3;
       width: min(192px, calc(100% - 20px));
@@ -104,6 +138,20 @@
       line-height: 1.4;
       word-break: keep-all;
       overflow-wrap: anywhere;
+    }
+    .callout[data-placement="below"] {
+      position: relative;
+      width: min(320px, calc(100% - 24px));
+      margin-block: 4px 12px;
+    }
+    .stage[data-alert="true"] .callout { border-width: 2px; background: #201a16; }
+    .callout-label { display: none; }
+    .stage[data-alert="true"] .callout-label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--marker);
+      font-size: .7rem;
+      font-weight: 700;
     }
     .callout strong { display: block; margin-bottom: 3px; font-size: .86rem; }
     .callout p { margin: 0; color: #bfd0e4; }
@@ -151,11 +199,17 @@
         <div class="leader" id="leader" aria-hidden="true" hidden></div>
         <div class="marker" id="marker" aria-hidden="true" hidden></div>
         <div class="callout" id="callout" role="status" aria-atomic="true" hidden>
+          <span class="callout-label" id="callout-label">점검 위치</span>
           <strong id="callout-title"></strong>
           <p id="callout-description"></p>
         </div>
         <noscript><p>절개도를 보려면 브라우저에서 자바스크립트를 켜세요.</p></noscript>
       </div>
+      <ul class="diagram-key" id="diagram-key" aria-label="절개도 색상 범례">
+        <li class="key-shell">챔버 외벽</li>
+        <li class="key-process">이온 빔·웨이퍼</li>
+        <li class="key-cooling">헬륨 냉각 회로</li>
+      </ul>
     </section>
   </main>
 
@@ -170,14 +224,16 @@
     const up = [0, 1, 0];
 
     const metal = { side: [62, 91, 115], cap: [117, 151, 179] };
+    const chamberWall = { side: [96, 113, 136], cap: [130, 148, 169], opacity: .44 };
+    const chamberInterior = [72, 86, 112];
     const lining = { side: [44, 62, 83], cap: [78, 106, 132] };
     const steel = { side: [93, 116, 143], cap: [157, 182, 207] };
     const source = { side: [53, 91, 153], cap: [112, 152, 216] };
-    const blue = { side: [45, 101, 169], cap: [101, 168, 247] };
     const green = { side: [42, 111, 104], cap: [86, 177, 165] };
-    const purple = { side: [82, 66, 152], cap: [157, 141, 235] };
-    const seal = { side: [171, 99, 59], cap: [236, 166, 109] };
-    const aqua = { side: [56, 102, 163], cap: [114, 175, 242] };
+    const purple = { side: [103, 83, 183], cap: [176, 151, 245] };
+    const coolingPipe = { side: [53, 156, 144], cap: [128, 237, 217] };
+    const coolingEquipment = { side: [42, 104, 98], cap: [92, 158, 148] };
+    const coolingControls = { side: [32, 72, 72], cap: [69, 128, 126] };
     const instrument = { side: [31, 55, 89], cap: [69, 107, 157] };
     const light = unit([-0.46, 0.73, 0.66]);
 
@@ -190,8 +246,8 @@
     }
     function unit(vector) { return multiply(vector, 1 / Math.hypot(...vector)); }
 
-    function face(points, normal, color, edge) {
-      scene.push({ points, normal, color, edge });
+    function face(points, normal, color, edge, opacity = 1) {
+      scene.push({ points, normal, color, edge, opacity });
     }
 
     function line(points, color, width = 1) {
@@ -231,6 +287,7 @@
 
     function ring(y0, y1, inner, outer, start, end, material, inside = material.side) {
       const segments = Math.ceil(72 * (end - start) / TAU);
+      const opacity = material.opacity;
       const at = (angle, radius, y) => [Math.sin(angle) * radius, y, Math.cos(angle) * radius];
       for (let i = 0; i < segments; i++) {
         const a = start + i / segments * (end - start);
@@ -240,16 +297,16 @@
         const outerTop = [at(a, outer, y1), at(b, outer, y1)];
         const innerBottom = [at(a, inner, y0), at(b, inner, y0)];
         const innerTop = [at(a, inner, y1), at(b, inner, y1)];
-        face([...outerBottom, ...outerTop.toReversed()], radial, material.side);
-        face([...innerBottom, ...innerTop.toReversed()], multiply(radial, -1), inside);
-        face([...outerTop, ...innerTop.toReversed()], up, material.cap);
-        face([...outerBottom, ...innerBottom.toReversed()], [0, -1, 0], material.side);
+        face([...outerBottom, ...outerTop.toReversed()], radial, material.side, undefined, opacity);
+        face([...innerBottom, ...innerTop.toReversed()], multiply(radial, -1), inside, undefined, opacity);
+        face([...outerTop, ...innerTop.toReversed()], up, material.cap, undefined, opacity);
+        face([...outerBottom, ...innerBottom.toReversed()], [0, -1, 0], material.side, undefined, opacity);
       }
       if (end - start < TAU) {
         for (const [angle, sign] of [[start, -1], [end, 1]]) {
           const normal = [Math.cos(angle) * sign, 0, -Math.sin(angle) * sign];
           face([at(angle, inner, y0), at(angle, outer, y0), at(angle, outer, y1), at(angle, inner, y1)],
-            normal, material.cap, "rgba(191, 216, 239, .48)");
+            normal, material.cap, "rgba(191, 216, 239, .48)", opacity);
         }
       }
     }
@@ -259,7 +316,12 @@
       const sectorEnd = TAU - opening;
       const bands = [-147, -102, -53, 0, 53, 98, 144];
       for (let i = 0; i < bands.length - 1; i++) {
-        ring(bands[i], bands[i + 1], 132, 141, opening, sectorEnd, metal, lining.side);
+        ring(bands[i], bands[i + 1], 132, 141, opening, sectorEnd, chamberWall, chamberInterior);
+      }
+      for (const angle of [opening, sectorEnd]) {
+        const x = Math.sin(angle) * 141;
+        const z = Math.cos(angle) * 141;
+        line([[x, -144, z], [x, 144, z]], "rgba(180, 198, 216, .77)", 1.25);
       }
       ring(143, 155, 128, 148, opening, sectorEnd, metal);
       ring(-166, -146, 122, 151, 0, TAU, metal);
@@ -309,7 +371,7 @@
       const sealRim = circle(alongWafer(-1), waferNormal, 60, 48).map(({ position }) => position);
       for (let i = 0; i < sealRim.length; i++) {
         const next = (i + 1) % sealRim.length;
-        line([sealRim[i], sealRim[next]], "rgba(247, 171, 113, .98)", 2.3);
+        line([sealRim[i], sealRim[next]], "rgba(189, 205, 226, .96)", 2);
       }
 
       cylinder([78, -99, 30], [78, -39, 30], 8.5, green);
@@ -339,7 +401,7 @@
       }
     }
 
-    function pipe(path, radius = 5.5, material = aqua) {
+    function pipe(path, radius = 5.5, material = coolingPipe) {
       for (let index = 1; index < path.length; index++) {
         const start = path[index - 1];
         const end = path[index];
@@ -369,33 +431,33 @@
       pipe([[-172, -195, 135], [-145, -195, 145], [-91, -195, 145], [-55, -195, 145]]);
       pipe([[-43, -195, 145], [17, -195, 145], [48, -195, 145], [84, -195, 145]]);
       pipe([[92, -195, 145], [146, -195, 145], [178, -187, 145], [205, -175, 125]]);
-      pipe([[31, -163, 78], [112, -163, 78], [164, -145, 79], [205, -130, 100]], 4.4, steel);
+      pipe([[31, -163, 78], [112, -163, 78], [164, -145, 79], [205, -130, 100]], 4.4);
 
       box([-177, -204, 115], [64, 8, 48], instrument);
-      cylinder([-177, -182, 93], [-177, -182, 134], 21, blue);
+      cylinder([-177, -182, 93], [-177, -182, 134], 21, coolingEquipment);
       cylinder([-177, -182, 134], [-177, -182, 139], 15, steel);
       cylinder([-177, -182, 139], [-177, -182, 141], 10, instrument);
 
-      box([-55, -195, 145], [52, 39, 40], seal);
+      box([-55, -195, 145], [52, 39, 40], coolingEquipment);
       box([-58, -183, 166], [25, 11, 3], instrument);
-      line([[-66, -183, 168], [-51, -183, 168]], "#ffcfad", 1.2);
+      line([[-66, -183, 168], [-51, -183, 168]], "#b3ede3", 1.2);
 
-      box([72, -195, 145], [65, 35, 41], instrument);
-      box([72, -175, 144], [42, 5, 28], blue);
-      line([[57, -189, 166], [85, -189, 166]], "#8bc2ff", 1.2);
+      box([72, -195, 145], [65, 35, 41], coolingControls);
+      box([72, -175, 144], [42, 5, 28], coolingEquipment);
+      line([[57, -189, 166], [85, -189, 166]], "#8ce1d4", 1.2);
 
       cylinder([205, -206, 123], [205, -139, 123], 21, steel);
       cylinder([205, -139, 123], [205, -130, 123], 21, steel, 32, 17);
       cylinder([205, -130, 123], [205, -124, 123], 17, steel, 32, 9);
       cylinder([205, -124, 123], [205, -115, 123], 7, instrument);
-      cylinder([205, -115, 123], [205, -111, 123], 10, blue);
+      cylinder([205, -115, 123], [205, -111, 123], 10, coolingEquipment);
       ringBottleBand();
     }
 
     function ringBottleBand() {
       const band = circle([205, -159, 123], up, 21.6, 40).map(({ position }) => position);
       for (let i = 0; i < band.length; i++) {
-        line([band[i], band[(i + 1) % band.length]], "#7eafe9", 1.5);
+        line([band[i], band[(i + 1) % band.length]], "#69d7c5", 1.5);
       }
     }
 
@@ -405,9 +467,9 @@
           if (x * x + z * z > 43 ** 2) continue;
           const waferY = waferCenter[1] - (waferNormal[0] * x + waferNormal[2] * (z - waferCenter[2])) / waferNormal[1];
           for (let y = 79; y > waferY + 7; y -= 10) {
-            line([[x, y, z], [x, Math.max(y - 7, waferY + 5), z]], "rgba(255, 171, 99, .66)", 1.15);
+            line([[x, y, z], [x, Math.max(y - 7, waferY + 5), z]], "rgba(214, 195, 255, .86)", 1.35);
           }
-          line([[x - 2.5, waferY + 7, z], [x, waferY + 3, z], [x + 2.5, waferY + 7, z]], "#fabb8b", 1);
+          line([[x - 2.5, waferY + 7, z], [x, waferY + 3, z], [x + 2.5, waferY + 7, z]], "#e8d9ff", 1.1);
         }
       }
     }
@@ -442,9 +504,10 @@
       top: Math.max(...modelPoints.map(([, y]) => y)),
       bottom: Math.min(...modelPoints.map(([, y]) => y)),
     };
+    let modelInset = 0;
 
     function drawBackground(width, height) {
-      context.strokeStyle = "rgba(129, 158, 192, .12)";
+      context.strokeStyle = "rgba(129, 158, 192, .08)";
       context.lineWidth = 1;
       context.beginPath();
       for (let x = width / 2 % 26; x < width; x += 26) {
@@ -474,7 +537,8 @@
       const modelWidth = modelBounds.right - modelBounds.left;
       const modelHeight = modelBounds.top - modelBounds.bottom;
       const scale = Math.min((width - 24) / modelWidth, (height - 28) / modelHeight);
-      const offsetX = (width - modelWidth * scale) / 2 - modelBounds.left * scale;
+      modelInset = (width - modelWidth * scale) / 2;
+      const offsetX = modelInset - modelBounds.left * scale;
       const offsetY = (height - modelHeight * scale) / 2 + modelBounds.top * scale;
       context.lineCap = "round";
       context.lineJoin = "round";
@@ -491,7 +555,7 @@
           const factor = .69 + Math.max(0, dot(normal, light)) * .40;
           const color = element.color.map((channel) => Math.min(255, Math.round(channel * factor)));
           context.closePath();
-          context.fillStyle = `rgb(${color.join(",")})`;
+          context.fillStyle = `rgba(${color.join(",")},${element.opacity})`;
           context.fill();
           if (element.edge) {
             context.strokeStyle = element.edge;
@@ -508,11 +572,11 @@
         const [x, y] = cameraSpace(part.point);
         part.x = offsetX + x * scale;
         part.y = offsetY - y * scale;
-        part.hitWidth = Math.max(24, part.size[0] * scale);
-        part.hitHeight = Math.max(24, part.size[1] * scale);
+        const hitWidth = Math.max(24, part.size[0] * scale);
+        const hitHeight = Math.max(24, part.size[1] * scale);
         Object.assign(part.button.style, {
           left: `${part.x}px`, top: `${part.y}px`,
-          width: `${part.hitWidth}px`, height: `${part.hitHeight}px`,
+          width: `${hitWidth}px`, height: `${hitHeight}px`,
         });
       }
       placeCallout();
@@ -540,6 +604,14 @@
     const query = new URLSearchParams(location.search);
     const faultKey = query.get("fault");
     const embedded = document.documentElement.dataset.embedded === "true";
+    const english = query.get("lang") === "en";
+    if (english && embedded) {
+      const diagramKey = document.querySelector("#diagram-key");
+      diagramKey.lang = "en";
+      diagramKey.setAttribute("aria-label", "Cutaway color key");
+      const labels = ["Chamber shell", "Ion beam and wafer", "Helium cooling circuit"];
+      Array.from(diagramKey.children).forEach((item, index) => { item.textContent = labels[index]; });
+    }
     // 실데이터: 경보 원인 부위에서 정한 부품(part)과 설명(desc)으로 고정 표시
     const partKey = query.get("part");
     const lockedPart = parts.some((part) => part.key === partKey)
@@ -550,7 +622,7 @@
       : null;
     if (lockedFault) {
       document.documentElement.dataset.lockedFault = "true";
-      if (new URLSearchParams(location.search).get("lang") === "en") {
+      if (english) {
         const partNames = ["Ion source", "Grids", "Ion beam", "Vacuum chamber", "Chamber pressure gauge",
           "Shutter", "Wafer", "Sealing ring", "Cooling pump", "Pressure sensor", "Flow regulator", "Helium cylinder"];
         const faultDescriptions = {
@@ -566,6 +638,7 @@
         canvas.setAttribute("aria-label", "Open ion mill chamber and external helium cooling circuit");
         document.querySelector("#chamber-parts").setAttribute("aria-label", "Cutaway components");
         document.querySelector("#stage").removeAttribute("aria-describedby");
+        document.querySelector("#callout-label").textContent = "Inspection point";
       }
     }
     const stage = document.querySelector("#stage");
@@ -585,32 +658,25 @@
 
     function placeCallout() {
       if (!active?.x) return;
-      const { x, y, hitWidth, hitHeight } = active;
+      const { x, y } = active;
       const width = stage.clientWidth;
-      const height = stage.clientHeight;
+      const margin = 12;
+      const gap = 12;
+      const sideWidth = Math.floor(modelInset - gap - margin);
+      const below = sideWidth < 156;
+      callout.dataset.placement = below ? "below" : "side";
+      callout.style.maxWidth = below ? "" : `${sideWidth}px`;
       const boxWidth = callout.offsetWidth;
       const boxHeight = callout.offsetHeight;
-      const gap = 15;
-      const margin = 8;
-      const right = x + hitWidth / 2 + gap;
-      const left = x - hitWidth / 2 - gap - boxWidth;
-      const leftFits = left >= margin;
-      const rightFits = right + boxWidth <= width - margin;
-      let boxX;
-      let boxY = y - boxHeight / 2;
-      if (leftFits && (x < width / 2 || !rightFits)) {
-        boxX = left;
-      } else if (rightFits) {
-        boxX = right;
-      } else {
-        boxX = clamp(x - boxWidth / 2, margin, width - margin - boxWidth);
-        const above = y - hitHeight / 2 - gap - boxHeight;
-        boxY = above >= margin ? above : y + hitHeight / 2 + gap;
-      }
-      boxY = clamp(boxY, margin, height - margin - boxHeight);
+      const sideX = x < width / 2 ? modelInset - gap - boxWidth : width - modelInset + gap;
+      const boxX = below
+        ? clamp(x - boxWidth / 2, margin, width - margin - boxWidth)
+        : sideX;
+      callout.style.left = `${boxX}px`;
+      callout.style.top = below ? "" : `${clamp(y - boxHeight / 2, margin, canvas.clientHeight - margin - boxHeight)}px`;
+      const boxY = callout.offsetTop;
       const endX = clamp(x, boxX, boxX + boxWidth);
       const endY = clamp(y, boxY, boxY + boxHeight);
-      Object.assign(callout.style, { left: `${boxX}px`, top: `${boxY}px` });
       Object.assign(marker.style, { left: `${x}px`, top: `${y}px` });
       Object.assign(leader.style, {
         left: `${x}px`, top: `${y}px`,

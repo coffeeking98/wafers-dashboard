@@ -1,0 +1,62 @@
+.evidence-drawer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+}
+.evidence-drawer[open] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(100%, 420px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.evidence-drawer::backdrop { background: rgb(0 0 0 / .5); backdrop-filter: blur(3px); }
+.evidence-panel {
+  grid-column: 2;
+  grid-row: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-inline-start: 1px solid var(--line);
+  background: var(--surface);
+}
+.evidence-cutaway-stage {
+  display: grid;
+  grid-column: 1;
+  grid-row: 1;
+  align-items: safe center;
+  justify-items: center;
+  overflow: auto;
+  padding: clamp(16px, 3vw, 36px);
+}
+.evidence-cutaway-card {
+  width: min(100%, 510px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 12px 36px rgb(0 0 0 / .3);
+}
+.evidence-cutaway-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 14px; padding: 11px 14px; }
+.evidence-cutaway-header h3 { margin: 0; font-size: 16px; }
+.evidence-cutaway-context { color: var(--muted); font-size: 13px; }
+.evidence-cutaway-frame { display: block; width: 100%; height: 580px; border: 0; }
+.evidence-cutaway-fold { border: 1px solid var(--line); border-radius: 3px; }
+.evidence-cutaway-fold summary { padding: 10px 12px; cursor: pointer; font-weight: 700; }
+.evidence-cutaway-fold[open] summary { border-bottom: 1px solid var(--line); }
+.evidence-cutaway-fold .evidence-cutaway-card { border: 0; box-shadow: none; }
+
+@media (max-width: 580px) {
+  .evidence-drawer[open] { grid-template-columns: 0 minmax(0, 1fr); }
+  .evidence-panel { border-inline-start: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .evidence-drawer[open] .evidence-cutaway-stage { animation: evidence-cutaway-fade-in 180ms ease-out; }
+  @keyframes evidence-cutaway-fade-in { from { opacity: 0; } }
+}
