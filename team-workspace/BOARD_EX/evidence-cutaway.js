@@ -8,15 +8,30 @@ const evidenceOverlay = (() => {
   const frame = card.querySelector('iframe');
   const sideBySide = window.matchMedia('(min-width: 900px)');
   const frameOrigin = location.protocol === 'file:' ? 'null' : location.origin;
+  let revealTimer;
+
+  function resetReveal() {
+    window.clearTimeout(revealTimer);
+    delete card.dataset.ready;
+  }
+
+  function revealCutaway() {
+    window.clearTimeout(revealTimer);
+    if (drawer.open && !card.hidden && frame.hasAttribute('src')) card.dataset.ready = 'true';
+  }
 
   function placeCutaway() {
     stage.hidden = card.hidden || !sideBySide.matches;
     fold.hidden = card.hidden || sideBySide.matches;
     const host = sideBySide.matches ? stage : fold;
-    if (card.parentElement !== host) host.append(card);
+    if (card.parentElement !== host) {
+      resetReveal();
+      host.append(card);
+    }
   }
 
   function showCutaway(factor, predictionContext) {
+    resetReveal();
     card.hidden = !factor;
     fold.open = false;
     placeCutaway();
@@ -33,6 +48,12 @@ const evidenceOverlay = (() => {
   }
 
   sideBySide.addEventListener('change', placeCutaway);
+  frame.addEventListener('load', () => {
+    if (!frame.hasAttribute('src') || card.hasAttribute('data-ready')) return;
+    // 높이 메시지가 오지 않아도 로드된 절면도는 표시한다.
+    window.clearTimeout(revealTimer);
+    revealTimer = window.setTimeout(revealCutaway, 250);
+  });
   drawer.addEventListener('click', (event) => {
     if (event.target === drawer || event.target === stage) drawer.close();
   });
@@ -41,8 +62,10 @@ const evidenceOverlay = (() => {
   });
   window.addEventListener('message', (event) => {
     if (!drawer.open || card.hidden || event.source !== frame.contentWindow || event.origin !== frameOrigin) return;
-    if (event.data?.type === 'ion-mill:resize' && Number.isFinite(event.data.height)) {
-      frame.style.height = `${Math.max(300, Math.min(680, event.data.height))}px`;
+    const height = event.data?.height;
+    if (event.data?.type === 'ion-mill:resize' && Number.isFinite(height) && height > 0) {
+      frame.style.height = `${Math.max(300, Math.min(680, height))}px`;
+      revealCutaway();
     }
     if (event.data?.type === 'ion-mill:close') drawer.close();
   });
