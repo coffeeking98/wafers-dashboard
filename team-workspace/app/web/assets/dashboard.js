@@ -252,7 +252,7 @@ async function startDashboard() {
     }
 
     const { suspect } = cutawayDiagnosis;
-    cutawayTitle.textContent = `${selected.id} · 설비 절개도`;
+    cutawayTitle.textContent = `${selected.id} · 설비 절면도`;
     cutawayFrame.title = cutawayTitle.textContent;
     const params = new URLSearchParams({ embed: "1", view: "alarm", lang: wafersLab.language() });
     if (suspect) {

@@ -90,12 +90,12 @@ function riskTrendMarkup(trend, box, nowLabel = "now") {
   return `${band}${grid.join("")}${limits}${alarms}${labels}${p2}${p1}${dot}`;
 }
 
-// 경보 원인 부위 → 절개도 부품 (ion-mill.html parts key)
+// 경보 원인 부위 → 절면도 부품 (ion-mill.html parts key)
 const SUBSYSTEM_PART = {
   "진공·가스 계통 변동이상": "gauge",
   "연속 고부하·소모품/PM 경과": "source",
   "냉각압력 PM기준 드리프트": "sensor",
   "냉각유량 변동·제어이상": "flow",
-  "회전 기구부 변동이상": "wafer",
+  "회전 기구부 변동이상": "holder", // 회전·틸트는 받침대 부품으로 표시
   "최근 고장 재발이력": "sensor",
 };

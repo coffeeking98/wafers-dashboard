@@ -15,7 +15,7 @@
       mapScroll: "설비 배치도 스크롤 영역", legend: "장비 상태 범례", normal: "정상",
       pressure: "6시간 안에 냉각 고장이 날 확률", trend: "최근 24시간 고장 위험 변화", normalRange: "안전 구간",
       watchLimit: "24시간 경보선", priorityLimit: "6시간 경보선",
-      component: "의심되는 부위", openCutaway: "절개도 열기", cutaway: "이온 밀 챔버 절개도", close: "닫기",
+      component: "의심되는 부위", openCutaway: "절면도 열기", cutaway: "이온 밀 챔버 절면도", close: "닫기",
       aisle: "이온 밀 공정 통로", now: "현재", empty: "조건에 맞는 모듈이 없습니다.",
       detected: "감지", risk: "위험 점수",
       queueCount: (shown, total) => `모듈 ${shown} / ${total}개`,

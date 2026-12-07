@@ -44,7 +44,7 @@ const evidenceOverlay = (() => {
     context.textContent = predictionContext;
     frame.title = `${predictionContext} 설비 절면도`;
     const query = new URLSearchParams({ embed: '1', view: 'alarm', part, desc: name });
-    frame.src = `../app/web/ion-mill.html?${query}`;
+    frame.src = `../app/web/ion-mill-v3.html?${query}`;
   }
 
   sideBySide.addEventListener('change', placeCutaway);
