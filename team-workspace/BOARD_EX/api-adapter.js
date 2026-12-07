@@ -1,0 +1,513 @@
+/*
+ * 2안 서버 조회 연결 층 (읽기 전용)
+ * ------------------------------------------------------------
+ * - 서버에서 GET으로 읽기만 한다. POST·PUT·DELETE 함수는 이 파일에 아예 없다.
+ * - 정비 기록 작성·수정·삭제, 경보 확인, 결재 처리는 계속 예시 모드(브라우저 저장)로 동작한다.
+ * - 화면 파일(option-2-split.html)은 이 파일이 없어도 그대로 예시 데이터로 동작한다.
+ *   지우는 법: 이 파일 삭제 + option-2-split.html 의 <script src="./api-adapter.js"> 한 줄 삭제.
+ * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...).
+ * - 끄기: 주소 뒤에 ?api=off 를 붙이면 서버를 부르지 않고 예시 데이터로 연다.
+ * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다 (없으면 마지막 시점).
+ */
+(() => {
+  'use strict';
+
+  // ===== 설정 (여기 한 곳만 고친다) =====
+  // 브라우저가 메인 서버를 직접 부르면 CORS에 막힐 수 있다 → 이 PC의 읽기 전용 중계(tools/readonly-proxy)를 쓰려면
+  // 아래 주소를 'http://127.0.0.1:8001' 로 바꾸거나, 화면 주소 뒤에 ?api_base=http://127.0.0.1:8001 을 붙인다.
+  const DEFAULT_API_BASE = 'http://3.38.6.8:8000';
+  const HEALTH_TIMEOUT_MS = 4000;   // 서버 살아 있는지 확인 대기 시간
+  const REQUEST_TIMEOUT_MS = 8000;  // 그 밖의 조회 대기 시간
+  const TREND_HOURS = 24;           // 추이 그래프 구간 (화면은 최근 24시간)
+  const TREND_STEP_MINUTES = 10;    // 모델 예측 간격(10분)으로 받아 연속 초과 횟수를 세고, 그래프에는 1시간 간격만 쓴다
+
+  const params = new URLSearchParams(location.search);
+  const enabled = params.get('api') !== 'off';            // ?api=off 이면 서버를 부르지 않음
+  const replay = params.get('replay');                     // 재생 분 (선택)
+  const API_BASE = params.get('api_base') || DEFAULT_API_BASE;   // ?api_base= 로 잠깐 바꿔 볼 수 있음
+
+  // 원래 앱의 부위 이름 → 절면도(v3) 부품 키 (app/web/lab-fleet.js SUBSYSTEM_PART 와 같은 표)
+  const SUBSYSTEM_PART = {
+    '진공·가스 계통 변동이상': 'gauge',
+    '연속 고부하·소모품/PM 경과': 'source',
+    '냉각압력 PM기준 드리프트': 'sensor',
+    '냉각유량 변동·제어이상': 'flow',
+    '회전 기구부 변동이상': 'holder',
+    '최근 고장 재발이력': 'sensor'
+  };
+  // 서버 상태값 → 2안 상태값. 서버 hold(판단 보류·비가동)는 2안의 '대기(idle)'로 보여준다.
+  const STATUS_MAP = { normal: 'normal', watch: 'watch', priority: 'priority', hold: 'idle' };
+  // 정비 기록 종류 → 화면 제목 (2안 작성 양식의 이름과 같게)
+  const LOG_TYPE_LABELS = { depart: '정비 출발', arrive: '현장 도착', inspect: '점검·조치 중', done: '조치 완료', other: '기타' };
+
+  // 화면에 보여줄 상태 (window.wafersApi.state 로도 확인 가능)
+  const state = { mode: enabled ? 'pending' : 'off', base: API_BASE, error: null, warnings: [] };
+
+  // ===== 변환 함수 =====
+
+  // 0~1 확률 → 화면 퍼센트(소수 1자리). null·빈 값은 null 로 둔다.
+  function toPercent(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    if (!Number.isFinite(number)) return null;
+    if (number > 1) {
+      // 명세는 0~1 이다. 1을 넘으면 이미 퍼센트로 온 것으로 보고 그대로 쓴다 (콘솔에 경고).
+      console.warn('[api-adapter] 확률 값이 1보다 큼, 퍼센트로 간주:', value);
+      return Math.round(number * 10) / 10;
+    }
+    return Math.round(number * 1000) / 10;   // 0.447 → 44.7
+  }
+
+  // ISO 시각(UTC 등) → 2안 형식 KST 문자열 'YYYY-MM-DDTHH:MM:SS+09:00'. 화면 dateText()가 앞 16자를 잘라 쓰기 때문.
+  function toKst(value) {
+    if (!value) return null;
+    const ms = Date.parse(value);
+    if (!Number.isFinite(ms)) return null;
+    return new Date(ms + 9 * 3600000).toISOString().slice(0, 19) + '+09:00';   // UTC에 9시간 더한 뒤 표기만 +09:00
+  }
+
+  // 경보 등급(P1_new 등) → 화면 제목과 예측 구간
+  function tierInfo(tier) {
+    const text = String(tier ?? '');
+    if (text.startsWith('P2')) return { horizon: 'day', title: '24시간 위험 경보 발령' };
+    return { horizon: 'six', title: '6시간 위험 경보 발령' };   // P1 또는 알 수 없으면 6시간으로
+  }
+
+  // /api/tools 의 장비 1대 → 2안 모듈 모양 { id, status, six, day, alarm, alarmState, ... }
+  function toModule(tool) {
+    const module = {
+      id: tool.tool_id,
+      status: STATUS_MAP[tool.status] ?? 'idle',          // 모르는 상태값은 대기로
+      six: toPercent(tool.p1_prob),                         // 6시간 위험도 (%)
+      day: toPercent(tool.p2_prob),                         // 24시간 위험도 (%)
+      history: [],
+      apiRaw: tool                                          // 원본 응답 (확인용)
+    };
+    const active = tool.active_alarm;
+    if (active?.alarm_id != null) {
+      const info = tierInfo(active.alarm_tier);
+      module.alarm = {
+        id: active.alarm_id,
+        firedAt: toKst(active.fired_ts),
+        six: toPercent(active.alarm_prob),                 // 화면 표기: 발령 당시 위험도
+        title: info.title,
+        tier: active.alarm_tier
+      };
+      // 경보 유지 종료 시각: P1 → 6시간 줄, P2 → 24시간 줄
+      module.alarmState = info.horizon === 'six'
+        ? { p1ActiveUntil: toKst(active.active_until) }
+        : { p2ActiveUntil: toKst(active.active_until) };
+    }
+    return module;
+  }
+
+  // 예측 추이 응답 → 퍼센트 배열 (응답 간격 그대로). 빈 값(null)은 null 로 둔다.
+  function toSeries(prediction, key) {
+    const points = Array.isArray(prediction?.points) ? prediction.points : [];
+    return points.map(point => toPercent(point[key]));
+  }
+
+  // 그래프용: 마지막 점부터 거꾸로 1시간마다 한 점씩 골라 시간 순으로 돌려준다 (화면은 25점, 1시간 간격 가정)
+  function toHourly(values, stepMinutes) {
+    const every = Math.max(1, Math.round(60 / (stepMinutes || 60)));
+    const picked = [];
+    for (let index = values.length - 1; index >= 0; index -= every) picked.unshift(values[index]);
+    return picked;   // null 이 섞이면 화면이 선 대신 현재값만 그린다
+  }
+
+  // 마지막부터 연속으로 기준 이상인 횟수 (최대 limit). 화면의 '기준 초과 n/2회' 표시에 쓴다.
+  function trailingOver(values, threshold, limit) {
+    let count = 0;
+    for (let index = values.length - 1; index >= 0 && count < limit; index -= 1) {
+      if (!Number.isFinite(values[index]) || values[index] < threshold) break;
+      count += 1;
+    }
+    return count;
+  }
+
+  // 정비 기록 1건 → 2안 기록 배열 [시각, 제목, 내용, 경보, 메타]
+  function toHistory(log) {
+    return [
+      toKst(log.logged_at),
+      LOG_TYPE_LABELS[log.log_type] ?? '기타',
+      log.content ?? '',
+      null,
+      { operator: log.author ?? '', status: log.log_type === 'done' ? 'done' : 'progress', alarmId: log.alarm_id ?? null, serverLogId: log.log_id }
+    ];
+  }
+
+  // 추이 응답의 경보 표시 → 기록 줄 (차트 경보 표시와 연결). 현재 활성 경보는 경보 객체를 붙인다.
+  function toAlarmHistory(marker, module) {
+    const isActive = module.alarm?.id === marker.alarm_id;
+    const info = tierInfo(marker.alarm_tier);
+    const detail = isActive && Number.isFinite(module.alarm.six) ? `발령 당시 위험도 ${module.alarm.six.toFixed(1)}%` : `경보 #${marker.alarm_id}`;
+    return [toKst(marker.fired_ts), info.title, detail, isActive ? module.alarm : null, { operator: '시스템', kind: 'alarm', alarmId: marker.alarm_id }];
+  }
+
+  // 경보 상세 → 근거 창의 기여 요인 목록. 부위(subsystem) 집계를 먼저, 개별 요인(cause)을 뒤에 둔다.
+  // 형식은 2안 demoFactors 와 같다: [방향 up/down, 이름, 설명, 절면도 부품 키(선택)]
+  function toFactors(detail) {
+    const subsystems = [...(detail?.subsystems ?? [])].sort((a, b) => (b.risk_share_pct ?? 0) - (a.risk_share_pct ?? 0));
+    const causes = [...(detail?.causes ?? [])].sort((a, b) => (b.abs_share_pct ?? 0) - (a.abs_share_pct ?? 0));
+    const fromSubsystems = subsystems.map(item => [
+      'up',
+      `의심 부위 · ${item.subsystem}`,
+      `위험 비중 ${pctText(item.risk_share_pct)}${item.top_action ? ` · 권장 조치: ${item.top_action}` : ''}`,
+      item.group === 'history' ? undefined : SUBSYSTEM_PART[item.subsystem]   // 이력 묶음은 절면도 위치가 없으므로 부품 키 없음
+    ]);
+    const fromCauses = causes.map(item => [
+      item.direction === 'protective' ? 'down' : 'up',     // risk → 위험 증가, protective → 위험 감소
+      item.feature_kr,
+      `기여 비중 ${pctText(item.abs_share_pct)}${item.feature_value != null ? ` · 값 ${item.feature_value}` : ''}`
+    ]);
+    return [...fromSubsystems, ...fromCauses];
+  }
+
+  function pctText(value) {
+    return Number.isFinite(Number(value)) && value !== null ? `${Number(value).toFixed(1)}%` : '—';   // 비중은 이미 0~100
+  }
+
+  // ===== 조회 (GET 전용) =====
+
+  function url(path, query = {}) {
+    const target = new URL(path, API_BASE);
+    Object.entries(query).forEach(([key, value]) => { if (value !== null && value !== undefined && value !== '') target.searchParams.set(key, value); });
+    return target.toString();
+  }
+
+  // 유일한 서버 호출 함수. method 는 GET 으로 고정한다.
+  async function getJson(path, query, timeoutMs = REQUEST_TIMEOUT_MS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);   // 대기 시간 넘으면 취소
+    try {
+      const response = await fetch(url(path, query), { method: 'GET', cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } });
+      if (response.status === 502) throw new Error(`${path} 중계는 켜졌지만 메인 서버에 닿지 못함 (502)`);
+      if (!response.ok) throw new Error(`${path} 응답 ${response.status}`);
+      return await response.json();
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error(`${path} 응답 없음 (${timeoutMs / 1000}초)`);
+      if (error instanceof TypeError) throw new Error(`${path} 연결 실패 · 서버가 꺼졌거나 브라우저가 막음(CORS)`);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // ===== 화면 알림 줄 (불러오는 중 · 실패 · 일부 누락) =====
+  let banner;
+  function showBanner(tone, text) {
+    if (!banner) {
+      const style = document.createElement('style');
+      style.textContent = `
+        .api-banner { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px clamp(12px, 2vw, 24px); border-bottom: 1px solid var(--line, #333); font-size: 13px; color: var(--text, #ddd); background: var(--surface, #1b1f1a); }
+        .api-banner[data-tone="loading"] { color: var(--muted, #aaa); }
+        .api-banner[data-tone="error"] { color: #ffd2c7; background: #3a1f1a; border-color: #6b3328; }
+        .api-banner[data-tone="warn"] { color: #f6e3a6; background: #2f2a16; border-color: #5f5321; }
+        .api-banner p { flex: 1 1 auto; min-width: 0; margin: 0; }
+        .api-banner button { flex: none; min-height: 28px; padding: 2px 10px; border: 1px solid currentColor; border-radius: 3px; color: inherit; background: transparent; font: inherit; cursor: pointer; }`;
+      document.head.append(style);
+      banner = document.createElement('div');
+      banner.className = 'api-banner';
+      banner.setAttribute('role', 'status');
+      const message = document.createElement('p');
+      const close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = '닫기';
+      close.addEventListener('click', () => { banner.hidden = true; });
+      banner.append(message, close);
+      const header = document.querySelector('body > header, header');
+      if (header) header.after(banner); else document.body.prepend(banner);
+    }
+    banner.hidden = false;
+    banner.dataset.tone = tone;
+    banner.firstChild.textContent = text;
+    banner.lastChild.hidden = tone === 'loading';   // 불러오는 중에는 닫기 버튼 숨김
+  }
+
+  // 헤더의 '예시 데이터' 표시를 바꾼다
+  function setSourceLabel(text, title) {
+    const label = document.querySelector('.header-status-source');
+    if (!label) return;
+    label.textContent = text;
+    label.title = title ?? '';
+  }
+
+  // 근거 창의 '예시' 문구를 서버 데이터용으로 바꾼다 (2안 화면 코드를 고치지 않기 위해 여기서 처리)
+  function relabelEvidence() {
+    const badge = document.querySelector('.evidence-sample');
+    if (badge) badge.textContent = '서버 데이터';
+    const note = document.getElementById('evidence-example-note');
+    if (!note) return;
+    const fix = () => {
+      const text = note.textContent;
+      const next = text.includes('등록된 예시 요인이 없습니다') ? '이 예측 구간에는 서버 기여 요인이 없습니다. 경보가 발령된 모듈만 제공됩니다.'
+        : text.includes('예시') ? '서버 경보 상세(/api/alarms)의 부위별 비중과 요인입니다.' : text;
+      if (next !== text) note.textContent = next;
+    };
+    new MutationObserver(fix).observe(note, { childList: true, characterData: true, subtree: true });
+  }
+
+  // ===== 불러오기: 2안의 demo·demoFactors 를 서버 값으로 바꿔 넣는다 =====
+  // 재생 시점: null = 장비별 마지막 시점. 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다.
+  const REPLAY_KEY = 'wafers.option-2-split.replay';      // 재생 막대와 같이 쓰는 저장 키 (sessionStorage)
+  const logCache = new Map();     // 정비 기록: 재생 시점과 무관하므로 처음 한 번만 받는다
+  const alarmCache = new Map();   // 경보 상세: 경보 번호별로 한 번만 받는다
+  let ctx = null;                 // { demo, demoFactors } (2안의 데이터 객체)
+  let minutes = null;             // 현재 재생 시점 (분)
+  let selectedId = null;          // 화면에서 고른 모듈
+  let chain = Promise.resolve();  // 서버 조회를 한 번에 하나씩 처리하는 줄
+  let pending = 0;                // 진행 중인 조회 수 (재생 막대가 틱을 건너뛸 때 확인)
+
+  const replayQuery = m => (m === null || m === undefined ? {} : { replay_minutes: m });
+  const predictionQuery = m => ({ hours: TREND_HOURS, step_minutes: TREND_STEP_MINUTES, ...replayQuery(m) });
+
+  // 조회 작업을 줄 세워 실행 (재생 중 모듈을 눌러도 순서가 꼬이지 않게)
+  function enqueue(job) {
+    pending += 1;
+    const run = chain.then(job).finally(() => { pending -= 1; });
+    chain = run.catch(() => {});
+    return run;
+  }
+
+  function savedReplayMinutes() {
+    if (replay !== null && replay !== '') return Number(replay);          // 주소의 ?replay= 가 우선
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(REPLAY_KEY));
+      return Number.isFinite(saved?.minutes) ? saved.minutes : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // 추이 응답을 모듈에 넣는다 (그래프·연속 초과 계산용 배열)
+  function applyPrediction(module, prediction) {
+    const step = prediction.step_minutes ?? TREND_STEP_MINUTES;
+    module.seriesSix = toSeries(prediction, 'p1');          // 10분 간격 원본 (연속 초과 계산용)
+    module.seriesDay = toSeries(prediction, 'p2');
+    module.hourlySix = toHourly(module.seriesSix, step);    // 그래프용 1시간 간격
+    module.hourlyDay = toHourly(module.seriesDay, step);
+    module.alarmMarkers = prediction.alarms ?? [];
+    module.limits = { six: toPercent(prediction.thr_p1), day: toPercent(prediction.thr_p2) };
+  }
+
+  // 조치 기록 줄: 추이 구간의 경보 + 활성 경보 + 정비 기록
+  function buildHistory(module) {
+    const rows = (module.alarmMarkers ?? []).map(marker => toAlarmHistory(marker, module));
+    if (module.alarm && !rows.some(row => row[4]?.alarmId === module.alarm.id)) {
+      rows.push(toAlarmHistory({ alarm_id: module.alarm.id, alarm_tier: module.alarm.tier, fired_ts: module.alarm.firedAt }, module));
+    }
+    (logCache.get(module.id) ?? []).forEach(log => rows.push(toHistory(log)));
+    module.history = rows.filter(row => row[0]);   // 시각 없는 줄은 버림
+  }
+
+  // 경보 상세 → 근거 창 요인, 다음 조치 문구
+  function applyAlarmDetail(module) {
+    const detail = module.alarm ? alarmCache.get(module.alarm.id) : null;
+    if (!detail) return;
+    const factors = toFactors(detail);
+    if (factors.length) ctx.demoFactors[module.id] = { [tierInfo(module.alarm.tier).horizon]: factors };
+    const top = [...(detail.subsystems ?? [])].sort((a, b) => (b.risk_share_pct ?? 0) - (a.risk_share_pct ?? 0))[0];
+    if (top) module.action = `${top.subsystem} · ${top.top_action ?? '점검'}`;
+    module.apiSubsystems = detail.subsystems ?? [];   // 부위별 집계 원본 (추후 화면용)
+  }
+
+  // 연속 초과 횟수: 서버가 직접 주지 않으므로 10분 간격 추이의 마지막 점들로 센다
+  function applyConsec(module) {
+    if (!module.seriesSix) return;
+    const steps = ctx.demo.model.debounceSteps ?? 2;
+    module.alarmState = {
+      p1Consec: trailingOver(module.seriesSix, ctx.demo.limits.six, steps),
+      p2Consec: trailingOver(module.seriesDay, ctx.demo.limits.day, steps),
+      ...module.activeState
+    };
+  }
+
+  // 모듈 1대의 추이·경보 상세를 현재 시점으로 받는다 (실패해도 나머지 화면은 유지)
+  async function fetchModuleDetail(module, warnings) {
+    if (module.status !== 'idle') {
+      try {
+        applyPrediction(module, await getJson(`/api/tools/${encodeURIComponent(module.id)}/predictions`, predictionQuery(minutes)));
+      } catch (error) {
+        warnings.push(`${module.id} 추이: ${error.message}`);
+      }
+    }
+    module.seriesMinutes = minutes;   // 이 시점으로 받았다는 표시 (다시 받지 않게)
+    if (module.alarm && !alarmCache.has(module.alarm.id)) {
+      try {
+        alarmCache.set(module.alarm.id, await getJson(`/api/alarms/${encodeURIComponent(module.alarm.id)}`));
+      } catch (error) {
+        warnings.push(`${module.id} 경보 상세: ${error.message}`);
+      }
+    }
+  }
+
+  // 받은 모듈 목록을 2안 데이터 객체에 그 자리에서 반영한다 (화면 코드는 같은 객체를 그대로 읽음)
+  function commit(modules, toolsBody) {
+    const { demo, demoFactors } = ctx;
+    const previous = new Map(demo.modules.map(module => [module.id, module]));
+    Object.keys(demoFactors).forEach(key => delete demoFactors[key]);   // 예시 요인은 서버 모드에서 쓰지 않음
+    const limits = modules.find(module => Number.isFinite(module.limits?.six) && Number.isFinite(module.limits?.day))?.limits;
+    if (limits) demo.limits = { ...limits };
+    if (toolsBody.model_version) demo.model.version = toolsBody.model_version;
+    modules.forEach(module => {
+      buildHistory(module);
+      applyAlarmDetail(module);
+      applyConsec(module);
+      // 작업지시·결재는 서버 API가 없어 예시(브라우저 저장)로 유지한다
+      const old = previous.get(module.id);
+      if (old?.workOrder) module.workOrder = { ...old.workOrder };
+    });
+    demo.modules.splice(0, demo.modules.length, ...modules);
+    if (!modules.some(module => module.id === demo.defaultModule)) demo.defaultModule = (modules.find(module => module.status === 'priority') ?? modules[0]).id;
+    setSnapshotFor(modules.find(module => module.id === (selectedId ?? demo.defaultModule)) ?? modules[0]);
+  }
+
+  // 화면 기준 시각 = 고른 모듈의 as_of (재생 시각은 장비마다 다르므로 고른 모듈 기준)
+  function setSnapshotFor(module) {
+    const asOf = toKst(module?.apiRaw?.as_of) ?? ctx.demo.snapshot;
+    const changed = ctx.demo.snapshot !== asOf;
+    ctx.demo.snapshot = asOf;
+    return changed;
+  }
+
+  // /api/tools → 모듈 목록 (정렬, 활성 경보 유지 시각 보관)
+  async function fetchModules(m) {
+    const toolsBody = await getJson('/api/tools', replayQuery(m));
+    const tools = Array.isArray(toolsBody?.tools) ? toolsBody.tools : [];
+    if (!tools.length) throw Object.assign(new Error('서버 장비 목록이 비어 있음'), { empty: true });
+    const modules = tools.map(toModule).sort((a, b) => a.id.localeCompare(b.id));
+    modules.forEach(module => { module.activeState = module.alarmState; });   // 경보 유지 시각 (연속 초과와 합칠 때 씀)
+    return { toolsBody, modules };
+  }
+
+  function reportWarnings(warnings, label) {
+    if (!warnings.length) {
+      if (banner) banner.hidden = true;
+      return;
+    }
+    showBanner('warn', `${label} · 일부 항목 ${warnings.length}건을 불러오지 못했습니다 (${warnings[0]}${warnings.length > 1 ? ' 외' : ''})`);
+    console.warn('[api-adapter] 일부 누락:', warnings);
+  }
+
+  // 처음 열 때: 전체 장비의 추이·정비 기록·경보 상세까지 받는다
+  async function load({ demo, demoFactors }) {
+    if (!enabled) {
+      setSourceLabel('예시 데이터', '?api=off 로 서버 조회를 껐습니다');
+      return state;
+    }
+    ctx = { demo, demoFactors };
+    minutes = savedReplayMinutes();
+    showBanner('loading', `서버 데이터를 불러오는 중… (${API_BASE})`);
+    try {
+      await getJson('/health', {}, HEALTH_TIMEOUT_MS);
+      const [{ toolsBody, modules }, summary] = await Promise.all([
+        fetchModules(minutes),
+        getJson('/api/fleet/summary', replayQuery(minutes)).catch(error => { state.warnings.push(error.message); return null; })
+      ]);
+      await Promise.all(modules.map(async module => {
+        await fetchModuleDetail(module, state.warnings);
+        try {
+          logCache.set(module.id, (await getJson('/api/maintenance-logs', { tool_id: module.id }))?.logs ?? []);
+        } catch (error) {
+          state.warnings.push(`${module.id} 정비 기록: ${error.message}`);
+        }
+      }));
+      commit(modules, toolsBody);
+      state.mode = 'server';
+      state.summary = summary;
+      state.replayMaxMinutes = await resolveReplayMax(summary);   // 재생 막대 최대값 (못 받으면 null + 사유)
+      setSourceLabel('서버 데이터', `${API_BASE} · 조회 전용`);
+      relabelEvidence();
+      reportWarnings(state.warnings, '서버 데이터로 표시 중');
+      document.dispatchEvent(new CustomEvent('wafers-api:ready', { detail: { minutes, max: state.replayMaxMinutes } }));   // 재생 막대에 알림
+    } catch (error) {
+      // 서버를 못 쓰면 예시 데이터 그대로 연다 (demo 는 손대지 않은 상태)
+      state.mode = 'fallback';
+      state.error = error.message;
+      setSourceLabel('예시 데이터', `서버 연결 실패: ${error.message}`);
+      showBanner(error.empty ? 'warn' : 'error', error.empty
+        ? '서버에 연결됐지만 장비 목록이 비어 있어 예시 데이터로 표시합니다'
+        : `서버에 연결하지 못해 예시 데이터로 표시합니다 · ${error.message}`);
+      console.warn('[api-adapter] 예시 모드로 전환:', error);
+      document.dispatchEvent(new CustomEvent('wafers-api:fallback', { detail: { reason: error.message } }));   // 재생 막대가 안내만 표시
+    }
+    return state;
+  }
+
+  // 재생 범위(분): 명세 이름 replayMaxMinutes, 혹시 모를 replay_max_minutes 도 받는다.
+  // 마지막 시점 응답에 없으면 replay_minutes=0 으로 한 번 더 물어본다 (GET).
+  const readMax = body => {
+    const value = Number(body?.replayMaxMinutes ?? body?.replay_max_minutes);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  async function resolveReplayMax(summary) {
+    let max = readMax(summary);
+    if (max === null) {
+      try {
+        max = readMax(await getJson('/api/fleet/summary', { replay_minutes: 0 }));
+      } catch (error) {
+        console.warn('[api-adapter] 재생 범위 조회 실패:', error);
+      }
+    }
+    state.replayNote = max === null
+      ? (summary ? '재생 범위를 서버에서 받지 못함 (fleet/summary 응답에 replayMaxMinutes 없음)' : '재생 범위를 서버에서 받지 못함 (fleet/summary 조회 실패)')
+      : null;
+    return max;
+  }
+
+  // 재생 시점 이동: 설비 목록 1건 + 고른 모듈의 추이 1건(+처음 보는 경보 상세)만 다시 받는다
+  function seek(m) {
+    if (state.mode !== 'server') return Promise.resolve(false);
+    return enqueue(async () => {
+      const target = m === null ? null : Math.max(0, Math.round(m));
+      try {
+        const { toolsBody, modules } = await fetchModules(target);
+        minutes = target;
+        const warnings = [];
+        const chosen = modules.find(module => module.id === (selectedId ?? ctx.demo.defaultModule)) ?? modules[0];
+        await fetchModuleDetail(chosen, warnings);
+        commit(modules, toolsBody);
+        reportWarnings(warnings, '재생 중');
+        window.wafersBoard?.refresh();   // 2안 화면 다시 그리기
+        return true;
+      } catch (error) {
+        showBanner('warn', `재생 시점을 불러오지 못해 이전 화면을 유지합니다 · ${error.message}`);
+        console.warn('[api-adapter] 재생 조회 실패:', error);
+        return false;
+      }
+    });
+  }
+
+  // 2안에서 모듈을 고를 때 호출됨: 아직 현재 시점 추이가 없으면 받아서 다시 그린다
+  function onSelect(module) {
+    if (state.mode !== 'server' || !module) return;
+    selectedId = module.id;
+    setTimeout(() => refreshFor(module), 0);   // 2안이 모듈을 다 그린 뒤에 처리 (그리는 중에 다시 그리지 않게)
+  }
+
+  function refreshFor(module) {
+    if (selectedId !== module.id) return;      // 그사이 다른 모듈을 골랐으면 무시
+    const needsDetail = module.seriesMinutes !== minutes || (module.alarm && !alarmCache.has(module.alarm.id));
+    if (!needsDetail) {
+      if (setSnapshotFor(module)) window.wafersBoard?.refresh();   // 기준 시각만 바뀌면 바로 다시 그림
+      return;
+    }
+    enqueue(async () => {
+      const warnings = [];
+      await fetchModuleDetail(module, warnings);
+      buildHistory(module);
+      applyAlarmDetail(module);
+      applyConsec(module);
+      setSnapshotFor(module);
+      if (warnings.length) reportWarnings(warnings, '서버 데이터로 표시 중');
+      if (selectedId === module.id) window.wafersBoard?.refresh();
+    });
+  }
+
+  // 화면에서 쓰는 입구. 변환 함수는 확인·테스트용으로 함께 내보낸다.
+  window.wafersApi = {
+    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY,
+    get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
+    get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)
+    transforms: { toPercent, toKst, toModule, toSeries, toHourly, trailingOver, toHistory, toFactors, tierInfo } };
+})();
