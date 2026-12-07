@@ -338,3 +338,15 @@ python preview.py --host 0.0.0.0  # 같은 네트워크의 다른 PC에서도 �
 | 실행 대시보드에서 색상이나 버튼이 빠짐 | F12 → **네트워크**에서 `/assets/` CSS·JS 요청 |
 | 실행 대시보드 로그인 화면에서 DB 연결 확인 불가 | [DB 연결 응답](http://127.0.0.1:8774/api/db-status), `WAFERS_CORE_API` 설정 |
 | 그래프나 정비 기록 요청이 `401` / `502` | `401`은 로그인 후 같은 주소·포트로 다시 조회. `502`는 Core API 주소와 Core 서버 로그 확인 |
+
+## 경량 MLOps 연동 (프로토타입)
+- 기존 실행 화면은 `legacy/app/web/assets/ops-mlops.js`·`legacy/app/web/assets/ops-mlops.css`와 인증 중계인 `legacy/app/dashboard_server.py`를 사용합니다.
+- 2안 분리형은 `dashboard/js/mlops-panel.js`·`dashboard/css/mlops-panel.css`를 연결합니다. 화면 HTML에는 연결 2줄만 추가합니다.
+- `:8001` 중계는 GET 조회만 허용합니다. 전환·1클릭 롤백은 로그인한 제어 서버 `:8774`와 같은 출처에서 확인 후 실행합니다. 다른 출처의 API는 조회 전용입니다.
+- API가 꺼져 있으면 **미연결 · 오프라인 기준선** 한 버전만 표시합니다. 측정하지 못한 운영 지표는 `—`이며 전환·롤백은 잠깁니다. 실패한 요청을 성공으로 표시하지 않습니다.
+- Core는 `MLOPS_CONTROL_ENABLED=1`을 명시해야 쓰기를 허용합니다. `MLOPS_CONTROL_TOKEN`을 사용하면 제어 서버에도 같은 값을 설정합니다. `legacy/app/mlops_proxy.py`가 비밀 토큰을 서버 사이에서만 전달합니다.
+- 인증 중계는 기존 세션의 `X-Workflow-Token`을 검증하며, Origin이 없으면 같은 출처 Referer가 필요합니다. 외부 프록시의 `X-Forwarded-Proto`·`X-Forwarded-Host`도 주소 비교에 반영합니다.
+- 현재 입력 검사·운영 지표 조회·게이트 검증·파일 레지스트리 전환/롤백을 구현했습니다. PostgreSQL 실쓰기·상시 추론 워커 연결은 별도 확장입니다.
+- 단일 CPU 서버(Docker) · 외부 유료 도구 무의존의 교육용 경량 프로토타입입니다. 시연은 사전 녹화 영상으로 제공하며, 고정 오프라인 성적과 운영 재생 성적을 구분합니다.
+
+- 읽기 전용 조회 중계는 `proxy/readonly_proxy.py`, 기본 화면은 `dashboard/index.html`, 인증 실행 진입점은 `legacy/preview.py`입니다.

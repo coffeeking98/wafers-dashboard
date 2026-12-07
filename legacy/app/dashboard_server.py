@@ -182,6 +182,60 @@ def current_account(request: Request) -> Account | None:
     return accounts.get(request.session.get("user_id"))
 
 
+# MLOps 3종 중계: 로그인은 여기서 확인하고, 모델 무결성·승격 판정은 Core가 담당한다.
+from .mlops_proxy import control_origin_allowed, post_model_activation
+
+
+@app.get("/api/v1/ops/kpi")
+def mlops_ops_kpi(request: Request) -> JSONResponse:
+    # 로그인 세션이 없으면 401. 있으면 Core의 운영 지표를 그대로 전달한다.
+    if current_account(request) is None:
+        return JSONResponse({"detail": "sign_in"}, status_code=401, headers=NO_STORE)
+    try:
+        return JSONResponse(core_get("/api/v1/ops/kpi"), headers=NO_STORE)
+    except CoreApiError:
+        # Core 미연결은 502로 알려 프런트엔드가 기준선 모의 폴백을 표시하게 한다.
+        return core_unavailable()
+
+
+@app.get("/api/v1/models")
+def mlops_models(request: Request) -> JSONResponse:
+    # 모델 목록도 로그인한 사용자만 조회한다. 파일 레지스트리를 이 서버에서 직접 수정하지 않는다.
+    if current_account(request) is None:
+        return JSONResponse({"detail": "sign_in"}, status_code=401, headers=NO_STORE)
+    try:
+        # 기존 작업지시 API와 같은 세션 토큰을 전달한다. Core 제어 비밀 토큰과는 다르다.
+        return JSONResponse({**core_get("/api/v1/models"), "workflow_token": request.session.get("workflow_token")}, headers=NO_STORE)
+    except CoreApiError:
+        return core_unavailable()
+
+
+@app.post("/api/v1/models/{version}/activate")
+async def mlops_activate(request: Request, version: str) -> JSONResponse:
+    # 기존 변경 요청과 동일한 로그인·역할·X-Workflow-Token 검증을 재사용한다.
+    if (denied := _log_guard(request)) is not None:
+        return denied
+    # Origin 누락만으로 허용하지 않는다. 같은 출처의 Referer까지 확인하고 프록시 주소도 반영한다.
+    if not control_origin_allowed(request):
+        return JSONResponse({"detail": "invalid_origin"}, status_code=403, headers=NO_STORE)
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,64}", version) or version in {".", ".."}:
+        return JSONResponse({"detail": "invalid_model_version"}, status_code=422, headers=NO_STORE)
+    try:
+        body = await request.body()
+        payload = json.loads(body) if body else {}
+        if not isinstance(payload, dict):
+            raise ValueError("Expected an object")
+    except (ValueError, UnicodeDecodeError):
+        return JSONResponse({"detail": "invalid_json_body"}, status_code=422, headers=NO_STORE)
+    try:
+        return JSONResponse(post_model_activation(f"/api/v1/models/{version}/activate", payload), headers=NO_STORE)
+    except CoreApiRejected as error:
+        # 게이트 거절 등 Core의 4xx 사유를 보존한다. 연결 장애(502)와 구분해야 한다.
+        return JSONResponse({"detail": error.detail}, status_code=error.status_code, headers=NO_STORE)
+    except CoreApiError:
+        return core_unavailable()
+
+
 def fleet_layout(request: Request, role: Role, replay_minutes: int | None = None) -> JSONResponse:
     account = current_account(request)
     if account is None:
