@@ -5,8 +5,8 @@
  *   이 PC의 로컬 시험 API(http://127.0.0.1:8100, wafers-core run_local.bat)일 때만 켜진다 (canWrite).
  *   운영 서버·읽기 전용 중계(8001)·그 밖의 주소에는 쓰기 요청을 보내지 않는다. PUT·DELETE 함수는 없다.
  * - 정비 기록 수정·삭제, 경보 확인, 결재 처리는 계속 예시 모드(브라우저 저장)로 동작한다.
- * - 화면 파일(option-2-split.html)은 이 파일이 없어도 그대로 예시 데이터로 동작한다.
- *   지우는 법: 이 파일 삭제 + option-2-split.html 의 <script src="./api-adapter.js"> 한 줄 삭제.
+ * - 화면 파일(dashboard/index.html)은 이 파일이 없어도 그대로 예시 데이터로 동작한다.
+ *   지우는 법: 이 파일 삭제 + index.html 의 <script src="./js/api-adapter.js"> 한 줄 삭제.
  * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...). 기본값은 이 PC의 읽기 전용 중계.
  * - 끄기: 주소 뒤에 ?api=off 를 붙이면 서버를 부르지 않고 예시 데이터로 연다.
  * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다 (없으면 마지막 시점).
@@ -16,7 +16,7 @@
 
   // ===== 설정 (여기 한 곳만 고친다) =====
   // 브라우저가 메인 서버(http://3.38.6.8:8000)를 직접 부르면 CORS에 막힌다.
-  // 그래서 기본값은 이 PC의 읽기 전용 중계(tools/readonly-proxy, GET만 전달)다. 중계는 start_board.bat 로 켠다.
+  // 그래서 기본값은 이 PC의 읽기 전용 중계(proxy/readonly_proxy.py, GET만 전달)다. 중계는 start_board.bat 로 켠다.
   // 메인 서버를 직접 부르려면 화면 주소 뒤에 ?api_base=http://3.38.6.8:8000 을 붙인다.
   const DEFAULT_API_BASE = 'http://127.0.0.1:8001';
   const HEALTH_TIMEOUT_MS = 4000;   // 서버 살아 있는지 확인 대기 시간
@@ -35,7 +35,7 @@
   const LOCAL_API_PORT = '8100';
   const canWrite = enabled && /^http:\/\/(127\.0\.0\.1|localhost):8100\/?$/.test(API_BASE) && new URL(API_BASE).port === LOCAL_API_PORT;
 
-  // 원래 앱의 부위 이름 → 절면도(v3) 부품 키 (app/web/lab-fleet.js SUBSYSTEM_PART 와 같은 표)
+  // 원래 앱의 부위 이름 → 절면도(v3) 부품 키 (legacy/app/web/assets/lab-fleet.js SUBSYSTEM_PART 와 같은 표)
   const SUBSYSTEM_PART = {
     '진공·가스 계통 변동이상': 'gauge',
     '연속 고부하·소모품/PM 경과': 'source',

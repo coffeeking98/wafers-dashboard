@@ -1,6 +1,6 @@
 # 대시보드 실데이터 연동 인수인계
 
-`lab/team-workspace` 대시보드를 데모 데이터(`demo_fleet.json`)에서 **실제 모델 결과 DB**로 바꾼 작업의 인수인계 문서입니다.
+`legacy/`(옛 `lab/team-workspace`) 대시보드를 데모 데이터(`demo_fleet.json`)에서 **실제 모델 결과 DB**로 바꾼 작업의 인수인계 문서입니다.
 작성: 2026-12-01
 
 ---
@@ -47,7 +47,7 @@ conda run -n wafers python -B db/load/validate.py --source outputs/models --expo
 
 확인: http://localhost:8000/api/fleet/summary
 
-### 2-3. 대시보드 (`wafers-dashboard/lab/team-workspace`)
+### 2-3. 대시보드 (`wafers-dashboard/legacy`, 옛 `lab/team-workspace`)
 ```powershell
 conda run -n wafers pip install -r requirements.txt
 conda run --no-capture-output -n wafers python preview.py               # 이 PC만
@@ -107,7 +107,7 @@ conda run --no-capture-output -n wafers python preview.py --host 0.0.0.0  # 같�
 | `db/sql/003_maintenance_logs.sql`, `api/app/maintenance_logs.py` (신규) | 정비 기록 테이블·API (`GET/POST /api/maintenance-logs`, `PUT/DELETE /api/maintenance-logs/{id}`) |
 | `docs/API_DASHBOARD.md` (신규) | API 명세·결정 사항 |
 
-### wafers-dashboard (`lab/team-workspace/`)
+### wafers-dashboard (`legacy/`, 옛 `lab/team-workspace/`)
 | 파일 | 내용 |
 |---|---|
 | `app/dashboard_server.py` | core API 프록시 (로그인·역할 확인), 작업지시를 메인 DB로, 서버 시작 시 작업지시 동기화 |

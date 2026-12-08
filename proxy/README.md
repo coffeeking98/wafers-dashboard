@@ -12,7 +12,7 @@
 중계가 이미 켜져 있으면 화면만 엽니다.
 
 - 중계만 켜려면 `run_proxy.bat` (또는 이 폴더에서 `python readonly_proxy.py`).
-- 2안은 기본으로 이 중계(`http://127.0.0.1:8001`)를 씁니다 (`BOARD_EX/api-adapter.js` 의 `DEFAULT_API_BASE`).
+- 2안은 기본으로 이 중계(`http://127.0.0.1:8001`)를 씁니다 (`dashboard/js/api-adapter.js` 의 `DEFAULT_API_BASE`).
 - 중계가 꺼져 있으면 화면 위에 "중계(start_board.bat 또는 run_proxy.bat)를 먼저 실행하세요"가 뜹니다.
 
 옵션: `python readonly_proxy.py --port 8001 --upstream http://3.38.6.8:8000`

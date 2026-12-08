@@ -17,7 +17,7 @@ if errorlevel 1 (
 
 REM 2) 로그인 화면 주소에 ?api_base= 를 붙여 연다.
 REM    기본 브라우저로 여는 방식(start "" 파일)은 파일 주소의 ?... 를 버리므로 브라우저를 직접 지정한다.
-for %%I in ("%~dp0..\..\BOARD_EX\option-2-login.html") do set PAGE=%%~fI
+for %%I in ("%~dp0..\dashboard\login.html") do set PAGE=%%~fI
 set PAGE=%PAGE:\=/%
 set URL=file:///%PAGE%?api_base=%API%
 where msedge >nul 2>nul && (start "" msedge "%URL%" & goto :opened)

@@ -78,7 +78,7 @@ Edge / Chrome
 ### 데이터 모드
 
 - 기본 `WAFERS_DATA_SOURCE=core`에서 대시보드는 Core API를 이용한다. API 응답 `mode: live`는 현재 Core 연결 모드를 뜻한다. 배치도와 위험도 그래프는 로컬 DB에 백필한 테스트 구간의 예측·경보를 조회한다. 센서 수집에서 실시간 추론·경보 발령까지의 통합 운영 검증은 별도 과제다.
-- `WAFERS_DATA_SOURCE=demo`에서 배치도와 상태 요약은 `demo_fleet.json`, 작업지시와 이력은 로컬 SQLite를 사용한다. SQLite 기본 경로는 `lab/team-workspace/.local/work-orders.sqlite3`이다.
+- `WAFERS_DATA_SOURCE=demo`에서 배치도와 상태 요약은 `demo_fleet.json`, 작업지시와 이력은 로컬 SQLite를 사용한다. SQLite 기본 경로는 `legacy/.local/work-orders.sqlite3`이다.
 - 정비 기록과 일부 상세 조회 경로는 데모 모드에서도 Core API를 호출한다. Core가 연결되지 않았을 때는 해당 기능이 제한될 수 있다.
 
 ## 3. 현행 CRUD 매트릭스
@@ -291,15 +291,15 @@ Edge / Chrome
 
 대시보드 저장소
 
-- [대시보드 서버 및 권한 검사](../app/dashboard_server.py)
-- [Core API 호출과 오류 처리](../src/core_client.py)
-- [공통 설비 화면](../app/web/dashboard.html)
-- [장비 배치도·경보 상세·재생 연동](../app/web/assets/dashboard.js)
-- [장비별 테스트 경과시간 재생](../app/web/assets/replay.js)
-- [로그인 화면 DB 연결 상태 갱신](../app/web/assets/login.js)
-- [정비 기록 화면 CRUD](../app/web/assets/maintenance-log.js)
-- [정비 업무 화면 및 결재 동작](../app/web/assets/workspace.js)
-- [데모 작업지시 SQLite 구현](../app/demo_work_orders.py)
+- [대시보드 서버 및 권한 검사](../legacy/app/dashboard_server.py)
+- [Core API 호출과 오류 처리](../legacy/src/core_client.py)
+- [공통 설비 화면](../legacy/app/web/dashboard.html)
+- [장비 배치도·경보 상세·재생 연동](../legacy/app/web/assets/dashboard.js)
+- [장비별 테스트 경과시간 재생](../legacy/app/web/assets/replay.js)
+- [로그인 화면 DB 연결 상태 갱신](../legacy/app/web/assets/login.js)
+- [정비 기록 화면 CRUD](../legacy/app/web/assets/maintenance-log.js)
+- [정비 업무 화면 및 결재 동작](../legacy/app/web/assets/workspace.js)
+- [데모 작업지시 SQLite 구현](../legacy/app/demo_work_orders.py)
 - [실데이터 연동 인수인계](HANDOVER.md)
 
 Core 저장소 `C:/DashBoard/wafers-core-live-data`
