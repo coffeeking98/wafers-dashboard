@@ -1,0 +1,60 @@
+// 모듈 하나를 골랐을 때 오른쪽 영역 전체를 맞춰 그린다 (각 카드 그리기 함수를 차례로 부름).
+// 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
+'use strict';
+
+function showModule(module, announce = true) {
+  const moduleChanged = selected?.id !== module?.id;
+  clearMarker(false);
+  selected = module;
+  window.wafersApi?.onSelect?.(module);   // 서버 연결 층: 이 모듈의 현재 시점 추이가 없으면 받아 온다 (없으면 무시)
+  if (moduleChanged) {
+    setHistoryFormOpen(false);
+    historyFilter = 'all';
+  }
+  historyAdd.disabled = !selected;
+  moduleButtons.forEach((button, id) => button.setAttribute('aria-pressed', String(id === module?.id)));
+  const heading = byId('trend-module');
+  heading.replaceChildren();
+  if (module) {
+    heading.append(element('span', 'module-id mono', module.id), element('span', `status-tag status-${module.status}`, statusLabels[module.status]));
+    if (module.action) heading.append(element('span', 'trend-context', module.action));
+    // 대기 = 서버 hold: 30분 이상 비가동이라 위험도 판단을 보류한 상태
+    else if (module.status === 'idle') heading.append(element('span', 'trend-context', window.wafersApi?.state?.mode === 'server' ? '30분 이상 비가동 · 위험도 판단 보류' : '비가동 · 위험도 판단 보류'));
+  }
+
+  const alarm = module?.alarm;
+  const alarmTime = byId('trend-alarm-time');
+  alarmTime.dateTime = alarm?.firedAt ?? '';
+  alarmTime.textContent = alarm ? kstTime.format(Date.parse(alarm.firedAt)) : '';
+  byId('trend-alarm-risk').textContent = alarm ? riskText(alarm.six) : '';
+  byId('trend-alarm').hidden = !alarm;
+  renderAlarmAck(alarm);
+
+  const hasSix = updateReading('six', module?.six);
+  const hasDay = updateReading('day', module?.day);
+  const chartTrends = module ? getChartTrends(module) : [];
+  const hasRisk = hasSix || hasDay || chartTrends.length > 0;   // 현재값이 없어도 추이가 있으면 차트를 그림
+  renderAlarmState(module);
+  trendTitleTools.hidden = !hasRisk;
+  const emptyMessage = module ? '예측 데이터 없음' : '표시할 모듈이 없습니다.';
+  const summary = hasRisk ? [
+    `${module.id} 최근 24시간 냉각 고장 위험 추이.`,
+    `향후 6시간 위험도 ${hasSix ? riskText(module.six) : '데이터 없음'}, 향후 24시간 위험도 ${hasDay ? riskText(module.day) : '데이터 없음'}.`,
+    hasSix ? `6시간 기준 ${riskText(demo.limits.six)}.` : '',
+    hasDay ? `24시간 기준 ${riskText(demo.limits.day)}.` : ''
+  ].filter(Boolean).join(' ') : module ? `${module.id} ${emptyMessage}` : emptyMessage;
+  canvas.hidden = !hasRisk;
+  alarmTrigger.disabled = !canMarkTime(alarm?.firedAt);
+  canvas.setAttribute('aria-label', summary);
+  byId('chart-empty').hidden = hasRisk;
+  byId('chart-empty').textContent = emptyMessage;
+  byId('chart-caption').hidden = !hasRisk;
+  byId('limit-six').hidden = !chartTrends.some(trend => trend.horizon === 'six');
+  byId('limit-day').hidden = !chartTrends.some(trend => trend.horizon === 'day');
+  if (!hasRisk) setChartTableOpen(false);
+  else if (!chartTable.hidden) renderChartTable();
+  renderRiskBrief(module);
+  renderHistory();
+  drawChart();
+  if (announce) byId('announcement').textContent = summary;
+}
