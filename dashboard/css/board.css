@@ -1,0 +1,54 @@
+/* 좌우 배치, 설비 상태판, 위험도 변화·권장 조치 카드 (원래 index.html <style> 에서 순서 그대로 옮김) */
+
+/* 왼쪽 설비 상태판과 오른쪽 상세 영역 */
+.dashboard-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: start; gap: clamp(14px, 1.6vw, 24px); margin-block: 16px 36px; }
+.dashboard-grid.is-filtered { grid-template-columns: clamp(190px, 24%, 280px) minmax(0, 1fr); }
+.equipment-stack, .detail-stack { display: grid; min-width: 0; gap: 14px; }
+.equipment, .next-action, .trend, .history { min-width: 0; padding: clamp(14px, 1.65vw, 24px); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+.section-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
+.section-heading h2, .trend-heading h2 { font-size: clamp(20px, 1.8vw, 26px); letter-spacing: -.052em; line-height: 1.25; }
+.section-note { color: var(--muted); font-size: 12px; }
+.equipment .section-heading { display: grid; gap: 5px; }
+.equipment-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 7px; margin-top: 15px; }
+.equipment-empty { display: grid; place-items: center; min-height: 68px; margin-top: 12px; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); text-align: center; }
+.equipment-column { min-width: 0; display: grid; align-content: start; gap: 4px; }
+.equipment-name { color: var(--faint); padding-inline: 2px; font-size: 15px; white-space: nowrap; }
+.equipment-name b { color: var(--muted); }
+.module { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 46px; align-items: flex-start; justify-content: center; padding: 5px clamp(6px, .85vw, 11px); border: 1px solid var(--tile-border); border-radius: 3px; color: var(--signal); background: var(--tile); text-align: left; line-height: 1.3; cursor: pointer; white-space: nowrap; }
+.module b { color: var(--text); font-size: 14px; }
+.module span { font-size: 12px; font-weight: 700; }
+.module.status-idle { border-style: dashed; }
+.module:is(.status-priority, .status-watch)::before { position: absolute; inset-block: 7px; inset-inline-start: -1px; width: 2px; background: var(--signal); content: ""; }
+.module:hover { border-color: var(--signal); }
+.module[aria-pressed="true"] { border-color: var(--text); border-style: solid; box-shadow: inset 0 0 0 1px var(--text); }
+.module[aria-pressed="true"]::before { background: var(--text); }
+.is-filtered .equipment-grid { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.is-filtered .equipment-column { display: flex; align-items: center; gap: 6px; }
+.is-filtered .equipment-name { flex: 0 0 46px; font-size: 13px; }
+.is-filtered .module { flex: 1 1 0; flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; justify-content: space-between; gap: 1px 4px; min-height: 44px; padding-inline: clamp(6px, .7vw, 10px); }
+
+.next-action .section-heading h2 { font-size: 18px; }
+.next-action-module { color: var(--muted); font-size: 13px; }
+.next-action-empty { margin-top: 12px; color: var(--muted); font-size: 13px; word-break: keep-all; }
+/* 위험도 변화 · 권장 조치 (예전 다음 조치 카드 자리). 증가 빨강 ▲ · 감소 초록 ▼ 는 근거 창의 위험 증가·감소 색과 같다 */
+.risk-brief-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px 14px; margin-top: 13px; }
+.risk-brief-summary > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.risk-brief-label { color: var(--muted); font-size: 12px; }
+.risk-brief-value { color: var(--six); font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; line-height: 1.05; }
+.risk-brief-change { display: inline-flex; align-items: center; justify-self: start; gap: 5px; padding: 2px 9px 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; }
+.risk-brief-change.is-up { border-color: #ff4d6a; color: #ff8193; background: rgba(255, 77, 106, .16); }
+.risk-brief-change.is-down { border-color: #2fd68c; color: #5ff0ac; background: rgba(47, 214, 140, .14); }
+.risk-brief-change .effect-arrow { font-size: 10px; line-height: 1; }
+.risk-brief-base { color: var(--muted); font-size: 12px; }
+.risk-brief-alarm-text { font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+.risk-brief-alarm-text strong { color: #ff8193; }
+.risk-brief-alarm-text .muted { color: var(--muted); font-size: 13px; }
+.risk-brief-advice { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
+.risk-brief-advice h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0; font-size: 15px; }
+.risk-brief-list { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: advice; }
+.risk-brief-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; padding: 7px 10px; border-left: 3px solid #ff4d6a; border-radius: 3px; background: linear-gradient(90deg, rgba(255, 77, 106, .10), var(--plot, var(--page)) 45%); counter-increment: advice; }
+.risk-brief-list li::before { color: var(--muted); font-family: var(--mono); font-size: 12px; content: counter(advice); }
+.risk-brief-list strong { font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+.risk-brief-list .share { color: #ff8193; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.risk-brief-list p { grid-column: 2 / -1; color: var(--muted); font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
+.risk-brief-empty { margin-top: 8px; }

@@ -1,0 +1,137 @@
+/* 기본 색·글꼴, 헤더(계정·데이터 상태·모델 버튼), 모델 정보 창, 제목줄·상태 필터 (원래 index.html <style> 에서 순서 그대로 옮김) */
+
+:root {
+  color-scheme: dark;
+  --page: #141714;
+  --surface: #191d19;
+  --plot: #161a17;
+  --text: #f4f1e7;
+  --muted: #aab2a5;
+  --faint: #869283;
+  --line: #343e34;
+  --grid: #2a342b;
+  --six: #d7f68a;
+  --day: #9fc8fc;
+  --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+  --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --gutter: clamp(16px, 4vw, 65px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: 80px; }
+html:has(.evidence-drawer[open], .chart-dialog[open]) { overflow: hidden; }
+html:has(.evidence-drawer[open], .chart-dialog[open]) body { padding-inline-end: var(--modal-scrollbar, 0px); }
+body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 var(--sans); }
+h1, h2, p, ul, dl, dd { margin: 0; }
+ul { list-style: none; padding: 0; }
+a, button { color: inherit; }
+button { font: inherit; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--six); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip-link { position: fixed; z-index: 2; top: 12px; left: 12px; padding: 9px 13px; color: var(--page); background: var(--six); }
+.skip-link:not(:focus) { clip-path: inset(50%); }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.wrap { width: min(100%, 1920px); padding-inline: var(--gutter); margin-inline: auto; }
+.status-attention, .status-total { --signal: var(--text); }
+.status-work { --signal: var(--six); }
+.status-normal { --tile: #15382c; --tile-border: #5a9876; --signal: #aaf5c9; }
+.status-watch { --tile: #503513; --tile-border: #c48a40; --signal: #ffdb92; }
+.status-priority { --tile: #5b222d; --tile-border: #e57585; --signal: #ffc4cc; }
+.status-idle { --tile: #282c37; --tile-border: #818999; --signal: #cad4e3; }
+.signal { color: var(--signal); }
+
+.topbar {position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); background: #111411;}
+.topbar-inner { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 10px 30px; }
+.brand { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; text-decoration: none; }
+.brand-mark { position: relative; width: 26px; height: 26px; border: 1px solid var(--six); border-radius: 50%; color: var(--six); }
+.brand-mark::before { content: ""; position: absolute; inset: 4px; border: 1px solid; border-radius: 50%; opacity: .55; }
+.brand-mark::after { content: ""; position: absolute; left: 11px; top: -2px; width: 2px; height: 28px; background: currentColor; transform: rotate(42deg); }
+.brand-name { font: 700 17px/1 var(--mono); letter-spacing: .11em; }
+.header-data-status { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px 7px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.header-status-source { padding: 1px 6px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); font-size: 12px; }
+/* 모델 정보 (ERD models): 헤더 버튼 + 대화상자 */
+.header-model-button { min-height: 32px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.header-model-button:hover { background: var(--surface); }
+/* 예시 로그인 계정과 로그아웃 */
+.topbar-inner { flex-wrap: wrap; }
+.header-account { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.header-account-role { color: var(--text); font-weight: 700; }
+.logout-button { min-height: 32px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.logout-button:hover { background: var(--surface); }
+.logout-button:focus-visible { outline: 2px solid var(--day); outline-offset: 2px; }
+.header-left { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 22px; min-width: 0; }
+.header-account { padding-left: 18px; border-left: 1px solid var(--line); }
+.header-account > span { overflow: hidden; text-overflow: ellipsis; }
+/* [좁은 화면] 헤더 상태 줄을 한 줄로: 모델 버전과 구분점은 숨김 (모델 버튼을 누르면 창에서 보임) */
+@media (max-width: 580px) { #header-model-version, .header-data-status > [aria-hidden="true"] { display: none; } .header-data-status { justify-content: flex-start; } }
+@media (max-width: 580px) { .header-account { padding-left: 12px; gap: 6px; font-size: 12px; } .header-left { gap: 6px 12px; } }
+.chart-dialog.model-dialog { width: min(720px, calc(100% - 16px)); }
+.model-dialog-body { display: grid; gap: 18px; margin-top: 14px; }
+.model-section h3 { margin-bottom: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.model-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; font-size: 14px; }
+.model-facts dt { color: var(--muted); }
+.model-facts dd { margin: 0; color: var(--text); }
+.model-rules { width: 100%; border-collapse: collapse; font-size: 14px; word-break: keep-all; }
+.model-rules th, .model-rules td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.model-rules thead th { color: var(--muted); font-size: 12px; font-weight: 500; }
+/* 발표 자료 값이 길어져 값 칸도 줄바꿈하고, 세 칸 폭을 고정한다 */
+.model-rules { table-layout: fixed; }
+.model-rules th:first-child { width: 22%; }
+.model-rules thead th:nth-child(2) { width: 46%; }
+.model-rules td { overflow-wrap: anywhere; }
+.model-rules td.mono { white-space: normal; font-size: 13px; }
+.model-facts dd { min-width: 0; overflow-wrap: anywhere; }
+.model-perf-meta { overflow-wrap: anywhere; }
+@media (max-width: 580px) {
+  .model-facts { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .model-facts dd { margin-bottom: 6px; }
+  .model-rules th:first-child { width: 28%; }
+  .model-rules thead th:nth-child(2) { width: 72%; }
+  .model-rules :is(th, td):nth-child(3) { display: none; }   /* 좁은 화면: '화면에서 쓰는 곳' 칸 숨김 */
+  .model-perf thead th:first-child { width: 46%; }
+  .model-perf :is(th, td):nth-child(3) { display: none; }   /* 좁은 화면: 근거 칸 숨김 */
+}
+.model-active { display: inline-flex; align-items: center; gap: 6px; }
+.model-active::before { width: 7px; height: 7px; border-radius: 50%; background: var(--six); content: ""; }
+.model-footnote { color: var(--muted); font-size: 12px; }
+/* 모델 성능 (ERD evaluation_metrics): 지표 × 예측 구간 표, 값 + 95% 범위 막대 */
+.model-perf-meta { margin-top: 8px; color: var(--muted); font-size: 12px; }
+.model-perf-lead { margin-bottom: 10px; font-size: 14px; word-break: keep-all; }
+.model-perf-lead strong { color: var(--six); }
+.model-perf { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: fixed; }
+.model-perf :is(th, td) { padding: 8px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.model-perf thead th { color: var(--muted); font-size: 12px; font-weight: 500; }
+.model-perf thead th:first-child { width: 34%; }
+.model-perf tbody th { font-weight: 600; word-break: keep-all; }
+.model-perf tbody th small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.perf-value { font-family: var(--mono); font-size: 16px; font-weight: 700; }
+.perf-basis { color: var(--muted); font-size: 12px; }
+.perf-bar { position: relative; height: 6px; margin-top: 5px; border-radius: 3px; background: var(--grid); }
+.perf-bar span { position: absolute; inset-block: 0; border-radius: 3px; background: var(--series); opacity: .45; }
+.perf-bar i { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--series); }
+.evidence-model-facts { margin-top: 8px; grid-template-columns: max-content 1fr; font-size: 13px; }
+
+.masthead { display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; padding-block: 24px 8px; }
+.masthead-title, .masthead-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 13px; }
+.masthead-title { column-gap: 20px; }
+h1 { font-size: clamp(28px, 2.7vw, 38px); font-weight: 800; line-height: 1.16; letter-spacing: -.075em; }
+.filter-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); background: var(--surface); cursor: pointer; }
+.filter-toggle:hover, .filter-toggle[aria-expanded="true"] { border-color: var(--faint); }
+.filter-chevron { width: 7px; height: 7px; margin: -4px 2px 0 0; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(45deg); }
+.filter-toggle[aria-expanded="true"] .filter-chevron { margin-top: 4px; transform: rotate(225deg); }
+.priority-count { display: inline-flex; align-items: center; gap: 6px; color: var(--signal); white-space: nowrap; }
+.priority-count::before { width: 5px; height: 5px; background: currentColor; content: ""; }
+.snapshot { display: flex; flex-wrap: wrap; gap: 3px 13px; align-items: center; color: var(--muted); padding-bottom: 4px; font-size: 12px; }
+
+.summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 8px; border-block: 1px solid var(--line); background: var(--surface); }
+.summary li + li { border-inline-start: 1px solid var(--line); }
+.summary button { display: flex; position: relative; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; gap: 5px; padding: 7px clamp(9px, 1.2vw, 19px); border: 0; background: var(--tile, transparent); cursor: pointer; }
+.summary button:is(:hover, [aria-pressed="true"]) { background: var(--tile, #232b22); }
+.summary button:hover { box-shadow: inset 0 0 0 1px var(--tile-border, var(--signal)); }
+.summary button[aria-pressed="true"]::after { position: absolute; inset: auto 0 -1px; height: 2px; background: var(--signal); content: ""; }
+.summary button:focus-visible, .module:focus-visible, .record-button:focus-visible { outline-offset: -3px; }
+.stat-title { display: flex; align-items: center; gap: 7px; color: var(--signal); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.stat-title::before { width: 5px; height: 5px; flex: none; background: var(--signal); content: ""; }
+.stat-value { color: var(--signal); font-size: clamp(23px, 2.5vw, 34px); font-weight: 700; line-height: 1; }
+.stat-unit { margin-inline-start: 2px; font-family: var(--sans); font-size: .53em; }
