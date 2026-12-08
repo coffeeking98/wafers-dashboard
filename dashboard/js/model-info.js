@@ -66,17 +66,17 @@ function renderModelInfo() {
     ['모델 구성', model.structure],
     ['확률 결합', model.blending],
     ['모델 크기', model.footprint],
-    ['예측 간격', `${model.stepMinutes}분마다 향후 6시간·24시간 위험도 계산`]
+    ['예측 간격', `${model.stepMinutes}분마다 향후 3시간·12시간 위험도 계산`]
   ]);
   // 경보 판정 규칙: 값과 함께 화면의 어느 표시에 쓰이는지 적는다.
   const rules = [
-    ['6시간 경보 기준', `${riskText(demo.limits.six)} (${model.thresholdExact.six})`, '그래프 6시간 기준선, 우선 점검 판정 · 보정 구간 55~70%에서 결정'],
-    ['24시간 경보 기준', `${riskText(demo.limits.day)} (${model.thresholdExact.day})`, '그래프 24시간 기준선, 관찰 판정 · 보정 구간 55~70%에서 결정'],
-    ['헛경보 예산', model.falseAlarmBudget, '기준값을 정할 때 맞춘 목표'],
+    ['3시간 경보 기준', `${riskText(demo.limits.six)} (${model.thresholdExact.six})`, '그래프 3시간 기준선, 우선 점검 판정 · 보정 구간 55~70%에서 결정'],
+    ['12시간 경보 기준', `${riskText(demo.limits.day)} (${model.thresholdExact.day})`, '그래프 12시간 기준선, 관찰 판정 · 보정 구간 55~70%에서 결정'],
+    ['오경보 예산', model.falseAlarmBudget, '기준값을 정할 때 맞춘 목표'],
     ['연속 판정', `${model.debounceSteps}회 (${model.debounceSteps * model.stepMinutes}분)`, '위험도 아래 기준 초과 n/2회'],
     ['판단 대상', model.freshness, '오래된 장비는 대기(판단 보류)로 표시'],
     ['경보 유지', `발령 후 ${model.cooldownHours}시간 재알림 억제`, '위험도 아래 경보 유지 시각'],
-    ['24시간 → 6시간 승격', model.p1Escalation ? '사용 (24시간 경보 중 6시간 긴급 승격)' : '사용 안 함', '경보 상세의 승격 표시'],
+    ['12시간 → 3시간 승격', model.p1Escalation ? '사용 (12시간 경보 중 3시간 긴급 승격)' : '사용 안 함', '경보 상세의 승격 표시'],
     ['고압 재가동 규칙', model.pressureRules.join(' · '), '경보 줄 아래 규칙 관찰 표시']
   ];
   byId('model-rules').replaceChildren(...rules.map(([name, value, use]) => {

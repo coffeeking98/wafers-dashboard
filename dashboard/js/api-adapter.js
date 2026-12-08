@@ -28,7 +28,7 @@
   const DEFAULT_API_BASE = servedByDeploy ? location.origin : LOCAL_PROXY_BASE;
   const HEALTH_TIMEOUT_MS = 4000;   // 서버 살아 있는지 확인 대기 시간
   const REQUEST_TIMEOUT_MS = 8000;  // 그 밖의 조회 대기 시간
-  const TREND_HOURS = 24;           // 추이 그래프 구간 (화면은 최근 24시간)
+  const TREND_HOURS = 12;           // 추이 그래프 구간 (화면은 최근 12시간)
   const TREND_STEP_MINUTES = 10;    // 모델 예측 간격(10분)으로 받아 연속 초과 횟수를 세고, 그래프에는 1시간 간격만 쓴다
 
   const params = new URLSearchParams(location.search);
@@ -85,8 +85,8 @@
   // 경보 등급(P1_new 등) → 화면 제목과 예측 구간
   function tierInfo(tier) {
     const text = String(tier ?? '');
-    if (text.startsWith('P2')) return { horizon: 'day', title: '24시간 위험 경보 발령' };
-    return { horizon: 'six', title: '6시간 위험 경보 발령' };   // P1 또는 알 수 없으면 6시간으로
+    if (text.startsWith('P2')) return { horizon: 'day', title: '12시간 위험 경보 발령' };
+    return { horizon: 'six', title: '3시간 위험 경보 발령' };   // P1 또는 알 수 없으면 3시간으로
   }
 
   // /api/tools 의 장비 1대 → 2안 모듈 모양 { id, status, six, day, alarm, alarmState, ... }
@@ -94,8 +94,8 @@
     const module = {
       id: tool.tool_id,
       status: STATUS_MAP[tool.status] ?? 'idle',          // 모르는 상태값은 대기로
-      six: toPercent(tool.p1_prob),                         // 6시간 위험도 (%)
-      day: toPercent(tool.p2_prob),                         // 24시간 위험도 (%)
+      six: toPercent(tool.p1_prob),                         // 3시간 위험도 (%)
+      day: toPercent(tool.p2_prob),                         // 12시간 위험도 (%)
       history: [],
       apiRaw: tool                                          // 원본 응답 (확인용)
     };
@@ -109,7 +109,7 @@
         title: info.title,
         tier: active.alarm_tier
       };
-      // 경보 유지 종료 시각: P1 → 6시간 줄, P2 → 24시간 줄
+      // 경보 유지 종료 시각: P1 → 3시간 줄, P2 → 12시간 줄
       module.alarmState = info.horizon === 'six'
         ? { p1ActiveUntil: toKst(active.active_until) }
         : { p2ActiveUntil: toKst(active.active_until) };

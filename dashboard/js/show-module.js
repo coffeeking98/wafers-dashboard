@@ -38,10 +38,10 @@ function showModule(module, announce = true) {
   trendTitleTools.hidden = !hasRisk;
   const emptyMessage = module ? '예측 데이터 없음' : '표시할 모듈이 없습니다.';
   const summary = hasRisk ? [
-    `${module.id} 최근 24시간 냉각 고장 위험 추이.`,
-    `향후 6시간 위험도 ${hasSix ? riskText(module.six) : '데이터 없음'}, 향후 24시간 위험도 ${hasDay ? riskText(module.day) : '데이터 없음'}.`,
-    hasSix ? `6시간 기준 ${riskText(demo.limits.six)}.` : '',
-    hasDay ? `24시간 기준 ${riskText(demo.limits.day)}.` : ''
+    `${module.id} 최근 12시간 냉각 고장 위험 추이.`,
+    `향후 3시간 위험도 ${hasSix ? riskText(module.six) : '데이터 없음'}, 향후 12시간 위험도 ${hasDay ? riskText(module.day) : '데이터 없음'}.`,
+    hasSix ? `3시간 기준 ${riskText(demo.limits.six)}.` : '',
+    hasDay ? `12시간 기준 ${riskText(demo.limits.day)}.` : ''
   ].filter(Boolean).join(' ') : module ? `${module.id} ${emptyMessage}` : emptyMessage;
   canvas.hidden = !hasRisk;
   alarmTrigger.disabled = !canMarkTime(alarm?.firedAt);

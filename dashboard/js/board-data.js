@@ -7,38 +7,38 @@ const alarm03M02 = { id: 30302, firedAt: '2026-12-03T02:00:00+09:00', six: 44.7,
 // 예시 사용자 (ERD users.name). 실제 화면에서는 로그인 세션의 사용자 이름을 쓴다.
 const demoUsers = { operations: '운영 책임자', maintenance: '설비 책임자' };
 // 모델 성능 (ERD evaluation_metrics). 서버 API에 없어서 발표 자료(최종 모델) 값을 고정으로 넣는다.
-// 발표에는 6시간·24시간을 나눈 시험 값과 신뢰구간이 없어 통합 값 하나만 보여준다. (예전 예시 값은 로컬 백업 team-workspace/BOARD_EX/_backup/option-2-split.before-ppt-20261207.html)
+// 발표에는 3시간·12시간을 나눈 시험 값과 신뢰구간이 없어 통합 값 하나만 보여준다. (예전 예시 값은 로컬 백업 team-workspace/BOARD_EX/_backup/option-2-split.before-ppt-20261207.html)
 const demoMetrics = {
   evalSuite: '시험 구간 70~100% · 20대 · 약 4.5개월',
-  counting: '관측 고장 175건 · 사건·출동 단위 집계',
+  counting: '관측 고장 171건 · 사건·출동 단위 집계',
   source: '발표 자료 기준 · 같은 시험 구간을 모델 비교에도 쓴 관찰값이며 신뢰구간은 없습니다'
 };
 // 지표 표시 정의: [키, 이름, 쉬운 설명, 형식, 값, 근거]. rate 는 0~1 비율 (화면에서 % 표시 + 막대)
 const metricDefs = [
-  ['recall', '고장 포착률', '관측된 냉각 고장 중 미리 경보한 비율', 'rate', 0.703, '123 / 175건'],
-  ['precision', '출동 적중률', '경보 출동 중 실제 고장으로 이어진 비율', 'rate', 0.443, '191 / 431건'],
-  ['falseAlarm', '헛경보', '장비 1대가 한 주에 받는 헛경보 수', 'perWeek', 1.07, '목표 주 1.5회 이하'],
-  ['leadHours', '선행 시간', '경보부터 고장까지 걸린 시간 (중앙값)', 'hours', 11.75, ''],
-  ['f2', 'F2 점수', '포착률에 무게를 둔 종합 점수 (0~1)', 'score', 0.629, '무작위 0.099 · 기존 연구 LSTM 0.374']
+  ['recall', '고장 포착률', '관측된 냉각 고장 중 미리 경보한 비율', 'rate', 0.731, '125 / 171건'],
+  ['precision', '출동 적중률', '경보 출동 중 실제 고장으로 이어진 비율', 'rate', 0.293, '165 / 564건'],
+  ['falseAlarm', '오경보', '장비 1대가 한 주에 받는 오경보 수', 'perWeek', 1.68, '목표 주 2.0회 이하'],
+  ['leadHours', '선행 시간', '경보부터 고장까지 걸린 시간 (중앙값)', 'hours', 5.65, ''],
+  ['f2', 'F2 점수', '포착률에 무게를 둔 종합 점수 (0~1)', 'score', 0.562, 'R=20 비용절감 61.4% · F3 0.636']
 ];
 
 const demo = {
   snapshot: '2026-12-03T09:00:00+09:00',
   defaultModule: '03M02',
-  limits: { six: 18, day: 27.4 },
+  limits: { six: 8.1, day: 12.8 },
   // 경보 판정 설정 (ERD models.debounce_steps, cooldown_hours)
   // 활성 모델 (ERD models). 기준값 thr_p1·thr_p2는 위 limits와 같은 값이다.
   // 아래 구성·규칙 값은 발표 자료(최종 모델) 기준. 배포 시각·설정 식별값은 발표에 없어 뺐다.
   model: {
     version: 'd0_unweighted_v1.0', name: '냉각 손실 조기경보', isActive: true,
     debounceSteps: 2, cooldownHours: 12, p1Escalation: true, stepMinutes: 10,
-    structure: 'LightGBM·XGBoost·CatBoost × 확장창 3폴드 = 경보당 9모델 (6시간·24시간 합계 18모델)',
+    structure: 'LightGBM·XGBoost·CatBoost × 확장창 3폴드 = 경보당 9모델 (3시간·12시간 합계 18모델)',
     blending: '폴드 가중 0.25·0.35·0.40 평균 → 3종 로짓 가중 결합 (스태킹 아님)',
     footprint: '18모델 합계 1.4MB · 서버 시작 때 한 번 읽음',
-    thresholdExact: { six: '0.180233', day: '0.273669' },
-    falseAlarmBudget: '6시간 주 0.8회 · 24시간 주 1.5회 (장비당)',
+    thresholdExact: { six: '0.081336', day: '0.127950' },
+    falseAlarmBudget: '3시간 주 1.07회 · 12시간 주 2.0회 (장비당)',
     freshness: '최근 30분 이내 기록이 있을 때만 판단',
-    operatingPoint: '재현율 우선 (F2) · 헛경보 예산 안에서 미탐 최소화',
+    operatingPoint: '재현율 우선 (R=20 · F3 기준) · 오경보 예산 안에서 미탐 최소화',
     training: '무가중 학습 · 조기 종료',
     featureGroups: '고장 이력 8 · 센서·정비 10',
     dataSplit: '학습 0~40% · 튜닝 40~55% · 보정 55~70% · 시험 70~100% (경계 72시간 버퍼)',
@@ -70,7 +70,7 @@ const demo = {
       hourlyDay: [23.4, 24.8, 26.7, 25.9, 28.7, 30.9, 33.2, 34.4, 35.8, 38.1, 37.3, 40.4, 43.7, 44.9, 47.1, 47.6, 50.5, 52.3, 54.7, 53.6, 56.3, 56.8, 59.4, 58.8, 60.1],
       history: [
         ['2026-12-03T08:42:00+09:00', '현장 점검 배정', '헬륨 유량 센서와 밸브 개도 확인 요청', null, { operator: '설비 책임자', status: 'progress', alarmId: alarm03M02.id }],
-        [alarm03M02.firedAt, alarm03M02.title, `발령 당시 6시간 위험도 ${riskText(alarm03M02.six)}`, alarm03M02, { operator: '시스템', kind: 'alarm', alarmId: alarm03M02.id }],
+        [alarm03M02.firedAt, alarm03M02.title, `발령 당시 3시간 위험도 ${riskText(alarm03M02.six)}`, alarm03M02, { operator: '시스템', kind: 'alarm', alarmId: alarm03M02.id }],
         ['2026-12-02T16:30:00+09:00', '정기 점검 완료', '냉각수 공급 압력과 필터 상태 확인', null, { operator: '설비 책임자', status: 'done' }]
       ]
     },
@@ -116,7 +116,7 @@ const demoFactors = {
       ['down', '냉각압력 정비기준 드리프트', '냉각 압력은 정비 기준 안에 머문 상황을 가정했습니다.']
     ],
     day: [
-      ['up', '냉각유량 6h 변동성', '최근 하루 동안 유량 변동이 여러 차례 나타난 상황을 가정했습니다.', 'flow'],
+      ['up', '냉각유량 6h 변동성', '최근 12시간 동안 유량 변동이 여러 차례 나타난 상황을 가정했습니다.', 'flow'],
       ['up', '최근 7일 고장 횟수', '최근 일주일 안에 냉각 고장이 되풀이된 상황을 반영했습니다.'],
       ['down', '냉각압력 정비기준 드리프트', '냉각 압력은 정비 기준 안에 머문 상황을 가정했습니다.']
     ]
@@ -137,17 +137,17 @@ const demoFactors = {
       ['down', '냉각유량 6h 변동성', '직전 구간의 냉각 유량이 안정적인 상황을 가정했습니다.']
     ],
     day: [
-      ['up', '웨이퍼 회전각 6h 변동성', '하루 동안 회전각 변동이 되풀이된 상황을 가정했습니다.', 'holder'],
+      ['up', '웨이퍼 회전각 6h 변동성', '최근 12시간 동안 회전각 변동이 되풀이된 상황을 가정했습니다.', 'holder'],
       ['down', '냉각압력 정비기준 드리프트', '관찰 기간 동안 냉각 압력이 정비 기준 안에 머문 상황을 가정했습니다.']
     ]
   },
   normal: {
     six: [['down', '최근 냉각 신호 안정', '짧은 관측 구간의 유량과 압력이 안정적인 상황을 가정했습니다.']],
-    day: [['down', '이상 징후 반복 빈도 낮음', '최근 하루 동안 냉각 신호의 반복적인 이상이 적은 상황을 가정했습니다.']]
+    day: [['down', '이상 징후 반복 빈도 낮음', '최근 12시간 동안 냉각 신호의 반복적인 이상이 적은 상황을 가정했습니다.']]
   }
 };
 
-const horizonLabels = { six: '향후 6시간', day: '향후 24시간' };
+const horizonLabels = { six: '향후 3시간', day: '향후 12시간' };
 const statusLabels = { attention: '확인 대상', work: '미완료 작업', total: '전체', normal: '정상', watch: '관찰', priority: '우선', idle: '대기' };
 // 작업지시 상태 (예시). 상태를 바꾸던 다음 조치 카드는 legacy/removed-cards 에 보관했다.
 // '미완료 작업' 필터를 위해, 예전에 그 카드에서 바꿔 브라우저에 남은 상태만 읽어 반영한다.

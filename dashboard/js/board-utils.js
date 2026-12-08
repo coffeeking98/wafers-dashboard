@@ -34,6 +34,7 @@ function actorName() {
 const byId = id => document.getElementById(id);
 
 const hourMs = 3600000;
+const CHART_HOURS = 12;   // 추이 그래프 구간(시간). api-adapter.js 의 TREND_HOURS 와 같은 값으로 맞춘다
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
