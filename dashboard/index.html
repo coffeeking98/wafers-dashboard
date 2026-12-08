@@ -5,35 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="설비 상태와 위험도 추이를 나란히 보는 WAFERS 설비 운영 현황">
   <title>설비 운영 현황 · 좌우 관제형 | WAFERS</title>
-  <script>
-    // 로그인 화면 주소: 데이터 출처 설정(?api_base=, ?api=off)은 로그인 화면을 거쳐도 빠지지 않게 같이 넘긴다
-    // (예: 로컬 API 로 연 화면이 로그인 확인·로그아웃 뒤 운영 중계 기본값으로 바뀌지 않게)
-    window.wafersLoginUrl = flag => {
-      const next = new URLSearchParams(flag);
-      const here = new URLSearchParams(location.search);
-      for (const key of ['api_base', 'api']) if (here.has(key)) next.set(key, here.get(key));
-      return './login.html?' + next.toString();
-    };
-    // [로그인 확인] 이 탭에 로그인 기록(sessionStorage)이 없으면 화면을 그리기 전에 로그인 화면으로 보낸다
-    (() => {
-      const KEY = 'wafers.option-2.session';
-      let signedIn = true;                                         // 저장소를 못 쓰는 환경이면 막지 않는다
-      try { signedIn = Boolean(sessionStorage.getItem(KEY)); } catch { /* 저장소 사용 불가 */ }
-      if (signedIn) return;
-      document.documentElement.style.visibility = 'hidden';        // 대시보드가 잠깐 보이지 않게 가림
-      location.replace(window.wafersLoginUrl('required=1'));        // replace: 방문 기록에 대시보드를 남기지 않음
-    })();
-    // 로그아웃 후 브라우저 뒤로 가기로 캐시된 화면(bfcache)이 다시 보이는 경우도 확인한다
-    window.addEventListener('pageshow', event => {
-      if (!event.persisted) return;
-      let signedIn = true;
-      try { signedIn = Boolean(sessionStorage.getItem('wafers.option-2.session')); } catch { /* 저장소 사용 불가 */ }
-      if (!signedIn) {
-        document.documentElement.style.visibility = 'hidden';
-        location.replace(window.wafersLoginUrl('required=1'));
-      }
-    });
-  </script>
+  <!-- 로그인 확인: 화면을 그리기 전에 실행되도록 head 에서 바로 읽는다 (defer·async 금지) -->
+  <script src="./js/auth-guard.js?v=20261208a"></script>
   <!-- 화면 스타일: 순서가 곧 우선순위다 (뒤 파일이 앞 파일을 덮어씀) -->
   <link rel="stylesheet" href="./css/layout.css?v=20261208a">
   <link rel="stylesheet" href="./css/board.css?v=20261208a">
