@@ -242,3 +242,6 @@ _backup/
 *.bak
 *.backup
 *.old
+
+# 화면에서 뺀 카드 코드 보관 (로컬에만, GitHub에 올리지 않음)
+/legacy/removed-cards/
