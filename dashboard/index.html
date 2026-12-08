@@ -101,29 +101,6 @@
     /* [좁은 화면] 헤더 상태 줄을 한 줄로: 모델 버전과 구분점은 숨김 (모델 버튼을 누르면 창에서 보임) */
     @media (max-width: 580px) { #header-model-version, .header-data-status > [aria-hidden="true"] { display: none; } .header-data-status { justify-content: flex-start; } }
     @media (max-width: 580px) { .header-account { padding-left: 12px; gap: 6px; font-size: 12px; } .header-left { gap: 6px 12px; } }
-    .header-right { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 18px; }
-    /* 현황 요약: 전체·감시·확인 필요·활성 경보 + 상태 비율 */
-    .overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(240px, 1.5fr); margin-top: 8px; border-block: 1px solid var(--line); background: var(--surface); }
-    .overview > * + * { border-inline-start: 1px solid var(--line); }
-    .overview-kpi { margin: 0; padding: 9px clamp(9px, 1.2vw, 19px); }
-    .overview-kpi dt { color: var(--muted); font-size: 12px; }
-    .overview-kpi dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 2px 0 0; }
-    .overview-kpi strong { font-family: var(--mono); font-size: 22px; line-height: 1.2; }
-    .overview-kpi small { color: var(--faint); font-size: 12px; }
-    .overview-kpi.is-alert strong { color: #ffc4cc; }
-    .overview-ratio { padding: 9px clamp(9px, 1.2vw, 19px); }
-    .overview-ratio-title { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
-    .ratio-bar { display: flex; gap: 2px; height: 8px; margin: 7px 0 6px; overflow: hidden; border-radius: 2px; background: var(--grid); }
-    .ratio-bar span { flex: var(--n) 1 0; min-width: 3px; background: var(--c); }
-    .ratio-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; padding: 0; color: var(--muted); font-size: 12px; list-style: none; }
-    .ratio-legend i { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--c); }
-    .ratio-legend b { color: var(--text); font-family: var(--mono); font-weight: 600; }
-    @media (max-width: 1100px) {
-      .overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .overview > :nth-child(3) { border-inline-start: 0; }
-      .overview > :nth-child(n+3) { border-top: 1px solid var(--line); }
-      .overview-ratio { grid-column: 1 / -1; border-inline-start: 0 !important; }
-    }
     .chart-dialog.model-dialog { width: min(720px, calc(100% - 16px)); }
     .model-dialog-body { display: grid; gap: 18px; margin-top: 14px; }
     .model-section h3 { margin-bottom: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
@@ -164,14 +141,10 @@
     .model-perf tbody th { font-weight: 600; word-break: keep-all; }
     .model-perf tbody th small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
     .perf-value { font-family: var(--mono); font-size: 16px; font-weight: 700; }
-    .perf-range { display: block; color: var(--muted); font-family: var(--mono); font-size: 11px; }
     .perf-basis { color: var(--muted); font-size: 12px; }
     .perf-bar { position: relative; height: 6px; margin-top: 5px; border-radius: 3px; background: var(--grid); }
     .perf-bar span { position: absolute; inset-block: 0; border-radius: 3px; background: var(--series); opacity: .45; }
     .perf-bar i { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--series); }
-    .model-perf-subset { display: inline-flex; gap: 4px; margin-bottom: 10px; }
-    .model-perf-subset button { min-height: 30px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
-    .model-perf-subset button[aria-pressed="true"] { border-color: var(--six); color: var(--six); }
     .evidence-model-facts { margin-top: 8px; grid-template-columns: max-content 1fr; font-size: 13px; }
 
     .masthead { display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; padding-block: 24px 8px; }
@@ -227,56 +200,8 @@
 
     .next-action .section-heading h2 { font-size: 18px; }
     .next-action-module { color: var(--muted); font-size: 13px; }
-    .next-action-body { display: grid; justify-items: start; gap: 8px; margin-top: 13px; }
-    .next-action-task { font-size: 17px; font-weight: 700; word-break: keep-all; }
-    .next-action-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); gap: 10px; width: 100%; }
-    .next-action-meta dt { color: var(--muted); font-size: 12px; }
-    .next-action-meta dd { margin-top: 2px; font-size: 14px; overflow-wrap: anywhere; }
-    .next-action-step dd { font-weight: 700; }
-    .next-action-request { width: 100%; margin-top: 5px; border-top: 1px solid var(--line); }
-    .next-action-request summary { min-height: 36px; padding: 8px 0 0; color: var(--six); cursor: pointer; }
-    .next-action-request p, .next-action-empty { color: var(--muted); font-size: 13px; word-break: keep-all; }
-    .next-action-empty { margin-top: 12px; }
-    .next-action .history-form { grid-template-columns: minmax(0, 1fr); }
-    .work-preview-options, .work-preview-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
-    .work-preview-options label { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
-    .work-preview-options select { font: inherit; }
-    .work-preview-actions { margin-top: 10px; }
-    .work-preview-history { width: 100%; padding-top: 7px; border-top: 1px solid var(--line); }
-    .work-preview-history li { font-size: 13px; overflow-wrap: anywhere; }
-    .work-preview-json { margin-top: 10px; }
-    .work-preview-json summary { color: var(--six); cursor: pointer; }
-    /* 내 차례 목록 */
-    .my-queue { width: 100%; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--page); }
-    .my-queue-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 13px; }
-    .my-queue-head strong { color: var(--six); font-family: var(--mono); font-size: 16px; }
-    .my-queue ul { display: grid; gap: 4px; margin: 7px 0 0; padding: 0; list-style: none; }
-    .my-queue button {
-      display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; width: 100%;
-      padding: 6px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--surface); color: var(--text);
-      font: inherit; font-size: 13px; text-align: left; cursor: pointer;
-    }
-    .my-queue button:hover { border-color: var(--muted); }
-    .my-queue button[aria-current="true"] { border-color: var(--six); }
-    .my-queue .q-task { grid-column: 1 / -1; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-    .my-queue .q-due { color: var(--muted); font-size: 12px; }
-    .my-queue button .status-tag { justify-self: start; }
-    .my-queue-empty { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
-    .work-role-note { color: var(--muted); font-size: 12px; }
-    .work-wait { width: 100%; margin-top: 10px; padding: 7px 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: 13px; }
-    .work-reset { margin-top: 8px; padding: 0; border: 0; background: none; color: var(--faint); font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
-    .work-preview-history li span { color: var(--muted); }
-    /* 다음 조치 제안 (서버·로컬 API 모드): 최근 정비 기록으로 다음 단계를 제안, 저장은 사람이 누를 때만 */
-    .next-suggest { display: grid; justify-items: start; gap: 8px; margin-top: 13px; }
-    .next-suggest-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-    .next-suggest-head .section-note { color: var(--muted); }
-    .next-suggest-notes { display: grid; gap: 3px; width: 100%; margin: 0; padding: 0; list-style: none; }
-    .next-suggest-notes li { padding: 5px 9px; border-left: 2px solid var(--day, var(--line)); color: var(--muted); font-size: 12px; word-break: keep-all; overflow-wrap: anywhere; }
-    .next-suggest-advice ol { display: grid; gap: 6px; margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
-    .next-suggest-advice li strong { color: var(--text); font-weight: 600; }
-    .next-suggest .history-form { width: 100%; }
-    .next-suggest .work-wait { margin-top: 0; }
-    /* 위험도 변화 · 권장 조치 (다음 조치 카드 자리). 증가 빨강 ▲ · 감소 초록 ▼ 는 근거 창의 위험 증가·감소 색과 같다 */
+    .next-action-empty { margin-top: 12px; color: var(--muted); font-size: 13px; word-break: keep-all; }
+    /* 위험도 변화 · 권장 조치 (예전 다음 조치 카드 자리). 증가 빨강 ▲ · 감소 초록 ▼ 는 근거 창의 위험 증가·감소 색과 같다 */
     .risk-brief-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px 14px; margin-top: 13px; }
     .risk-brief-summary > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
     .risk-brief-label { color: var(--muted); font-size: 12px; }
@@ -298,7 +223,6 @@
     .risk-brief-list .share { color: #ff8193; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
     .risk-brief-list p { grid-column: 2 / -1; color: var(--muted); font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
     .risk-brief-empty { margin-top: 8px; }
-    .work-preview-json pre { margin-bottom: 0; padding: 8px; background: var(--page); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
     .trend-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; }
     .trend-heading { flex: 1 1 220px; }
@@ -487,25 +411,6 @@
       canvas { height: clamp(280px, calc(280px + (100vw - 1590px) * .22), 352px); }
     }
 
-    /* 센서 원본 추이 (ERD logs): 센서 선택 + 정상 범위 띠 + 원본 선 */
-    .sensor { min-width: 0; padding: clamp(14px, 1.65vw, 24px); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
-    .sensor-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-    .sensor-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
-    .sensor-chip[aria-pressed="true"] { border-color: var(--six); color: var(--six); }
-    .sensor-chip.has-alert::after { width: 6px; height: 6px; border-radius: 50%; background: #ffc4cc; content: ""; }
-    .sensor-stats { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-top: 12px; }
-    .sensor-stats dt { color: var(--muted); font-size: 12px; }
-    .sensor-stats dd { margin-top: 2px; font-family: var(--mono); font-size: 16px; font-weight: 700; }
-    .sensor-stats dd.is-out { color: #ffc4cc; }
-    .sensor-stats small { margin-inline-start: 3px; color: var(--muted); font-family: var(--sans); font-size: 12px; font-weight: 400; }
-    .sensor .chart-surface { margin-top: 10px; }
-    #sensor-chart { height: clamp(160px, 13vw, 210px); }
-    .sensor-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; color: var(--muted); font-size: 12px; }
-    .sensor-legend span { display: inline-flex; align-items: center; gap: 6px; }
-    .sensor-legend .band::before { width: 18px; height: 9px; background: rgba(170, 245, 201, .16); box-shadow: inset 0 0 0 1px rgba(170, 245, 201, .4); content: ""; }
-    .sensor-legend .raw::before { width: 18px; border-top: 2px solid var(--text); content: ""; }
-    .sensor-legend .out::before { width: 7px; height: 7px; border-radius: 50%; background: #ff8c9c; content: ""; }
-
     @media (max-width: 960px) {
       .dashboard-grid, .dashboard-grid.is-filtered { grid-template-columns: minmax(0, 1fr); }
       .detail-stack > .trend-top { padding-bottom: 6px; }
@@ -583,10 +488,6 @@
       <p class="snapshot">데이터 기준일 <time class="mono" id="snapshot"></time></p>
     </div>
 
-    <!-- 현황 요약: 상태판 필터와 내용이 겹쳐 꺼 둠. 다시 쓰려면 아래 줄의 주석을 풀고, 스크립트의 renderOverview() 호출도 되살린다.
-    <section class="overview" id="overview-summary" aria-label="현황 요약"></section>
-    -->
-
     <!-- 모듈 상태 집계 및 필터 -->
     <section id="filter-panel" aria-label="상태별 모듈 수와 필터" hidden>
       <ul class="summary" id="summary"></ul>
@@ -604,95 +505,7 @@
           <p id="equipment-empty" class="equipment-empty" hidden></p>
         </section>
 
-        <!-- [꺼 둠 · 2026-12-08 · DB 작업자와 상의] 다음 조치 카드. 지우지 않고 hidden 으로 숨겨 둔다.
-             복원: 스크립트의 NEXT_ACTION_CARD 를 true 로 바꾸면 이 카드가 보이고 아래 위험도 변화 카드는 숨는다 (hidden 은 처음 그리기 전 깜빡임 방지용).
-             다음 조치: 선택한 모듈의 정비 작업 (넓은 화면은 설비 상태판 아래, 좁은 화면은 조치 기록 위) -->
-        <section class="next-action" id="next-action" aria-labelledby="next-action-title" hidden>
-          <div class="section-heading">
-            <h2 id="next-action-title">다음 조치</h2>
-            <span class="next-action-module mono" id="next-action-module"></span>
-          </div>
-          <!-- 내 차례: 로그인 역할이 지금 처리할 작업 (정비 업무 화면 대신) -->
-          <div class="my-queue" id="my-queue" aria-live="polite"></div>
-          <div class="next-action-body" id="next-action-body" hidden>
-            <!-- 역할은 로그인으로 정해지고, 상태는 처리할 때마다 바뀐다. 아래 선택 상자는 내부 값 보관용으로 숨긴다 -->
-            <p class="work-role-note" id="work-role-note"></p>
-            <div class="work-preview-options" hidden>
-              <label>예시 역할 <select class="history-control" id="work-preview-role">
-                <option value="operations">운영팀</option><option value="maintenance">설비팀</option>
-              </select></label>
-              <label>예시 상태 <select class="history-control" id="work-preview-status"></select></label>
-            </div>
-            <span class="status-tag" id="next-action-status" aria-live="polite"></span>
-            <p class="next-action-task" id="next-action-task"></p>
-            <dl class="next-action-meta">
-              <div class="next-action-step"><dt>다음 처리</dt><dd id="next-action-step"></dd></div>
-              <div><dt>작업 담당</dt><dd id="next-action-owner"></dd></div>
-              <div><dt>기한</dt><dd><time class="mono" id="next-action-due"></time></dd></div>
-              <div id="work-schedule-summary" hidden><dt>정비 예정 일시</dt><dd><time class="mono" id="work-scheduled-on"></time></dd></div>
-            </dl>
-            <details class="next-action-request" id="next-action-request">
-              <summary>점검 내용 확인</summary>
-              <p id="next-action-note"></p>
-            </details>
-            <div class="work-preview-history" id="work-preview-history" hidden>
-              <p class="section-note">처리 이력</p>
-              <ul id="work-preview-events"></ul>
-            </div>
-          </div>
-          <!-- 다음 조치 제안 (서버·로컬 API 모드). 최근 정비 기록(작업 구분·시각·경보 번호)으로 다음 단계를 고른다.
-               자동 저장은 하지 않는다. 사람이 진행 버튼 → 저장을 눌러야 기록된다 (로컬 시험 API 127.0.0.1:8100 일 때만). -->
-          <div class="next-suggest" id="next-suggest" hidden>
-            <div class="next-suggest-head">
-              <span class="status-tag" id="suggest-tag"></span>
-              <span class="section-note" id="suggest-source">최근 정비 기록 기준 제안</span>
-            </div>
-            <p class="next-action-task" id="suggest-task"></p>
-            <dl class="next-action-meta">
-              <div class="next-action-step"><dt>다음 처리</dt><dd id="suggest-step"></dd></div>
-              <div><dt>최근 기록</dt><dd id="suggest-basis"></dd></div>
-              <div><dt>관련 경보</dt><dd id="suggest-alarm"></dd></div>
-            </dl>
-            <ul class="next-suggest-notes" id="suggest-notes"></ul>
-            <details class="next-action-request next-suggest-advice" id="suggest-advice">
-              <summary>점검 내용 (경보 권장 조치)</summary>
-              <ol id="suggest-advice-list"></ol>
-              <p id="suggest-advice-empty" hidden>경보 상세의 권장 조치를 아직 받지 못했습니다.</p>
-            </details>
-            <div class="work-preview-actions" id="suggest-actions"></div>
-            <p class="work-wait" id="suggest-readonly" hidden></p>
-            <form class="history-form" id="suggest-form" aria-label="다음 조치 기록" hidden>
-              <label>기록 시각 (KST)<input class="history-control" type="datetime-local" name="logged_at" required></label>
-              <label class="history-form-content">기록 내용<textarea class="history-control" name="content" rows="3" maxlength="1000" required></textarea></label>
-              <p class="history-form-error" id="suggest-error" role="alert" hidden></p>
-              <div class="history-form-actions">
-                <span class="section-note" id="suggest-where"></span>
-                <button class="history-control" id="suggest-cancel" type="button">취소</button>
-                <button class="history-control" id="suggest-save" type="submit">저장</button>
-              </div>
-            </form>
-          </div>
-          <p class="next-action-empty" id="next-action-empty">등록된 정비 작업 없음</p>
-          <div class="work-preview-actions" id="work-preview-actions" hidden></div>
-          <p class="work-wait" id="work-wait" hidden></p>
-          <form class="history-form" id="work-preview-form" aria-label="작업지시 요청 예시" hidden>
-            <!-- 정비 예정 일시 → maintenance_records.inspected_at -->
-              <label id="work-preview-date-label">정비 예정 일시 (KST)<input class="history-control" type="datetime-local" name="inspected_at"></label>
-            <label class="history-form-content"><span id="work-preview-note-label"></span><textarea class="history-control" name="note" rows="2" maxlength="600"></textarea></label>
-            <p class="history-form-error" id="work-preview-error" role="alert" hidden>내용을 입력해 주세요.</p>
-            <div class="history-form-actions">
-              <button class="history-control" id="work-preview-cancel" type="button">취소</button>
-              <button class="history-control" type="submit">처리</button>
-            </div>
-          </form>
-          <details class="work-preview-json" id="work-preview-json" hidden>
-            <summary>서버 연결 시 보낼 요청 (DB팀 참고)</summary>
-            <pre class="mono" id="work-preview-payload"></pre>
-          </details>
-          <button class="work-reset" id="work-reset" type="button" hidden>이 작업을 예시 처음 상태로</button>
-        </section>
-
-        <!-- 위험도 변화 · 권장 조치 (다음 조치 카드 자리). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
+        <!-- 위험도 변화 · 권장 조치 (예전 다음 조치 카드 자리. 그 카드는 legacy/removed-cards 에 보관). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
              위: 현재 6시간 위험도, 기준 시간 전 대비 증감(RISK_DELTA_HOURS), 경보 발령 후 경과 시간
              아래: 경보 상세의 위험을 올린 부위 상위 3곳과 권장 조치. 재생 막대로 과거를 보면 그 시점 기준으로 다시 계산한다. -->
         <section class="next-action risk-brief" id="risk-brief" aria-labelledby="risk-brief-title">
@@ -801,27 +614,6 @@
             </figure>
           </div>
         </section>
-
-        <!-- [주석 처리 · 센서 API 대기] 센서 원본 추이 카드 (ERD logs: 10분 평균 센서값).
-             서버에 센서 조회 API가 아직 없어 화면에서 꺼 둔다. 다시 켜는 법 (세 곳):
-             1) 이 주석을 풀어 아래 section 을 되살린다.
-             2) 스크립트의 showModule() 안 renderSensor(module); 주석을 푼다.
-             3) 스크립트의 drawChart() 안 drawSensorChart(); 와 맨 아래 ResizeObserver(drawSensorChart) 줄 주석을 푼다.
-             (센서 함수 renderSensor·drawSensorChart 등은 지우지 않고 그대로 두었다. 서버 값은 sensorSeries()에서 넣으면 된다)
-        <section class="sensor" id="sensor" aria-labelledby="sensor-title">
-          <div class="section-heading">
-            <h2 id="sensor-title">센서 원본 추이</h2>
-            <p class="section-note" id="sensor-module"></p>
-          </div>
-          <div class="sensor-picker" id="sensor-picker" role="group" aria-label="센서 선택"></div>
-          <dl class="sensor-stats" id="sensor-stats"></dl>
-          <div class="chart-surface">
-            <canvas id="sensor-chart" role="img" aria-label="센서 원본 추이"></canvas>
-            <p class="chart-empty" id="sensor-empty" hidden>센서 데이터 없음</p>
-          </div>
-          <p class="sensor-legend" id="sensor-legend"><span class="band">정상 범위</span><span class="raw">10분 평균값</span><span class="out">범위 밖</span><span id="sensor-period"></span></p>
-        </section>
-        -->
 
         <!-- 선택한 모듈의 최근 조치 기록 -->
         <section class="history" id="history" aria-labelledby="history-title">
@@ -1032,11 +824,6 @@
         stage2Status: '비활성', featureCount: 18,
         pressureRules: ['R2: 12시간 이상 정지 후 재가동 2시간 이내', 'R4: R2 또는 최근 24시간 고압 재발']
       },
-      // 개별 추이가 없는 모듈은 상태별 비율에 현재 위험도를 곱해 그립니다.
-      profile: {
-        normal: [0.82, 0.74, 0.83, 0.67, 0.78, 0.85, 0.78, 0.67, 0.82, 0.92, 0.86, 0.95, 1],
-        watch: [0.42, 0.38, 0.53, 0.46, 0.59, 0.54, 0.68, 0.74, 0.71, 0.87, 0.84, 0.95, 1]
-      },
       modules: [
         { id: '01M01', status: 'normal', six: 6.2, day: 10.5 },
         { id: '01M02', status: 'normal', six: 8.4, day: 13.8 },
@@ -1144,46 +931,18 @@
 
     const horizonLabels = { six: '향후 6시간', day: '향후 24시간' };
     const statusLabels = { attention: '확인 대상', work: '미완료 작업', total: '전체', normal: '정상', watch: '관찰', priority: '우선', idle: '대기' };
-    const workOrderStatuses = {
-      // 작업 지시·결재 상태 = maintenance_records.maint_status 값 (작업 지시 1건 = 조치 기록 1건에 얹는 방식)
-      // 키가 DB에 저장되는 값, label이 화면 이름이다. 일반 조치 기록 상태(progress·hold·done)와 겹치지 않게 따로 둔다.
-      ordered: { label: '지시됨', tone: 'idle', nextAction: '설비팀 결재 요청', events: [] },
-      approval_pending: { label: '결재 대기', tone: 'watch', nextAction: '운영팀 승인 검토', events: ['설비팀 결재 요청'], scheduled: true },
-      rejected: { label: '반려', tone: 'priority', nextAction: '설비팀 재요청', events: ['설비팀 결재 요청', '운영팀 반려 · 점검 범위를 보완해 주세요.'] },
-      approved: { label: '승인 · 정비 예정', tone: 'watch', nextAction: '설비팀 정비 완료 처리', events: ['설비팀 결재 요청', '운영팀 승인'], scheduled: true },
-      completed: { label: '정비 완료', tone: 'normal', nextAction: '운영팀 가동 복귀 확인', events: ['설비팀 결재 요청', '운영팀 승인', '설비팀 정비 완료'], scheduled: true },
-      returned: { label: '가동 복귀', tone: 'normal', nextAction: '처리 완료', events: ['설비팀 결재 요청', '운영팀 승인', '설비팀 정비 완료', '운영팀 가동 복귀 확인'], scheduled: true }
-    };
-    const workPreviewActions = [
-      { action: 'submit', role: 'maintenance', stages: ['ordered', 'rejected'], next: 'approval_pending', label: '결재 요청', note: '점검 요청 내용', required: true, schedule: true },
-      { action: 'approve', role: 'operations', stages: ['approval_pending'], next: 'approved', label: '승인', note: '승인 의견 (선택)' },
-      { action: 'reject', role: 'operations', stages: ['approval_pending'], next: 'rejected', label: '반려', note: '반려 사유', required: true },
-      { action: 'complete', role: 'maintenance', stages: ['approved'], next: 'completed', label: '정비 완료', note: '정비 결과', required: true },
-      { action: 'restore', role: 'operations', stages: ['completed'], next: 'returned', label: '가동 복귀 확인', note: '복귀 확인 의견 (선택)' }
-    ];
-    const teamNames = { operations: '운영팀', maintenance: '설비팀' };
-
-    // ===== 작업지시 상태 (예시): 모듈마다 브라우저에 저장. DB 연결 후에는 서버 값으로 바뀐다 =====
+    // 작업지시 상태 (예시). 상태를 바꾸던 다음 조치 카드는 legacy/removed-cards 에 보관했다.
+    // '미완료 작업' 필터를 위해, 예전에 그 카드에서 바꿔 브라우저에 남은 상태만 읽어 반영한다.
     const workKey = moduleId => `wafers.option-2-split.work-order.${moduleId}`;
-    function workState(module) {
-      const order = module?.workOrder;
-      if (!order) return null;
+    const workOrderStatusKeys = ['ordered', 'approval_pending', 'rejected', 'approved', 'completed', 'returned'];
+    function restoreWorkOrderStatus(module) {
+      if (!module.workOrder) return;
       try {
         const saved = JSON.parse(localStorage.getItem(workKey(module.id)));
-        if (saved && workOrderStatuses[saved.status] && Array.isArray(saved.events)) return saved;
+        if (workOrderStatusKeys.includes(saved?.status) && Array.isArray(saved.events)) module.workOrder.status = saved.status;
       } catch {
-        // 저장 값을 못 읽으면 처음 상태로
+        // 저장 값을 못 읽으면 데이터의 상태 그대로
       }
-      const start = order.initialStatus ?? order.status;
-      return {
-        status: start,
-        scheduledAt: workOrderStatuses[start].scheduled ? order.due : '',
-        events: workOrderStatuses[start].events.map(label => ({ label }))   // 처음 데이터에 있던 이력(시각 없음)
-      };
-    }
-    function saveWorkState(module, state) {
-      try { localStorage.setItem(workKey(module.id), JSON.stringify(state)); } catch { /* 저장 못 하면 화면에만 반영 */ }
-      module.workOrder.status = state.status;   // 상태 필터(미완료 작업)도 바뀐 값으로
     }
     // [기록 기준 시각] 서버 모드에서는 서버 데이터의 시각(화면 기준 시각)에 맞춰 기록한다.
     // 서버 시각이 실제 날짜와 다르기 때문(예: 2000년) — 실제 지금으로 쓰면 기록이 목록 맨 위로 가고 차트에 못 올림
@@ -1192,16 +951,12 @@
       const base = serverMode ? Date.parse(demo.snapshot) : NaN;     // demo.snapshot = 고른 모듈의 as_of (KST)
       return Number.isFinite(base) ? new Date(base) : new Date();   // 없으면 실제 지금
     }
-    // 지금 로그인한 사람 이름 (예시 계정 ID가 없으면 역할 책임자)
+    // 지금 로그인한 사람 이름 (예시 계정 ID가 없으면 로그인 역할의 책임자)
     function actorName() {
-      try {
-        const account = JSON.parse(sessionStorage.getItem('wafers.option-2.session'))?.account;
-        if (account) return account;
-      } catch { /* 세션 없음 */ }
-      return demoUsers[workPreviewRole.value] ?? demoUsers.operations;
+      let session = {};
+      try { session = JSON.parse(sessionStorage.getItem('wafers.option-2.session')) ?? {}; } catch { /* 세션 없음 */ }
+      return session.account || (demoUsers[session.role] ?? demoUsers.operations);
     }
-    // 이 역할이 지금 상태에서 할 수 있는 처리
-    const actionsFor = (role, status) => workPreviewActions.filter(action => action.role === role && action.stages.includes(status));
 
     const byId = id => document.getElementById(id);
     const compactDashboard = window.matchMedia('(max-width: 960px)');
@@ -1223,10 +978,6 @@
     const filterPanel = byId('filter-panel');
     const filterToggle = byId('filter-toggle');
     const historyForm = byId('history-form');
-    const workPreviewRole = byId('work-preview-role');
-    const workPreviewStatus = byId('work-preview-status');
-    const workPreviewForm = byId('work-preview-form');
-    const workPreviewJson = byId('work-preview-json');
     const historyAdd = byId('history-add');
     const historyFormError = byId('history-form-error');
     const historyDateControls = byId('history-datetime-controls');
@@ -1240,8 +991,6 @@
     // 기준 시각: 재생 막대로 시점이 바뀌면 renderSnapshot()에서 다시 계산한다
     let snapshotAt = Date.parse(demo.snapshot);
     const hourMs = 3600000;
-    // 다음 조치 카드 표시 여부. false = 꺼 둠(위험도 변화 · 권장 조치 카드를 대신 보임). 복원하려면 true 로
-    const NEXT_ACTION_CARD = false;
     let from = snapshotAt - 24 * hourMs;
     const filterButtons = new Map();
     const equipmentGroups = new Map();
@@ -1253,7 +1002,6 @@
     let alarmMarkerButtons = [alarmTrigger];
     let evidenceOpener;
     let calendarCursor;
-    let openWorkAction;
 
     function element(tag, className, text) {
       const node = document.createElement(tag);
@@ -1289,15 +1037,14 @@
       const trend = byId('trend');
       const trendTop = byId('trend-top');
 
-      const nextAction = byId('next-action');
       const riskBrief = byId('risk-brief');
       if (compact) {
-        byId('history').before(nextAction, riskBrief);
+        byId('history').before(riskBrief);
         byId('detail-stack').prepend(trendTop);
         modulePicker.append(equipment);
         if (equipment.contains(focused)) modulePicker.open = true;
       } else {
-        equipmentStack.append(equipment, nextAction, riskBrief);
+        equipmentStack.append(equipment, riskBrief);
         trend.prepend(trendTop);
       }
 
@@ -1350,7 +1097,7 @@
         button.type = 'button';
         button.setAttribute('aria-label', `${module.id} ${statusLabels[module.status]}${module.status === 'idle' ? ' · 비가동, 위험도 판단 보류' : ''}`);
         if (module.status === 'idle') button.title = '대기: 비가동이라 위험도 판단을 보류한 상태';   // 마우스를 올리면 뜻 표시
-        button.setAttribute('aria-controls', `trend-top ${NEXT_ACTION_CARD ? 'next-action' : 'risk-brief'} trend history`);   // 센서 카드를 다시 켜면 'sensor' 를 trend 뒤에 다시 넣는다
+        button.setAttribute('aria-controls', 'trend-top risk-brief trend history');
         button.append(element('b', 'mono', module.id.slice(2)), element('span', null, statusLabels[module.status]));
         button.addEventListener('click', () => {
           showModule(module);
@@ -1683,15 +1430,13 @@
       byId('limit-day').hidden = !chartTrends.some(trend => trend.horizon === 'day');
       if (!hasRisk) setChartTableOpen(false);
       else if (!chartTable.hidden) renderChartTable();
-      if (NEXT_ACTION_CARD) renderNextAction(module);
       renderRiskBrief(module);
       renderHistory();
-      // renderSensor(module);   // [주석 처리 · 센서 API 대기] 센서 원본 추이 카드를 꺼 둠 (HTML 주석 참고)
       drawChart();
       if (announce) byId('announcement').textContent = summary;
     }
 
-    // ===== 위험도 변화 · 권장 조치 카드 (다음 조치 카드 자리) =====
+    // ===== 위험도 변화 · 권장 조치 카드 (예전 다음 조치 카드 자리) =====
     // 읽기 데이터만 쓴다: 6시간 위험도 시계열(hourlySix, 1시간 간격 · 마지막 점 = 화면 기준 시각), 활성 경보, 경보 상세 권장 조치.
     // 재생 막대로 시점을 바꾸면 refreshBoard → showModule 로 다시 불려 그 시점 기준으로 계산된다.
     const RISK_DELTA_HOURS = 6;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~24). 바꾸면 문구도 함께 바뀐다
@@ -1717,10 +1462,6 @@
     }
 
     function renderRiskBrief(module) {
-      const box = byId('risk-brief');
-      byId('next-action').hidden = !NEXT_ACTION_CARD;   // 플래그 하나로 두 카드를 맞바꾼다
-      box.hidden = NEXT_ACTION_CARD;
-      if (NEXT_ACTION_CARD) return;
       const serverMode = window.wafersApi?.state?.mode === 'server';
       byId('risk-brief-module').textContent = module?.id ?? '';
       byId('risk-brief-delta-label').textContent = `${RISK_DELTA_HOURS}시간 전 대비`;
@@ -1778,202 +1519,6 @@
         : !alarm ? '활성 경보가 없어 권장 조치가 없습니다. 경보가 발령되면 경보 상세의 원인 부위와 권장 조치를 보여 줍니다.'
         : !Array.isArray(advice) ? '경보 상세를 아직 받지 못해 권장 조치를 표시할 수 없습니다.'
         : '경보 상세에 위험을 올린 원인 부위(요인)가 없어 권장 조치를 정할 수 없습니다.';
-    }
-
-    function renderNextAction(module) {
-      const order = module?.workOrder;
-      const empty = byId('next-action-empty');
-      byId('next-action-module').textContent = module?.id ?? '';
-      byId('next-action-body').hidden = !order;
-      empty.hidden = Boolean(order);
-      const serverMode = window.wafersApi?.state?.mode === 'server';
-      // 서버에는 작업지시 API가 아직 없어 서버 모드에서는 예시 작업지시를 보이지 않는다 (예시 모드 ?api=off 에서는 그대로)
-      empty.textContent = !module ? '선택할 수 있는 모듈이 없습니다.'
-        : serverMode ? '진행 중인 경보 정비가 없습니다 · 활성 경보나 경보에 연결된 정비 기록이 생기면 다음 조치를 제안합니다' : '등록된 정비 작업 없음';
-      byId('my-queue').hidden = serverMode;   // 서버에는 작업지시(결재) API가 없어 내 차례 목록은 예시 모드에서만
-      byId('next-action-request').open = false;
-
-      byId('next-action-task').textContent = order?.task ?? '';
-      byId('next-action-owner').textContent = order?.owner ?? '';
-      const due = byId('next-action-due');
-      due.dateTime = order?.due ?? '';
-      due.textContent = dateText(due.dateTime);
-      byId('next-action-note').textContent = order?.note ?? '';
-      workPreviewStatus.value = workState(module)?.status ?? 'ordered';
-      renderWorkScenario();
-    }
-
-    // 내 차례 목록: 로그인 역할이 처리할 작업을 기한 순으로
-    function renderMyQueue() {
-      const role = workPreviewRole.value;
-      const mine = demo.modules
-        .filter(module => module.workOrder)
-        .map(module => ({ module, state: workState(module) }))
-        .filter(({ state }) => actionsFor(role, state.status).length)
-        .sort((a, b) => (a.state.scheduledAt || a.module.workOrder.due).localeCompare(b.state.scheduledAt || b.module.workOrder.due));
-      const box = byId('my-queue');
-      const head = element('div', 'my-queue-head');
-      const title = element('span');
-      title.append(`${teamNames[role]} 내 차례 `, element('strong', null, String(mine.length)), '건');
-      head.append(title, element('span', null, '기한 순'));
-      box.replaceChildren(head);
-      if (!mine.length) {
-        box.append(element('p', 'my-queue-empty', '지금 처리할 작업이 없습니다.'));
-        return;
-      }
-      const list = element('ul');
-      for (const { module, state } of mine) {
-        const stage = workOrderStatuses[state.status];
-        const button = element('button');
-        button.type = 'button';
-        button.setAttribute('aria-current', String(selected?.id === module.id));
-        const due = dateText(state.scheduledAt || module.workOrder.due);
-        button.append(element('strong', 'mono', module.id), element('span', `status-tag status-${stage.tone}`, stage.label),
-          element('span', 'q-due mono', due), element('span', 'q-task', `${actionsFor(role, state.status).map(a => a.label).join(' · ')} — ${module.workOrder.task}`));
-        button.addEventListener('click', () => {
-          showModule(module);
-          byId('next-action').scrollIntoView({ block: 'nearest' });
-        });
-        const item = element('li');
-        item.append(button);
-        list.append(item);
-      }
-      box.append(list);
-    }
-
-    function renderWorkScenario() {
-      const actions = byId('work-preview-actions');
-      actions.replaceChildren();
-      actions.hidden = true;
-      closeWorkPreviewForm();
-      renderMyQueue();
-      const order = selected?.workOrder;
-      byId('work-wait').hidden = true;
-      byId('work-reset').hidden = true;
-      if (!order) return;
-      const saved = workState(selected);
-      const role = workPreviewRole.value;
-      byId('work-role-note').textContent = `${teamNames[role]}으로 로그인 · ${role === 'operations' ? '승인·반려·가동 복귀 확인' : '결재 요청·정비 완료'}를 처리합니다.`;
-
-      const state = workPreviewStatus.value;
-      const stage = workOrderStatuses[state];
-      const status = byId('next-action-status');
-      status.className = `status-tag status-${stage.tone}`;
-      status.textContent = stage.label;
-      byId('next-action-step').textContent = stage.nextAction;
-      const scheduledDate = byId('work-scheduled-on');
-      scheduledDate.dateTime = stage.scheduled ? (saved.scheduledAt || order.due) : '';
-      scheduledDate.textContent = dateText(scheduledDate.dateTime);
-      byId('work-schedule-summary').hidden = !stage.scheduled;
-      // 처리 이력: 누가 언제 무엇을 했는지 (처음 데이터의 이력은 시각 없이)
-      byId('work-preview-events').replaceChildren(...saved.events.map(event => {
-        const item = element('li', null, event.label);
-        if (event.by) item.append(element('span', null, ` · ${event.by} · ${dateText(event.at)}`));
-        return item;
-      }));
-      byId('work-preview-history').hidden = !saved.events.length;
-      byId('work-reset').hidden = !saved.events.some(event => event.by);   // 직접 처리한 적이 있을 때만
-
-      const choices = actionsFor(role, state);
-      // 다른 역할 차례면 버튼 대신 안내
-      const wait = byId('work-wait');
-      wait.hidden = Boolean(choices.length);
-      wait.textContent = state === 'returned' ? '처리가 모두 끝난 작업입니다.' : `${stage.nextAction} 차례입니다. ${teamNames[role]}은 기다리면 됩니다.`;
-      for (const action of choices) {
-        const label = action.action === 'submit' && state === 'rejected' ? '결재 재요청' : action.label;
-        const button = element('button', 'history-control', label);
-        button.type = 'button';
-        button.setAttribute('aria-controls', 'work-preview-form');
-        button.setAttribute('aria-expanded', 'false');
-        button.addEventListener('click', () => showWorkPreviewForm(action, button));
-        actions.append(button);
-      }
-      actions.hidden = !choices.length;
-    }
-
-    function closeWorkPreviewForm() {
-      openWorkAction?.button.setAttribute('aria-expanded', 'false');
-      openWorkAction = null;
-      workPreviewForm.reset();
-      workPreviewForm.hidden = true;
-      workPreviewJson.hidden = true;
-      byId('work-preview-error').hidden = true;
-    }
-
-    function showWorkPreviewForm(action, button) {
-      if (openWorkAction?.button === button) return;
-      closeWorkPreviewForm();
-      openWorkAction = { action, button };
-      button.setAttribute('aria-expanded', 'true');
-      const { note, inspected_at } = workPreviewForm.elements;
-      byId('work-preview-date-label').hidden = !action.schedule;
-      inspected_at.required = Boolean(action.schedule);
-      note.required = Boolean(action.required);
-      byId('work-preview-note-label').textContent = action.note;
-      workPreviewForm.hidden = false;
-      (action.schedule ? inspected_at : note).focus();
-    }
-
-    function showWorkPreviewRequest(event) {
-      event.preventDefault();
-      if (!openWorkAction || !selected?.workOrder) return;
-      const { action } = openWorkAction;
-      const { note, inspected_at } = workPreviewForm.elements;
-      const error = byId('work-preview-error');
-      error.hidden = true;
-      if (action.required && !note.value.trim()) {
-        error.hidden = false;
-        note.focus();
-        return;
-      }
-      // 작업 지시 = maintenance_records 한 건. 버튼은 그 기록의 maint_status를 바꾸는 요청이다.
-      // expected_status: 내가 본 상태와 DB 상태가 다르면(다른 사람이 먼저 처리) 서버가 거절해 덮어쓰기를 막는다.
-      // 작성자(operator_id)와 처리 시각은 서버가 로그인 정보로 채우므로 보내지 않는다.
-      const request = {
-        type: 'maintenance.transition',
-        id: selected.workOrder.id,
-        tool_id: selected.id,
-        alarm_id: selected.alarm?.id ?? null,
-        action: action.action,
-        expected_status: workPreviewStatus.value,
-        maint_status: action.next,
-        note: note.value.trim()
-      };
-      // 날짜·시간 입력값(예: 2026-12-04T10:00)에 KST 표시를 붙여 보낸다
-      if (action.schedule) request.inspected_at = inspected_at.value ? `${inspected_at.value}:00+09:00` : null;
-      // ----- 예시 처리: 상태 변경 → 처리 이력 → 최근 조치 기록 자동 저장 -----
-      const module = selected;
-      const state = workState(module);
-      const now = boardNow();   // 결재 이력·조치 기록 시각 = 화면 기준 시각
-      const label = `${teamNames[action.role]} ${action.action === 'submit' && state.status === 'rejected' ? '결재 재요청' : action.label}`;
-      const memo = note.value.trim();
-      state.status = action.next;
-      if (action.schedule && inspected_at.value) state.scheduledAt = inspected_at.value;
-      state.events.push({ label, by: actorName(), at: `${kstDate.format(now)}T${kstTime.format(now)}`, note: memo });
-      saveWorkState(module, state);
-      try {
-        const detail = [`[작업지시] ${label}`, action.schedule && inspected_at.value ? `정비 예정 ${inspected_at.value.replace('T', ' ')}` : '', memo].filter(Boolean).join(' · ');
-        const log = {
-          logged_at: `${kstDate.format(now)}T${kstTime.format(now)}+09:00`,
-          log_type: action.action === 'complete' ? 'done' : 'other',
-          content: `${detail} — ${module.workOrder.task}`,
-          maint_status: action.next === 'rejected' ? 'hold' : ['completed', 'returned'].includes(action.next) ? 'done' : 'progress',
-          operator: actorName(),
-          alarm_id: module.alarm?.id ?? null
-        };
-        localStorage.setItem(historyPrefix(module.id) + crypto.getRandomValues(new Uint32Array(4)).join('-'), JSON.stringify(log));
-      } catch {
-        // 조치 기록을 못 남겨도 상태 변경은 유지
-      }
-      workPreviewStatus.value = state.status;
-      renderWorkScenario();
-      renderHistory();
-      // DB 연결 후 서버로 보낼 요청은 접어서 참고용으로 남긴다
-      byId('work-preview-payload').textContent = JSON.stringify(request, null, 2);
-      workPreviewJson.hidden = false;
-      workPreviewJson.open = false;
-      byId('announcement').textContent = `${module.id} ${label} 처리했습니다. 최근 조치 기록에 남겼습니다.`;
-      (byId('work-preview-actions').querySelector('button') ?? byId('next-action-status')).focus?.();
     }
 
     // ===== 조치 기록 보강 =====
@@ -2048,20 +1593,16 @@
       return { everyRecord, allRecords };
     }
 
-    // ===== 다음 조치 제안 (서버·로컬 API 모드) =====
-    // 경보에 연결된(alarm_id) 정비 기록의 가장 최근 단계 → 다음 단계. 기록 저장은 사람이 버튼을 눌렀을 때만.
+    // ===== 정비 진행 단계 (조치 기록 정렬·완료 처리용) =====
+    // 다음 조치 제안(이 단계로 다음 할 일을 고르던 부분)은 legacy/removed-cards/next-action-card.js 에 보관했다.
     const RETURN_TAG = '[가동 복귀 확인]';   // 가동 복귀 확인 기록 = 작업 구분 '기타' + 이 머리말
     const flowSteps = {
-      depart: { rank: 1, label: '정비 출발', task: '정비 출발 필요', button: '정비 출발 기록' },
-      arrive: { rank: 2, label: '현장 도착', task: '현장 도착 확인', button: '현장 도착 기록' },
-      inspect: { rank: 3, label: '점검·조치', task: '점검·조치 시작', button: '점검 시작 기록' },
-      done: { rank: 4, label: '조치 완료', task: '조치 완료 처리', button: '조치 완료 기록' },
-      return: { rank: 5, label: '가동 복귀 확인', task: '가동 복귀 확인', button: '가동 복귀 확인 기록' }
+      depart: { rank: 1, label: '정비 출발' },
+      arrive: { rank: 2, label: '현장 도착' },
+      inspect: { rank: 3, label: '점검·조치' },
+      done: { rank: 4, label: '조치 완료' },
+      return: { rank: 5, label: '가동 복귀 확인' }
     };
-    const nextStepOf = { none: 'depart', depart: 'arrive', arrive: 'inspect', inspect: 'done', done: 'return', return: null };
-    const stepLogType = { depart: 'depart', arrive: 'arrive', inspect: 'inspect', done: 'done', return: 'other' };
-    let suggestState = null;    // 지금 보이는 제안 { moduleId, alarmId, step }
-    let suggestDraft = null;    // 열어 둔 저장 양식 { key, time, content } — 다시 그려도 입력 유지
 
     // 기록 1건의 작업 구분 → 진행 단계. 모르는 값·기타는 'other' (가동 복귀 확인 머리말이면 'return')
     function recordStep(record) {
@@ -2098,191 +1639,6 @@
       });
     }
 
-    // 다음 조치 계산 (화면에 그리지 않는 순수 함수)
-    function suggestNext(module, records) {
-      if (!module) return null;
-      const alarm = module.alarm;
-      let alarmId, ids;
-      if (alarm?.id != null) {
-        alarmId = alarm.id;
-        ids = [alarm.id, alarm.parentId].filter(id => id != null).map(String);   // 상향 경보는 이전(상위) 경보의 기록을 이어서 본다
-      } else {
-        // 활성 경보가 없으면: 경보에 연결된 가장 최근 기록의 경보가 아직 끝나지 않았을 때만 제안
-        const last = records.find(record => record.kind !== 'alarm' && record.alarmId != null);
-        if (!last) return null;
-        alarmId = last.alarmId;
-        ids = [String(last.alarmId)];
-      }
-      const linked = records.filter(record => record.kind !== 'alarm' && record.alarmId != null && ids.includes(String(record.alarmId)))
-        .map(record => ({ ...record, step: recordStep(record) }));   // 이미 최신순
-      const flow = linked.filter(record => record.step !== 'other');
-      const latest = flow[0] ?? null;
-      let current = latest?.step ?? 'none';
-      const notes = [];
-      if (alarm?.id != null && latest && current === 'return' && String(latest.alarmId) !== String(alarm.id)) {
-        // 이전 경보는 가동 복귀까지 끝났는데 새 경보가 다시 발령됨 → 처음부터
-        notes.push(`경보 #${latest.alarmId}은 가동 복귀까지 처리됨 · 그 뒤 경보 #${alarm.id}가 다시 발령되어 정비 출발부터 제안합니다.`);
-        current = 'none';
-      }
-      const step = nextStepOf[current];
-      if (!alarm && !step) return null;   // 활성 경보 없고 가동 복귀까지 끝남 → 제안 없음
-
-      if (!linked.length && alarm) notes.push('활성 경보에 연결된 정비 기록이 없습니다.');
-      if (linked.length && !flow.length) notes.push(`경보에 연결된 기록이 기타 ${linked.length}건뿐이라 진행 단계를 알 수 없어 정비 출발부터 제안합니다.`);
-      if (linked[0]?.step === 'other' && flow.length) notes.push('가장 최근 기록은 작업 구분이 기타라 단계 판단에서 뺐습니다.');
-      if (latest && current !== 'none') {
-        // 건너뛴 단계: 지금 단계보다 앞인데 기록이 없는 단계 (막지 않고 알려만 준다)
-        const have = new Set(flow.map(record => record.step));
-        const skipped = Object.entries(flowSteps)
-          .filter(([key, info]) => info.rank < flowSteps[current].rank && key !== 'return' && !have.has(key))
-          .map(([, info]) => info.label);
-        if (skipped.length) notes.push(`${skipped.join('·')} 기록 없이 ${flowSteps[current].label}까지 진행됐습니다 (건너뛴 단계).`);
-        if (latest.status === 'hold') notes.push('가장 최근 기록이 보류 상태입니다. 보류를 풀고 진행할지 확인하세요.');
-      }
-      if (alarm?.parentId != null && linked.some(record => String(record.alarmId) === String(alarm.parentId))) {
-        notes.push(`상향 경보 #${alarm.id}: 이전 경보 #${alarm.parentId}의 정비 기록을 이어서 봅니다.`);
-        if (latest && ['done', 'return'].includes(latest.step) && Date.parse(latest.time) < Date.parse(alarm.firedAt)) {
-          notes.push(`조치 완료 뒤 경보 #${alarm.id}가 발령됐습니다. 가동 복귀 확인 때 재점검이 필요한지 판단하세요.`);
-        }
-      }
-      if (!alarm) notes.push(`지금 활성 경보는 없습니다 · 경보 #${alarmId} 기록 기준입니다.`);
-      const advice = alarm?.id != null && String(alarm.id) === String(alarmId)
-        ? (module.alarmAdvice ?? [])
-        : (window.wafersApi?.alarmAdvice?.(alarmId) ?? []);
-      return { moduleId: module.id, alarmId, step, latest, notes, advice, finished: !step };
-    }
-
-    // 단계별 기록 내용 초안 (사람이 고쳐서 저장)
-    function suggestContent(plan, module) {
-      const top = plan.advice[0];
-      const target = top ? `${top.subsystem}${top.action ? ` (${top.action})` : ''}` : '경보 상세의 의심 부위';
-      switch (plan.step) {
-        case 'depart': return `경보 #${plan.alarmId} 대응 정비 출발 · 점검 대상: ${target}`;
-        case 'arrive': return `${module.id} 현장 도착 · 점검 준비 (${top?.subsystem ?? '의심 부위'})`;
-        case 'inspect': return `점검·조치 시작 · ${target}`;
-        case 'done': return `조치 완료 · ${top?.subsystem ?? '의심 부위'} 점검·조치 결과: `;
-        case 'return': return `${RETURN_TAG} 조치 후 가동 상태와 위험도 추이 확인 · 결과: `;
-        default: return '';
-      }
-    }
-
-    function renderSuggestion(module, records) {
-      const box = byId('next-suggest');
-      const serverMode = window.wafersApi?.state?.mode === 'server';
-      const plan = serverMode ? suggestNext(module, records) : null;
-      box.hidden = !plan;
-      if (serverMode && module) byId('next-action-empty').hidden = Boolean(plan);
-      if (!plan) {
-        suggestState = null;
-        return;
-      }
-      const key = `${plan.moduleId}|${plan.alarmId}|${plan.step}`;
-      suggestState = { ...plan, key };
-      const info = flowSteps[plan.step];
-      const tag = byId('suggest-tag');
-      tag.className = `status-tag status-${plan.finished ? 'normal' : plan.step === 'depart' ? 'priority' : 'watch'}`;
-      tag.textContent = plan.finished ? '처리 완료' : '제안';
-      byId('suggest-task').textContent = plan.finished ? '가동 복귀까지 확인된 경보입니다' : info.task;
-      byId('suggest-step').textContent = plan.finished ? '없음' : info.label;
-      byId('suggest-basis').textContent = plan.latest ? `${flowSteps[plan.latest.step].label} · ${dateText(plan.latest.time)}${plan.latest.operator ? ` · ${plan.latest.operator}` : ''}` : '없음';
-      byId('suggest-alarm').textContent = `경보 #${plan.alarmId}${module.alarm?.id != null && String(module.alarm.id) === String(plan.alarmId) ? ' (활성)' : ''}`;
-      byId('suggest-notes').replaceChildren(...plan.notes.map(note => element('li', null, note)));
-      byId('suggest-notes').hidden = !plan.notes.length;
-      byId('suggest-advice-list').replaceChildren(...plan.advice.map(item => {
-        const li = element('li');
-        li.append(element('strong', null, item.subsystem), ` · 위험 비중 ${item.share}`, item.action ? element('div', null, item.action) : '');
-        return li;
-      }));
-      byId('suggest-advice-empty').hidden = plan.advice.length > 0;
-
-      // 진행 버튼: 저장은 로컬 시험 API 일 때만 (서버·중계는 조회 전용)
-      const canWrite = Boolean(window.wafersApi?.canWrite);
-      const actions = byId('suggest-actions');
-      actions.replaceChildren();
-      actions.hidden = plan.finished;
-      const readonly = byId('suggest-readonly');
-      readonly.hidden = plan.finished || canWrite;
-      readonly.textContent = '서버 데이터는 조회 전용이라 여기서는 저장하지 않습니다. 저장은 로컬 시험 API(start_local_board.bat)에서 할 수 있습니다.';
-      if (!plan.finished) {
-        const button = element('button', 'history-control', info.button);
-        button.type = 'button';
-        button.id = 'suggest-open';
-        button.disabled = !canWrite;
-        button.setAttribute('aria-controls', 'suggest-form');
-        button.setAttribute('aria-expanded', String(suggestDraft?.key === key));
-        button.addEventListener('click', () => openSuggestForm());
-        actions.append(button);
-      }
-      // 같은 제안의 양식을 열어 두었으면 입력을 유지한 채 다시 보여 준다
-      if (suggestDraft && suggestDraft.key !== key) suggestDraft = null;
-      setSuggestForm(Boolean(suggestDraft) && canWrite && !plan.finished);
-    }
-
-    function setSuggestForm(open) {
-      const form = byId('suggest-form');
-      form.hidden = !open;
-      byId('suggest-open')?.setAttribute('aria-expanded', String(open));
-      byId('suggest-error').hidden = true;
-      if (!open) return;
-      form.elements.logged_at.value = suggestDraft.time;
-      form.elements.content.value = suggestDraft.content;
-      byId('suggest-where').textContent = `로컬 시험 API에 저장 · ${flowSteps[suggestState.step].label}${suggestState.step === 'return' ? ' (작업 구분: 기타)' : ''} · 경보 #${suggestState.alarmId} 연결`;
-    }
-
-    function openSuggestForm() {
-      if (!suggestState || !window.wafersApi?.canWrite) return;
-      const module = demo.modules.find(item => item.id === suggestState.moduleId);
-      const now = boardNow();   // 기록 시각 기본값 = 화면 기준 시각
-      suggestDraft = { key: suggestState.key, time: `${kstDate.format(now)}T${kstTime.format(now)}`, content: suggestContent(suggestState, module) };
-      setSuggestForm(true);
-      byId('suggest-form').elements.content.focus();
-    }
-
-    function closeSuggestForm() {
-      suggestDraft = null;
-      setSuggestForm(false);
-      byId('suggest-open')?.focus();
-    }
-
-    async function saveSuggestion(event) {
-      event.preventDefault();
-      if (!suggestState || !suggestDraft || !window.wafersApi?.canWrite) return;
-      const form = byId('suggest-form');
-      const error = byId('suggest-error');
-      const content = form.elements.content.value.trim();
-      const time = form.elements.logged_at.value;
-      error.hidden = true;
-      if (!time || !content) {
-        error.textContent = !time ? '기록 시각을 입력해 주세요.' : '기록 내용을 입력해 주세요.';
-        error.hidden = false;
-        (time ? form.elements.content : form.elements.logged_at).focus();
-        return;
-      }
-      const plan = suggestState;
-      const save = byId('suggest-save');
-      save.disabled = true;
-      try {
-        await window.wafersApi.createMaintenanceLog({
-          tool_id: plan.moduleId,
-          alarm_id: plan.alarmId,
-          logged_at: `${time.slice(0, 16)}:00+09:00`,
-          log_type: stepLogType[plan.step],
-          content,
-          author: actorName()
-        });
-        suggestDraft = null;
-        byId('announcement').textContent = `${plan.moduleId} ${flowSteps[plan.step].label} 기록을 저장했습니다.`;
-        renderHistory();
-        byId('suggest-open')?.focus();
-      } catch (failure) {
-        suggestDraft = { ...suggestDraft, time, content: form.elements.content.value };
-        error.textContent = failure.message;
-        error.hidden = false;
-      } finally {
-        save.disabled = false;
-      }
-    }
-
     function renderHistory() {
       const list = byId('history-list');
       list.replaceChildren();
@@ -2291,7 +1647,6 @@
       byId('history-module').textContent = selected ? `${selected.id} · 조치 시각 KST` : '';
       const { everyRecord, allRecords } = moduleRecords(selected);
       const futureCount = everyRecord.length - allRecords.length;
-      renderSuggestion(selected, allRecords);
       renderHistoryFilter(allRecords);
       const records = allRecords.filter(record => historyFilters[historyFilter].match(record));
       if (!records.length) list.append(element('li', 'history-empty', allRecords.length ? `${historyFilters[historyFilter].label} 기록이 없습니다.` : '등록된 조치 기록이 없습니다.'));
@@ -2612,17 +1967,15 @@
     const kstDay = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', day: 'numeric' });
 
     function getChartTrends(module) {
-      // [주석 처리 · DB 연동 대비] 개별 추이가 없는 모듈은 상태별 비율 × 현재값으로 곡선을 지어냈다.
-      // 실제 데이터가 아니므로 꺼 둔다. 추이 데이터가 없으면 현재값 표시(끝점)만 그린다.
-      // const profile = demo.profile[module.status];
+      // 추이 데이터가 없으면 현재값 표시(끝점)만 그린다. (예전의 상태별 비율 곡선은 legacy/removed-cards/misc.js)
       return [
         {
-          horizon: 'day', latest: module.day, values: module.hourlyDay, // 원래: module.hourlyDay ?? profile?.map(part => (.39 + part * .61) * module.day)
+          horizon: 'day', latest: module.day, values: module.hourlyDay,
           tone: color('--day'), shape: 'diamond', fill: 'rgba(159, 200, 252, .22)',
           limit: demo.limits.day, limitTone: '#a2aebb', dash: [2, 5]
         },
         {
-          horizon: 'six', latest: module.six, values: module.hourlySix, // 원래: module.hourlySix ?? profile?.map(part => part * module.six)
+          horizon: 'six', latest: module.six, values: module.hourlySix,
           tone: color('--six'), shape: 'circle', fill: 'rgba(215, 246, 138, .17)',
           limit: demo.limits.six, limitTone: '#9aab83', dash: [6, 5]
         }
@@ -2668,213 +2021,7 @@
       if (open) renderChartTable();
     }
 
-    // ===== 센서 원본 추이 (logs) =====
-    // 센서 정의: logs 컬럼명, 화면 이름, 단위, 기준값, 정상 범위(하한·상한), 소수 자릿수
-    const sensorDefs = [
-      { key: 'flowcoolflowrate', label: '헬륨 냉각 유량', unit: 'sccm', base: 10.5, band: [9.6, 11.4], digits: 2 },
-      { key: 'flowcoolpressure', label: '헬륨 냉각 압력', unit: 'Torr', base: 8.0, band: [7.4, 8.6], digits: 2 },
-      { key: 'iongaugepressure', label: '챔버 진공도', unit: 'mTorr', base: 0.42, band: [0.36, 0.48], digits: 3 },
-      { key: 'etchbeamcurrent', label: '빔 전류', unit: 'mA', base: 245, band: [232, 258], digits: 1 },
-      { key: 'rotationspeed', label: '회전 속도', unit: 'rpm', base: 15, band: [14.2, 15.8], digits: 2 }
-    ];
-    // 모듈별 예시 이상 패턴: [센서, 패턴]. 위험도 기여 요인과 같은 신호가 흔들리도록 맞췄다.
-    const sensorAnomalies = {
-      '03M02': { flowcoolflowrate: 'wobble', flowcoolpressure: 'sag' },
-      '07M01': { flowcoolpressure: 'drift' },
-      '09M02': { rotationspeed: 'wobble' }
-    };
-    const sensorDefault = { '03M02': 'flowcoolflowrate', '07M01': 'flowcoolpressure', '09M02': 'rotationspeed' };
-    const sensorSteps = 24 * 6; // 24시간 × 10분 간격
-    const sensorCache = new Map();
-    let sensorKey;
-
-    function seededRandom(text) {
-      // 모듈·센서 이름으로 항상 같은 예시 값이 나오도록 하는 난수 (mulberry32)
-      let seed = [...text].reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 2654435761), 1779033703) >>> 0;
-      return () => {
-        seed = (seed + 0x6D2B79F5) >>> 0;
-        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
-    }
-
-    function sensorSeries(module, def) {
-      const cacheKey = `${module.id}.${def.key}`;
-      if (sensorCache.has(cacheKey)) return sensorCache.get(cacheKey);
-      // [주석 처리 · DB 연동 대비] 아래는 난수로 센서 값을 만들던 예시 코드다. 실제 값은 logs 10분 평균으로 받는다.
-      // const random = seededRandom(cacheKey);
-      // const half = (def.band[1] - def.band[0]) / 2;
-      // const pattern = sensorAnomalies[module.id]?.[def.key];
-      // const values = [];
-      // for (let step = 0; step <= sensorSteps; step += 1) {
-      //   const progress = step / sensorSteps; // 0 = 24시간 전, 1 = 기준 시각
-      //   let noise = (random() - .5) * half * .7;
-      //   let shift = 0;
-      //   // 패턴별로 최근 구간에서 흔들림·하강·상승을 키운다
-      //   if (pattern === 'wobble') noise *= 1 + 3.2 * Math.max(0, progress - .35) / .65;
-      //   if (pattern === 'sag') shift = -half * 1.3 * Math.max(0, progress - .55) / .45;
-      //   if (pattern === 'drift') shift = half * 1.5 * progress * progress;
-      //   values.push(def.base + shift + noise);
-      // }
-      const values = []; // DB 연결 전에는 빈 목록 → 화면에 '센서 데이터 연결 전' 표시
-      sensorCache.set(cacheKey, values);
-      return values;
-    }
-
-    function sensorFormat(def, value) {
-      return value.toFixed(def.digits);
-    }
-
-    function renderSensor(module) {
-      const hasData = Boolean(module) && (Number.isFinite(module.six) || Number.isFinite(module.day));
-      byId('sensor-module').textContent = module ? `${module.id} · 10분 평균 · 예시 데이터` : '';
-      byId('sensor-empty').hidden = hasData;
-      byId('sensor-chart').hidden = !hasData;
-      byId('sensor-stats').hidden = !hasData;
-      byId('sensor-legend').hidden = !hasData;
-      byId('sensor-empty').textContent = module ? `${module.id}은 대기 상태라 센서 데이터가 없습니다.` : '표시할 모듈이 없습니다.';
-      const picker = byId('sensor-picker');
-      picker.replaceChildren();
-      if (!hasData) return;
-      // 모듈이 바뀌면 위험 요인과 관련된 센서를 먼저 보여준다
-      if (!sensorKey || sensorKey.module !== module.id) sensorKey = { module: module.id, key: sensorDefault[module.id] ?? sensorDefs[0].key };
-      sensorDefs.forEach(def => {
-        const values = sensorSeries(module, def);
-        const outCount = values.filter(value => value < def.band[0] || value > def.band[1]).length;
-        const chip = element('button', `history-control sensor-chip${outCount ? ' has-alert' : ''}`, def.label);
-        chip.type = 'button';
-        chip.setAttribute('aria-pressed', String(def.key === sensorKey.key));
-        chip.setAttribute('aria-controls', 'sensor-chart sensor-stats');
-        if (outCount) chip.title = `최근 24시간 정상 범위 밖 ${outCount}회`;
-        chip.addEventListener('click', () => {
-          sensorKey.key = def.key;
-          renderSensor(selected);
-          picker.querySelector('[aria-pressed="true"]').focus();
-        });
-        picker.append(chip);
-      });
-      // 선택한 센서에 값이 없으면(DB 연결 전) 그래프·수치를 숨기고 안내 문구를 보여준다
-      const current = sensorDefs.find(item => item.key === sensorKey.key);
-      const hasValues = sensorSeries(module, current).length > 0;
-      byId('sensor-chart').hidden = !hasValues;
-      byId('sensor-stats').hidden = !hasValues;
-      byId('sensor-legend').hidden = !hasValues;
-      byId('sensor-empty').hidden = hasValues;
-      if (!hasValues) {
-        byId('sensor-empty').textContent = `${current.label} 데이터 연결 전입니다 (logs.${current.key} 10분 평균).`;
-        return;
-      }
-      renderSensorStats(module);
-      drawSensorChart();
-    }
-
-    function renderSensorStats(module) {
-      const def = sensorDefs.find(item => item.key === sensorKey.key);
-      const values = sensorSeries(module, def);
-      const latest = values.at(-1);
-      const outCount = values.filter(value => value < def.band[0] || value > def.band[1]).length;
-      const latestOut = latest < def.band[0] || latest > def.band[1];
-      const stats = [
-        ['현재값', sensorFormat(def, latest), def.unit, latestOut],
-        ['24시간 최저 – 최고', `${sensorFormat(def, Math.min(...values))} – ${sensorFormat(def, Math.max(...values))}`, def.unit, false],
-        ['정상 범위', `${sensorFormat(def, def.band[0])} – ${sensorFormat(def, def.band[1])}`, def.unit, false],
-        ['범위 밖', String(outCount), `회 / ${values.length}`, outCount > 0]
-      ];
-      byId('sensor-stats').replaceChildren(...stats.map(([name, value, unit, out]) => {
-        const box = element('div');
-        const dd = element('dd', out ? 'is-out' : '', value);
-        dd.append(element('small', null, unit));
-        box.append(element('dt', null, name), dd);
-        return box;
-      }));
-      byId('sensor-chart').setAttribute('aria-label', `${module.id} ${def.label} 최근 24시간. 현재 ${sensorFormat(def, latest)}${def.unit}, 정상 범위 밖 ${outCount}회.`);
-      byId('sensor-period').textContent = `logs.${def.key}`;
-    }
-
-    function drawSensorChart() {
-      const sensorCanvas = byId('sensor-chart');
-      if (sensorCanvas.hidden || !selected || !sensorKey) return;
-      const { width, height } = sensorCanvas.getBoundingClientRect();
-      const context = sensorCanvas.getContext('2d');
-      if (!context || !width || !height) return;
-      const ratio = window.devicePixelRatio || 1;
-      sensorCanvas.width = Math.round(width * ratio);
-      sensorCanvas.height = Math.round(height * ratio);
-      context.setTransform(ratio, 0, 0, ratio, 0, 0);
-
-      const def = sensorDefs.find(item => item.key === sensorKey.key);
-      const values = sensorSeries(selected, def);
-      if (!values.length) return;
-      // 세로축: 정상 범위와 실제 값이 모두 들어가도록 여유를 둔다
-      const low = Math.min(def.band[0], ...values);
-      const high = Math.max(def.band[1], ...values);
-      const pad = (high - low) * .12;
-      const yMin = low - pad;
-      const yMax = high + pad;
-      const plot = { left: 52, top: 10, right: width - 10, bottom: height - 22 };
-      const xAt = index => plot.left + index / sensorSteps * (plot.right - plot.left);
-      const yAt = value => plot.bottom - (value - yMin) / (yMax - yMin) * (plot.bottom - plot.top);
-      context.font = `12px ${color('--mono')}`;
-      context.textBaseline = 'middle';
-
-      // 정상 범위 띠
-      context.fillStyle = 'rgba(170, 245, 201, .10)';
-      context.fillRect(plot.left, yAt(def.band[1]), plot.right - plot.left, yAt(def.band[0]) - yAt(def.band[1]));
-      context.strokeStyle = 'rgba(170, 245, 201, .35)';
-      context.lineWidth = 1;
-      [def.band[0], def.band[1]].forEach(value => {
-        context.beginPath();
-        context.moveTo(plot.left, yAt(value));
-        context.lineTo(plot.right, yAt(value));
-        context.stroke();
-      });
-      // 세로축 눈금: 하한·기준·상한
-      context.fillStyle = color('--muted');
-      context.textAlign = 'right';
-      [def.band[0], def.base, def.band[1]].forEach(value => context.fillText(sensorFormat(def, value), plot.left - 6, yAt(value)));
-      // 가로축 눈금: 위험 추이 그래프와 같은 24시간 창
-      const ticks = width < 420 ? [0, 12, 24] : [0, 6, 12, 18, 24];
-      ticks.forEach(hour => {
-        const x = plot.left + hour / 24 * (plot.right - plot.left);
-        context.strokeStyle = color('--grid');
-        context.beginPath();
-        context.moveTo(x, plot.top);
-        context.lineTo(x, plot.bottom);
-        context.stroke();
-        context.textAlign = hour === 0 ? 'left' : hour === 24 ? 'right' : 'center';
-        context.fillText(kstTime.format(from + hour * hourMs), x, height - 8);
-      });
-      // 원본 선
-      context.strokeStyle = color('--text');
-      context.lineWidth = 1.4;
-      context.lineJoin = 'round';
-      context.beginPath();
-      values.forEach((value, index) => (index ? context.lineTo(xAt(index), yAt(value)) : context.moveTo(xAt(index), yAt(value))));
-      context.stroke();
-      // 정상 범위 밖 점
-      context.fillStyle = '#ff8c9c';
-      values.forEach((value, index) => {
-        if (value >= def.band[0] && value <= def.band[1]) return;
-        context.beginPath();
-        context.arc(xAt(index), yAt(value), 2.6, 0, 2 * Math.PI);
-        context.fill();
-      });
-      // 위험 추이 그래프에서 고른 시각(경보·조치 기록)을 같은 위치에 세로선으로 표시
-      if (marker) {
-        const x = plot.left + (marker.timestamp - from) / (snapshotAt - from) * (plot.right - plot.left);
-        context.strokeStyle = color('--text');
-        context.setLineDash([4, 4]);
-        context.beginPath();
-        context.moveTo(x, plot.top);
-        context.lineTo(x, plot.bottom);
-        context.stroke();
-        context.setLineDash([]);
-      }
-    }
-
     function drawChart() {
-      // drawSensorChart();   // [주석 처리 · 센서 API 대기] 센서 카드가 없어서 그리지 않음
       if (canvas.hidden) return;
       const { width, height } = canvas.getBoundingClientRect();
       const context = canvas.getContext('2d');
@@ -3034,34 +2181,7 @@
       byId('chart-period').textContent = `최근 24시간 · ${kstDay.format(from)} ${kstTime.format(from)} – ${kstDay.format(snapshotAt)} ${kstTime.format(snapshotAt)} KST`;
     }
     renderSnapshot();
-    for (const [value, stage] of Object.entries(workOrderStatuses)) {
-      workPreviewStatus.add(new Option(stage.label, value));
-    }
-    // 시작 시: 처음 상태를 기억하고, 브라우저에 저장된 처리 상태를 모듈에 반영
-    for (const module of demo.modules) {
-      if (!module.workOrder) continue;
-      module.workOrder.initialStatus = module.workOrder.status;
-      module.workOrder.status = workState(module).status;
-    }
-    byId('work-reset').addEventListener('click', () => {
-      if (!selected?.workOrder) return;
-      try { localStorage.removeItem(workKey(selected.id)); } catch { /* 무시 */ }
-      selected.workOrder.status = selected.workOrder.initialStatus;
-      renderNextAction(selected);
-      byId('announcement').textContent = `${selected.id} 작업을 예시 처음 상태로 되돌렸습니다. 남긴 조치 기록은 그대로 둡니다.`;
-    });
-    workPreviewRole.addEventListener('change', renderWorkScenario);
-    workPreviewStatus.addEventListener('change', renderWorkScenario);
-    workPreviewForm.addEventListener('submit', showWorkPreviewRequest);
-    workPreviewForm.addEventListener('input', () => {
-      workPreviewJson.hidden = true;
-      byId('work-preview-error').hidden = true;
-    });
-    byId('work-preview-cancel').addEventListener('click', () => {
-      const opener = openWorkAction?.button;
-      closeWorkPreviewForm();
-      opener?.focus();
-    });
+    demo.modules.forEach(restoreWorkOrderStatus);   // 브라우저에 남은 작업지시 상태 반영
     renderModelInfo();
     renderModelPerf();
     renderBoard();
@@ -3085,7 +2205,6 @@
       // 보고 있던 모듈은 새 값으로 다시 표시
       const next = demo.modules.find(module => module.id === keepId);
       if (next && !moduleButtons.get(next.id)?.hidden) showModule(next, false);
-      renderMyQueue();
       moduleButtons.get(focusedId)?.focus({ preventScroll: true });
     }
     window.wafersBoard = { refresh: refreshBoard };
@@ -3134,14 +2253,6 @@
     });
     historyForm.addEventListener('input', rememberHistoryDraft);
     historyForm.addEventListener('submit', submitHistory);
-    // 다음 조치 제안 양식: 저장 버튼을 눌러야만 기록된다
-    byId('suggest-form').addEventListener('submit', saveSuggestion);
-    byId('suggest-form').addEventListener('input', event => {
-      if (!suggestDraft) return;
-      if (event.target.name === 'content') suggestDraft.content = event.target.value;
-      if (event.target.name === 'logged_at') suggestDraft.time = event.target.value;
-    });
-    byId('suggest-cancel').addEventListener('click', closeSuggestForm);
     window.addEventListener('storage', event => {
       if (!selected || event.storageArea !== localStorage || (event.key && !event.key.startsWith(historyPrefix(selected.id)))) return;
       clearMarker();
@@ -3204,61 +2315,6 @@
       (chartDialog.contains(button) ? buttons[0] : button).focus();
     });
     new ResizeObserver(drawChart).observe(canvas);
-    // new ResizeObserver(drawSensorChart).observe(byId('sensor-chart'));   // [주석 처리 · 센서 API 대기] 센서 카드 크기 변화 감시
-
-    // ===== 현황 요약 =====
-    // 전체: 모듈 수 / 감시: 대기(idle) 아닌 모듈 / 확인 필요: 관찰+우선 / 활성 경보: 경보가 걸린 모듈
-    function renderOverview() {
-      const modules = demo.modules;
-      const count = status => modules.filter(module => module.status === status).length;
-      const tools = new Set(modules.map(module => module.id.slice(0, 2))).size;
-      const monitored = modules.filter(module => module.status !== 'idle').length;
-      const attention = count('watch') + count('priority');
-      const alarms = modules.filter(module => module.alarm);
-      const snapshot = Date.parse(demo.snapshot);
-      // 기준 시각 이전 24시간 안에 발령된 경보 수
-      const recent = alarms.filter(module => snapshot - Date.parse(module.alarm.firedAt) <= 24 * 3600e3).length;
-      const kpi = (title, value, note, alert = false) => {
-        const box = element('dl', `overview-kpi${alert ? ' is-alert' : ''}`);
-        const dd = element('dd');
-        dd.append(element('strong', null, String(value).padStart(2, '0')), element('small', null, note));
-        box.append(element('dt', null, title), dd);
-        return box;
-      };
-      // 상태 비율 막대: 정상·관찰·우선·대기 순
-      const parts = [['normal', '정상', '#5a9876'], ['watch', '관찰', '#c48a40'], ['priority', '우선 점검', '#e57585'], ['idle', '대기', '#818999']]
-        .map(([status, label, color]) => ({ status, label, color, n: count(status) }));
-      const ratio = element('div', 'overview-ratio');
-      const head = element('div', 'overview-ratio-title');
-      head.append(element('span', null, '상태 비율'), element('span', 'mono', `${modules.length}개 모듈`));
-      const bar = element('div', 'ratio-bar');
-      bar.setAttribute('role', 'img');
-      bar.setAttribute('aria-label', parts.map(p => `${p.label} ${p.n}개`).join(', '));
-      const legend = element('ul', 'ratio-legend');
-      for (const p of parts) {
-        if (p.n) {
-          const seg = element('span');
-          seg.style.setProperty('--n', p.n);
-          seg.style.setProperty('--c', p.color);
-          seg.title = `${p.label} ${p.n}개 (${Math.round(100 * p.n / modules.length)}%)`;
-          bar.append(seg);
-        }
-        const item = element('li');
-        const dot = element('i');
-        dot.style.setProperty('--c', p.color);
-        item.append(dot, `${p.label} `, element('b', null, String(p.n)));
-        legend.append(item);
-      }
-      ratio.append(head, bar, legend);
-      byId('overview-summary').replaceChildren(
-        kpi('전체 모듈', modules.length, `설비 ${tools}대`),
-        kpi('감시 중', monitored, `감시 범위 ${Math.round(100 * monitored / modules.length)}%`),
-        kpi('확인 필요', attention, `우선 점검 ${count('priority')}`, attention > 0),
-        kpi('활성 경보', alarms.length, `최근 24시간 ${recent}건`, alarms.length > 0),
-        ratio
-      );
-    }
-    // renderOverview(); // 현황 요약 꺼 둠 (상태판 필터와 중복) — 위 HTML 주석과 함께 되살리면 다시 표시
 
     // ===== 예시 로그인 상태와 로그아웃 =====
     // 로그인 화면이 sessionStorage 에 남긴 예시 계정을 읽는다 (없으면 운영팀 예시 계정)
@@ -3269,12 +2325,6 @@
     const roleNames = { operations: '운영팀', maintenance: '설비팀' };
     byId('account-role').textContent = roleNames[session.role] ?? '운영팀';
     byId('account-id').textContent = session.account || '예시 계정';
-    // 다음 조치 카드의 예시 역할도 로그인 역할에 맞춘다
-    const previewRole = byId('work-preview-role');
-    if (roleNames[session.role] && previewRole.value !== session.role) {
-      previewRole.value = session.role;
-      previewRole.dispatchEvent(new Event('change'));
-    }
     byId('logout-button').addEventListener('click', () => {
       // 로그인 상태(이 탭의 세션)만 지운다. 경보 확인·조치 기록은 DB 대신 쓰는 예시 기록이라 남겨 둔다
       try {
