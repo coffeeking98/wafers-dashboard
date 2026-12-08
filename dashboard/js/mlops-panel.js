@@ -3,15 +3,19 @@
  * dashboard/css/mlops-panel.css와 dashboard/js/mlops-panel.js 연결 2줄로 붙인다.
  * 조회는 proxy/readonly_proxy.py(:8001), 인증 제어는 legacy/app/dashboard_server.py(:8774)를 사용한다.
  * 헤더 아래 운영 지표 줄(.mlops-strip)은 2026-12-08 화면에서 뺐다. 원본은 legacy/removed-cards/mlops-strip/ 참고.
+ * 배포(Nginx)에서는 같은 출처로 조회만 하고 전환·롤백은 잠근다.
+ * 상태판·다음 조치 카드 구조를 보존하기 위해 #model-dialog 안에만 내용을 넣는다.
  * 파일 레지스트리 제어이며 PostgreSQL 실쓰기·상시 추론 워커 교체와는 구분한다.
  */
 (() => {
   'use strict';
   const params = new URLSearchParams(location.search);
-  // ?api_base=가 우선이다. 제어 서버(:8774)에서는 같은 출처, 그 밖은 읽기 전용 :8001이 기본이다.
+  // ?api_base=가 우선이다. 제어 서버(:8774)·배포(Nginx, 포트 없는 http 출처)에서는 같은 출처,
+  // 그 밖(file://·포트 지정 로컬)은 읽기 전용 :8001이 기본이다. 배포 판정은 api-adapter.js 와 같다.
   const localHost = host => ['127.0.0.1', 'localhost', '[::1]'].includes(host);
-  const defaultBase = localHost(location.hostname) && location.port === '8774'
-    ? location.origin : 'http://127.0.0.1:8001';
+  const controlServer = localHost(location.hostname) && location.port === '8774';
+  const servedByDeploy = /^https?:$/.test(location.protocol) && !(localHost(location.hostname) && location.port !== '');
+  const defaultBase = controlServer || servedByDeploy ? location.origin : 'http://127.0.0.1:8001';
   let base;
   try {
     base = new URL(params.get('api_base') || defaultBase, location.href);
@@ -19,7 +23,10 @@
     base.search = ''; base.hash = '';
     base.pathname = base.pathname.replace(/\/$/, '');
   } catch { return; }
-  const readOnly = localHost(base.hostname) && base.port === '8001';
+  const proxyReadOnly = localHost(base.hostname) && base.port === '8001';
+  // 배포 Nginx 는 GET만 전달하므로 같은 출처여도 조회 전용이다.
+  const deployReadOnly = servedByDeploy && base.origin === location.origin;
+  const readOnly = proxyReadOnly || deployReadOnly;
   // 출처가 다른 주소는 조회만 한다. 같은 출처여도 :8001 중계는 쓰기를 허용하지 않는다.
   const writable = !readOnly && base.origin === location.origin;
   let live = false, busy = false, models = [], panel, notice, workflowToken;
@@ -73,7 +80,9 @@
       ? '버전별 성적: 80~100% 운영 재생 평가. 고정 오프라인 기준(70~100%)과 별도입니다.'
       : '고정 오프라인 기준(70~100%): 재현율 70.3% · F2 0.629 · 주간 오경보 1.07/주. 운영 지표는 미연결입니다.';
     const modeNote = panel.querySelector('[data-mode]');
-    modeNote.textContent = readOnly
+    modeNote.textContent = deployReadOnly
+      ? '배포 화면은 조회 전용입니다 — 전환·롤백은 인증된 제어 서버에서 실행'
+      : proxyReadOnly
       ? '읽기 전용 중계(:8001) — 전환·롤백은 제어 서버(:8774) 또는 로컬 제어 API에서 실행'
       : writable ? '로컬 파일 레지스트리 제어 · 전환 전 확인 및 서버 승격 게이트 적용'
         : '이 주소는 조회 전용입니다. 전환·롤백은 인증된 제어 서버에서 실행합니다.';
@@ -94,7 +103,7 @@
       button.type = 'button';
       button.dataset.version = model.version;
       button.disabled = busy || !live || !writable || model.is_active || !model.can_activate;
-      button.title = readOnly ? '읽기 전용 중계에서는 변경할 수 없습니다.' : model.note || label;
+      button.title = readOnly ? '조회 전용 주소에서는 변경할 수 없습니다.' : model.note || label;
       button.addEventListener('click', () => confirmActivation(model));
       action.append(button); row.append(action); tbody.append(row);
     }
