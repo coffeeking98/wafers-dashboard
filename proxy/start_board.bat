@@ -17,6 +17,6 @@ if %errorlevel%==0 (
 )
 
 REM 3) 2안 로그인 화면 열기 (기본 브라우저)
-start "" "%~dp0..\..\BOARD_EX\option-2-login.html"
+start "" "%~dp0..\dashboard\login.html"
 echo 2안 화면을 열었습니다. 이 창은 닫아도 됩니다.
 timeout /t 3 >nul

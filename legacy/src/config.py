@@ -7,7 +7,7 @@ from pathlib import Path
 WORKSPACE_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = WORKSPACE_DIR / "app" / "web"
 ASSETS_DIR = WEB_DIR / "assets"
-DEMO_FLEET_PATH = WORKSPACE_DIR / "data" / "demo" / "demo_fleet.json"
+DEMO_FLEET_PATH = WORKSPACE_DIR.parent / "data" / "demo" / "demo_fleet.json"
 DEFAULT_WORKSPACE_DB = WORKSPACE_DIR / ".local" / "work-orders.sqlite3"
 
 DEFAULT_HOST = "127.0.0.1"
