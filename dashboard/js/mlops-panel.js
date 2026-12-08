@@ -4,7 +4,7 @@
  * 조회는 proxy/readonly_proxy.py(:8001), 인증 제어는 legacy/app/dashboard_server.py(:8774)를 사용한다.
  * 헤더 아래 운영 지표 줄(.mlops-strip)은 2026-12-08 화면에서 뺐다. 원본은 legacy/removed-cards/mlops-strip/ 참고.
  * 배포(Nginx)에서는 같은 출처로 조회만 하고 전환·롤백은 잠근다.
- * #model-dialog 안에만 내용을 넣어 상태판·다음 조치 카드 구조를 보존한다.
+ * 상태판·다음 조치 카드 구조를 보존하기 위해 #model-dialog 안에만 내용을 넣는다.
  * 파일 레지스트리 제어이며 PostgreSQL 실쓰기·상시 추론 워커 교체와는 구분한다.
  */
 (() => {
