@@ -37,6 +37,26 @@
     note.title = text;   // 잘린 문구는 마우스를 올리면 전체 표시
     bar.append(toggle, note);
     host.prepend(bar);
+    addFold(host, bar);
+  }
+
+  // [좁은 화면] 재생 막대를 접는 버튼: 580px 이하에서만 보이고, 누르면 막대가 헤더 아래 줄에 펼쳐진다
+  function addFold(host, bar) {
+    const fold = document.createElement('button');
+    fold.type = 'button';
+    fold.className = 'replay-fold';
+    fold.setAttribute('aria-expanded', 'false');
+    const label = () => `${bar.classList.contains('is-playing') ? '재생 중' : '재생'} ${bar.classList.contains('is-open') ? '▴' : '▾'}`;
+    fold.textContent = label();
+    fold.addEventListener('click', () => {
+      const open = bar.classList.toggle('is-open');
+      fold.setAttribute('aria-expanded', String(open));
+      fold.textContent = label();
+    });
+    // 재생/정지가 바뀌면 접힌 버튼 글자도 바꾼다 (접혀 있어도 재생 중인지 보이게)
+    new MutationObserver(() => { fold.textContent = label(); fold.classList.toggle('is-playing', bar.classList.contains('is-playing')); })
+      .observe(bar, { attributes: true, attributeFilter: ['class'] });
+    host.prepend(fold);
   }
 
   function mount({ max }) {
@@ -78,6 +98,7 @@
 
     bar.append(toggle, speed, slider);
     host.prepend(bar);   // 헤더 오른쪽 상태 줄 맨 앞 (서버 데이터 · 기준 시각 바로 왼쪽)
+    addFold(host, bar);  // 좁은 화면용 접기 버튼
 
     let timer = null;
     let elapsed = (api.minutes ?? max) * 60;   // 재생 위치 (초). 마지막 시점이면 끝에 둔다
@@ -171,8 +192,12 @@
       @media (max-width: 960px) {
         .replay-bar { flex: 1 1 100%; justify-content: flex-end; padding-right: 0; border-right: 0; }
       }
+      .replay-fold { display: none; min-height: 32px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 3px; color: var(--text); background: transparent; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+      .replay-fold.is-playing { border-color: var(--six); color: var(--six); }
       @media (max-width: 580px) {
-        .replay-bar { justify-content: flex-start; }
+        .replay-fold { display: inline-block; }                       /* 좁은 화면: 접기 버튼만 보이고 */
+        .replay-bar { order: 10; justify-content: flex-start; }       /* 펼치면 상태 줄 아래 한 줄로 */
+        .replay-bar:not(.is-open) { display: none; }
         .replay-slider { flex: 1 1 auto; width: auto; min-width: 80px; }
       }`;
     document.head.append(style);

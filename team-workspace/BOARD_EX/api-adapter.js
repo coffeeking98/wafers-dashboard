@@ -1,11 +1,13 @@
 /*
  * 2안 서버 조회 연결 층 (읽기 전용)
  * ------------------------------------------------------------
- * - 서버에서 GET으로 읽기만 한다. POST·PUT·DELETE 함수는 이 파일에 아예 없다.
- * - 정비 기록 작성·수정·삭제, 경보 확인, 결재 처리는 계속 예시 모드(브라우저 저장)로 동작한다.
+ * - 서버에서 GET으로 읽기만 한다. 쓰기는 정비 기록 추가(POST /api/maintenance-logs) 하나뿐이고,
+ *   이 PC의 로컬 시험 API(http://127.0.0.1:8100, wafers-core run_local.bat)일 때만 켜진다 (canWrite).
+ *   운영 서버·읽기 전용 중계(8001)·그 밖의 주소에는 쓰기 요청을 보내지 않는다. PUT·DELETE 함수는 없다.
+ * - 정비 기록 수정·삭제, 경보 확인, 결재 처리는 계속 예시 모드(브라우저 저장)로 동작한다.
  * - 화면 파일(option-2-split.html)은 이 파일이 없어도 그대로 예시 데이터로 동작한다.
  *   지우는 법: 이 파일 삭제 + option-2-split.html 의 <script src="./api-adapter.js"> 한 줄 삭제.
- * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...).
+ * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...). 기본값은 이 PC의 읽기 전용 중계.
  * - 끄기: 주소 뒤에 ?api=off 를 붙이면 서버를 부르지 않고 예시 데이터로 연다.
  * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다 (없으면 마지막 시점).
  */
@@ -13,9 +15,10 @@
   'use strict';
 
   // ===== 설정 (여기 한 곳만 고친다) =====
-  // 브라우저가 메인 서버를 직접 부르면 CORS에 막힐 수 있다 → 이 PC의 읽기 전용 중계(tools/readonly-proxy)를 쓰려면
-  // 아래 주소를 'http://127.0.0.1:8001' 로 바꾸거나, 화면 주소 뒤에 ?api_base=http://127.0.0.1:8001 을 붙인다.
-  const DEFAULT_API_BASE = 'http://3.38.6.8:8000';
+  // 브라우저가 메인 서버(http://3.38.6.8:8000)를 직접 부르면 CORS에 막힌다.
+  // 그래서 기본값은 이 PC의 읽기 전용 중계(tools/readonly-proxy, GET만 전달)다. 중계는 start_board.bat 로 켠다.
+  // 메인 서버를 직접 부르려면 화면 주소 뒤에 ?api_base=http://3.38.6.8:8000 을 붙인다.
+  const DEFAULT_API_BASE = 'http://127.0.0.1:8001';
   const HEALTH_TIMEOUT_MS = 4000;   // 서버 살아 있는지 확인 대기 시간
   const REQUEST_TIMEOUT_MS = 8000;  // 그 밖의 조회 대기 시간
   const TREND_HOURS = 24;           // 추이 그래프 구간 (화면은 최근 24시간)
@@ -25,6 +28,12 @@
   const enabled = params.get('api') !== 'off';            // ?api=off 이면 서버를 부르지 않음
   const replay = params.get('replay');                     // 재생 분 (선택)
   const API_BASE = params.get('api_base') || DEFAULT_API_BASE;   // ?api_base= 로 잠깐 바꿔 볼 수 있음
+  const isThisPc = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(API_BASE);      // 이 PC 안의 주소인지
+  const isLocalProxy = isThisPc && new URL(API_BASE).port === '8001';                        // 이 PC의 읽기 전용 중계(8001)를 쓰는지
+  // 그 밖의 이 PC 주소(예: http://127.0.0.1:8100)는 wafers-core 로컬 시험 API (run_local.bat).
+  // 쓰기(정비 기록 추가)는 이 PC의 로컬 시험 API 포트(8100)일 때만 허용한다. 운영 서버·중계로는 절대 쓰지 않는다.
+  const LOCAL_API_PORT = '8100';
+  const canWrite = enabled && /^http:\/\/(127\.0\.0\.1|localhost):8100\/?$/.test(API_BASE) && new URL(API_BASE).port === LOCAL_API_PORT;
 
   // 원래 앱의 부위 이름 → 절면도(v3) 부품 키 (app/web/lab-fleet.js SUBSYSTEM_PART 와 같은 표)
   const SUBSYSTEM_PART = {
@@ -132,7 +141,7 @@
       LOG_TYPE_LABELS[log.log_type] ?? '기타',
       log.content ?? '',
       null,
-      { operator: log.author ?? '', status: log.log_type === 'done' ? 'done' : 'progress', alarmId: log.alarm_id ?? null, serverLogId: log.log_id }
+      { operator: log.author ?? '', status: log.log_type === 'done' ? 'done' : 'progress', alarmId: log.alarm_id ?? null, serverLogId: log.log_id, logType: log.log_type ?? 'other' }
     ];
   }
 
@@ -181,12 +190,20 @@
     const timer = setTimeout(() => controller.abort(), timeoutMs);   // 대기 시간 넘으면 취소
     try {
       const response = await fetch(url(path, query), { method: 'GET', cache: 'no-store', signal: controller.signal, headers: { Accept: 'application/json' } });
-      if (response.status === 502) throw new Error(`${path} 중계는 켜졌지만 메인 서버에 닿지 못함 (502)`);
-      if (!response.ok) throw new Error(`${path} 응답 ${response.status}`);
+      if (response.status === 502 && isLocalProxy) throw new Error(`${path} 중계는 켜졌지만 메인 서버(3.38.6.8)에 닿지 못함 (502) · 서버 상태나 네트워크를 확인하세요`);
+      if (!response.ok) {
+        const kind = response.status >= 500 ? '서버 오류' : '요청 오류';   // 5xx: 서버 내부 문제, 4xx: 주소·값 문제
+        throw Object.assign(new Error(`${path} ${kind}(${response.status})`), { httpStatus: response.status });
+      }
       return await response.json();
     } catch (error) {
       if (error.name === 'AbortError') throw new Error(`${path} 응답 없음 (${timeoutMs / 1000}초)`);
-      if (error instanceof TypeError) throw new Error(`${path} 연결 실패 · 서버가 꺼졌거나 브라우저가 막음(CORS)`);
+      if (error instanceof TypeError) {
+        // 중계 주소인데 닿지 않으면 중계가 꺼진 것 → 실행 방법을 알려 준다
+        if (isLocalProxy) throw new Error(`${path} 중계에 연결 실패 · 중계(start_board.bat 또는 run_proxy.bat)를 먼저 실행하세요`);
+        if (isThisPc) throw new Error(`${path} ${API_BASE} 에 연결 실패 · 로컬 API(wafers-core 의 run_local.bat)가 켜져 있는지 확인하세요`);
+        throw new Error(`${path} 연결 실패 · 서버가 꺼졌거나 브라우저가 막음(CORS)`);
+      }
       throw error;
     } finally {
       clearTimeout(timer);
@@ -309,6 +326,17 @@
     const top = [...(detail.subsystems ?? [])].sort((a, b) => (b.risk_share_pct ?? 0) - (a.risk_share_pct ?? 0))[0];
     if (top) module.action = `${top.subsystem} · ${top.top_action ?? '점검'}`;
     module.apiSubsystems = detail.subsystems ?? [];   // 부위별 집계 원본 (추후 화면용)
+    module.alarm.parentId = detail.alarm?.parent_alarm_id ?? null;   // 상향 경보면 이전(상위) 경보 번호
+    module.alarmAdvice = toAdvice(detail);                            // 다음 조치 제안 카드의 점검 내용
+  }
+
+  // 경보 상세 → 점검 내용: 위험을 올린 부위 상위 3곳과 권장 조치
+  function toAdvice(detail) {
+    return [...(detail?.subsystems ?? [])]
+      .filter(item => (item.risk_share_pct ?? 0) > 0)
+      .sort((a, b) => (b.risk_share_pct ?? 0) - (a.risk_share_pct ?? 0))
+      .slice(0, 3)
+      .map(item => ({ subsystem: item.subsystem, share: pctText(item.risk_share_pct), action: item.top_action ?? '' }));
   }
 
   // 연속 초과 횟수: 서버가 직접 주지 않으므로 10분 간격 추이의 마지막 점들로 센다
@@ -344,7 +372,6 @@
   // 받은 모듈 목록을 2안 데이터 객체에 그 자리에서 반영한다 (화면 코드는 같은 객체를 그대로 읽음)
   function commit(modules, toolsBody) {
     const { demo, demoFactors } = ctx;
-    const previous = new Map(demo.modules.map(module => [module.id, module]));
     Object.keys(demoFactors).forEach(key => delete demoFactors[key]);   // 예시 요인은 서버 모드에서 쓰지 않음
     const limits = modules.find(module => Number.isFinite(module.limits?.six) && Number.isFinite(module.limits?.day))?.limits;
     if (limits) demo.limits = { ...limits };
@@ -353,9 +380,7 @@
       buildHistory(module);
       applyAlarmDetail(module);
       applyConsec(module);
-      // 작업지시·결재는 서버 API가 없어 예시(브라우저 저장)로 유지한다
-      const old = previous.get(module.id);
-      if (old?.workOrder) module.workOrder = { ...old.workOrder };
+      // 작업지시·결재는 서버 API가 없으므로 예시 작업지시를 서버 데이터에 섞지 않는다 (예시 모드 ?api=off 에서만 표시)
     });
     demo.modules.splice(0, demo.modules.length, ...modules);
     if (!modules.some(module => module.id === demo.defaultModule)) demo.defaultModule = (modules.find(module => module.status === 'priority') ?? modules[0]).id;
@@ -389,7 +414,41 @@
     console.warn('[api-adapter] 일부 누락:', warnings);
   }
 
-  // 처음 열 때: 전체 장비의 추이·정비 기록·경보 상세까지 받는다
+  // 정비 기록: 재생 시점과 무관하므로 장비마다 한 번만 받는다
+  async function fetchLogs(module, warnings) {
+    if (logCache.has(module.id)) return;
+    try {
+      logCache.set(module.id, (await getJson('/api/maintenance-logs', { tool_id: module.id }))?.logs ?? []);
+    } catch (error) {
+      warnings.push(`${module.id} 정비 기록: ${error.message}`);
+    }
+  }
+
+  // 처음 보여 줄 모듈: 지난번 기본 모듈 → 우선 점검 → 첫 장비
+  const firstModule = (modules, demo) =>
+    modules.find(module => module.id === (selectedId ?? demo.defaultModule)) ?? modules.find(module => module.status === 'priority') ?? modules[0];
+
+  // 나머지 장비의 추이·정비 기록·경보 상세를 뒤에서 채운다 (화면은 이미 떠 있음). 4건씩 동시에.
+  function fillRest() {
+    return enqueue(async () => {
+      const warnings = [];
+      const rest = ctx.demo.modules.filter(module => module.seriesMinutes !== minutes || !logCache.has(module.id));
+      for (let i = 0; i < rest.length; i += 4) {
+        await Promise.all(rest.slice(i, i + 4).map(async module => {
+          await fetchModuleDetail(module, warnings);
+          await fetchLogs(module, warnings);
+          buildHistory(module);
+          applyAlarmDetail(module);
+          applyConsec(module);
+        }));
+      }
+      state.warnings.push(...warnings);
+      reportWarnings(state.warnings, '서버 데이터로 표시 중');
+      if (rest.length) window.wafersBoard?.refresh();   // 다 받은 뒤 한 번 다시 그림 (고른 모듈·필터는 유지)
+    });
+  }
+
+  // 처음 열 때: 장비 목록과 처음 보여 줄 모듈 1대만 먼저 받아 화면을 띄우고, 나머지는 뒤에서 받는다
   async function load({ demo, demoFactors }) {
     if (!enabled) {
       setSourceLabel('예시 데이터', '?api=off 로 서버 조회를 껐습니다');
@@ -404,22 +463,19 @@
         fetchModules(minutes),
         getJson('/api/fleet/summary', replayQuery(minutes)).catch(error => { state.warnings.push(error.message); return null; })
       ]);
-      await Promise.all(modules.map(async module => {
-        await fetchModuleDetail(module, state.warnings);
-        try {
-          logCache.set(module.id, (await getJson('/api/maintenance-logs', { tool_id: module.id }))?.logs ?? []);
-        } catch (error) {
-          state.warnings.push(`${module.id} 정비 기록: ${error.message}`);
-        }
-      }));
+      const first = firstModule(modules, demo);
+      showBanner('loading', `서버 데이터를 불러오는 중… ${first.id} 먼저 표시합니다`);
+      await Promise.all([fetchModuleDetail(first, state.warnings), fetchLogs(first, state.warnings)]);   // 처음 모듈만 먼저
+      demo.defaultModule = first.id;
       commit(modules, toolsBody);
       state.mode = 'server';
       state.summary = summary;
       state.replayMaxMinutes = await resolveReplayMax(summary);   // 재생 막대 최대값 (못 받으면 null + 사유)
-      setSourceLabel('서버 데이터', `${API_BASE} · 조회 전용`);
+      setSourceLabel('서버 데이터', `${API_BASE} · ${canWrite ? '조회 · 정비 기록 추가(로컬 시험)' : '조회 전용'}`);
       relabelEvidence();
       reportWarnings(state.warnings, '서버 데이터로 표시 중');
       document.dispatchEvent(new CustomEvent('wafers-api:ready', { detail: { minutes, max: state.replayMaxMinutes } }));   // 재생 막대에 알림
+      setTimeout(fillRest, 0);   // 화면을 먼저 그린 뒤 나머지 장비를 받는다
     } catch (error) {
       // 서버를 못 쓰면 예시 데이터 그대로 연다 (demo 는 손대지 않은 상태)
       state.mode = 'fallback';
@@ -427,7 +483,9 @@
       setSourceLabel('예시 데이터', `서버 연결 실패: ${error.message}`);
       showBanner(error.empty ? 'warn' : 'error', error.empty
         ? '서버에 연결됐지만 장비 목록이 비어 있어 예시 데이터로 표시합니다'
-        : `서버에 연결하지 못해 예시 데이터로 표시합니다 · ${error.message}`);
+        : error.httpStatus
+          ? `서버가 오류로 응답해 예시 데이터로 표시합니다 · ${error.message}`   // 연결은 됐지만 서버가 오류를 돌려줌
+          : `서버에 연결하지 못해 예시 데이터로 표시합니다 · ${error.message}`);
       console.warn('[api-adapter] 예시 모드로 전환:', error);
       document.dispatchEvent(new CustomEvent('wafers-api:fallback', { detail: { reason: error.message } }));   // 재생 막대가 안내만 표시
     }
@@ -487,7 +545,7 @@
 
   function refreshFor(module) {
     if (selectedId !== module.id) return;      // 그사이 다른 모듈을 골랐으면 무시
-    const needsDetail = module.seriesMinutes !== minutes || (module.alarm && !alarmCache.has(module.alarm.id));
+    const needsDetail = module.seriesMinutes !== minutes || (module.alarm && !alarmCache.has(module.alarm.id)) || !logCache.has(module.id);
     if (!needsDetail) {
       if (setSnapshotFor(module)) window.wafersBoard?.refresh();   // 기준 시각만 바뀌면 바로 다시 그림
       return;
@@ -495,6 +553,7 @@
     enqueue(async () => {
       const warnings = [];
       await fetchModuleDetail(module, warnings);
+      await fetchLogs(module, warnings);   // 아직 안 받은 정비 기록도
       buildHistory(module);
       applyAlarmDetail(module);
       applyConsec(module);
@@ -504,9 +563,59 @@
     });
   }
 
+  // ===== 쓰기: 정비 기록 1건 추가 (로컬 시험 API 전용) =====
+  // 사람이 다음 조치 카드의 저장 버튼을 눌렀을 때만 부른다. 자동 저장은 없다.
+  async function createMaintenanceLog(body) {
+    if (!canWrite || state.mode !== 'server') throw new Error('로컬 시험 API(127.0.0.1:8100)에서만 저장할 수 있습니다');
+    const payload = {
+      tool_id: String(body.tool_id),
+      alarm_id: body.alarm_id ?? null,
+      logged_at: body.logged_at,
+      log_type: body.log_type,
+      content: body.content,
+      author: body.author
+    };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let saved;
+    try {
+      const response = await fetch(url('/api/maintenance-logs'), {
+        method: 'POST', cache: 'no-store', signal: controller.signal,
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) {
+        let detail = '';
+        try { detail = (await response.json())?.detail; } catch { /* 본문 없음 */ }
+        throw new Error(`저장 실패 (${response.status})${typeof detail === 'string' && detail ? ` · ${detail}` : ''}`);
+      }
+      saved = await response.json();
+    } catch (error) {
+      if (error.name === 'AbortError') throw new Error(`저장 응답 없음 (${REQUEST_TIMEOUT_MS / 1000}초)`);
+      if (error instanceof TypeError) throw new Error('로컬 API 에 연결하지 못했습니다 (run_local.bat 확인)');
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    // 저장한 장비의 정비 기록만 다시 받아 화면에 반영한다
+    const module = ctx?.demo.modules.find(item => item.id === payload.tool_id);
+    if (module) {
+      await enqueue(async () => {
+        logCache.delete(module.id);
+        const warnings = [];
+        await fetchLogs(module, warnings);
+        buildHistory(module);
+        if (warnings.length) reportWarnings(warnings, '서버 데이터로 표시 중');
+      });
+      window.wafersBoard?.refresh();
+    }
+    return saved;
+  }
+
   // 화면에서 쓰는 입구. 변환 함수는 확인·테스트용으로 함께 내보낸다.
   window.wafersApi = {
-    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY,
+    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, canWrite, createMaintenanceLog,
+    alarmAdvice: id => toAdvice(alarmCache.get(id)),   // 활성 경보가 아닌 경보의 점검 내용 (받아 둔 경우만)
     get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
     get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)
     transforms: { toPercent, toKst, toModule, toSeries, toHourly, trailingOver, toHistory, toFactors, tierInfo } };

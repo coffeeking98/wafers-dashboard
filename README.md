@@ -2,12 +2,12 @@
 
 설비 모듈의 냉각 고장 위험도를 보여 주고, 경보 확인부터 정비 결재·가동 복귀까지 운영팀과 설비팀의 업무를 한 화면에서 이어 주는 대시보드입니다.
 
-이 저장소에는 두 가지가 있습니다.
-
-| 구분 | 위치 | 용도 |
+| 구분 | 위치 | 상태 |
 |---|---|---|
-| 실행 대시보드 | `team-workspace/app/` | FastAPI 서버와 로그인·역할별 화면. Core API(실데이터)와 연결해 운영 |
-| 2안 분리형 시안 | `team-workspace/BOARD_EX/option-2-split.html` | 최종 화면 구성 시안. 예시 데이터로 동작하며, DB 연동에 필요한 요청·응답 형태를 화면 안에서 확인 |
+| **2안 분리형 (최종 화면)** | `team-workspace/BOARD_EX/option-2-split.html` | 서버 데이터를 **읽기 전용**으로 표시. 저장·결재는 예시 모드(브라우저 저장) |
+| 실행 대시보드 (기존) | `team-workspace/app/` | FastAPI 서버와 역할별 화면. Core API(실데이터)와 연결해 운영 |
+
+> 2안은 지금 **서버에서 읽기만** 합니다. 로그인 인증, 기록 저장, 결재, 센서·모델 조회는 DB팀의 API가 생긴 뒤 연결합니다. 자세한 내용은 [알려진 한계와 DB팀 의존 항목](#알려진-한계와-db팀-의존-항목)을 보세요.
 
 ## 폴더 구조
 
@@ -15,32 +15,38 @@
 wafers-dashboard-live-data/
 ├── README.md
 ├── AGENTS.md                              # 작업 지침
+├── _backup/                               # README 등 수정 전 백업 (git 제외)
 └── team-workspace/
-    ├── preview.py                         # 로컬 실행 시작점
+    ├── preview.py                         # 실행 대시보드 시작점
     ├── requirements.txt
     ├── QR.ipynb                           # 로그인 주소 QR 생성
-    ├── wafers_login_qr.png
+    ├── BOARD_EX/                          # 2안 화면
+    │   ├── option-2-login.html            # 2안 로그인 (시작 화면)
+    │   ├── option-2-split.html            # 2안 분리형 현황 (최종 화면)
+    │   ├── api-adapter.js                 # 서버 조회 연결 층 (GET 전용)
+    │   ├── replay-bar.js                  # 헤더 재생 막대
+    │   ├── evidence-cutaway.js            # 근거 창 ↔ 절면도 v3 연결
+    │   ├── evidence-cutaway.css
+    │   └── _backup/                       # 단계별 백업 (git 제외)
+    ├── tools/
+    │   └── readonly-proxy/                # 읽기 전용 중계
+    │       ├── start_board.bat            # 중계 실행 + 2안 로그인 화면 열기 (평소 이것만 실행)
+    │       ├── run_proxy.bat              # 중계만 실행
+    │       ├── readonly_proxy.py
+    │       └── README.md
     ├── app/
     │   ├── dashboard_server.py            # 화면 경로, 역할별 세션, API
     │   ├── demo_work_orders.py            # 데모 작업지시·이력용 SQLite
     │   └── web/
-    │       ├── dashboard.html             # 공통 설비·정비 업무 화면 틀
-    │       ├── login.html                 # 로그인 화면
-    │       ├── maintenance.html           # 별도 설비팀 화면
-    │       ├── ion-mill.html              # 설비 절개도 (시안의 절면도도 이 파일을 사용)
-    │       └── assets/                    # 화면 스크립트, 스타일, 아이콘, 도움말
-    ├── BOARD_EX/                          # 2안 화면 시안
-    │   ├── option-2-split.html            # 2안 분리형 (최종 시안)
-    │   ├── option-2-login.html            # 2안 로그인 시안
-    │   ├── index.html                     # 2안 원본 (사이드바형)
-    │   ├── evidence-cutaway.js            # 산출 근거 패널 ↔ 절면도 연결
-    │   ├── evidence-cutaway.css
-    │   └── _backup/                       # 단계별 백업 (step2~step7)
+    │       ├── dashboard.html, login.html, maintenance.html
+    │       ├── ion-mill.html              # 실행 대시보드의 설비 절개도
+    │       ├── ion-mill-v3.html           # 2안 근거 창에서 쓰는 절면도 v3
+    │       ├── assets/                    # 화면 스크립트, 스타일, 아이콘, 도움말
+    │       └── _backup/                   # 수정 전 백업 (git 제외)
     ├── src/
     │   ├── config.py                      # 서버 기본값, Core 주소, 데이터·화면 경로
     │   └── core_client.py                 # Core API 요청과 오류 처리
-    ├── data/
-    │   └── demo/demo_fleet.json
+    ├── data/demo/demo_fleet.json
     └── docs/
         ├── HANDOVER.md
         ├── dashboard-design-research.md   # 2안 설계 조사, API·ERD 대조
@@ -48,62 +54,120 @@ wafers-dashboard-live-data/
         └── api/                           # 화면별 필드 명세와 JSON 응답 예시
 ```
 
-## 실행 방법
+## 2안 실행 방법
 
-### 실행 대시보드
+### 평소 실행 (컴퓨터를 켤 때마다)
 
-기본 데이터 소스는 `wafers-core` API(`http://127.0.0.1:8000`)입니다. Core의 DB·API를 먼저 실행한 다음 `team-workspace`에서 아래 명령을 실행합니다. 데이터 적재는 [실데이터 연동 인수인계](team-workspace/docs/HANDOVER.md)를 참고하세요.
+1. `team-workspace\tools\readonly-proxy\start_board.bat`을 더블클릭합니다.
+2. **WAFERS 중계** 창이 새로 열리고, 기본 브라우저에 2안 로그인 화면이 열립니다. 중계가 이미 켜져 있으면 화면만 엽니다.
+3. 역할(운영팀·설비팀)을 고르고 로그인하면 현황 화면으로 이동합니다.
+4. 코드를 바꾼 뒤에는 브라우저에서 **Ctrl + F5**로 새로 고침해 캐시된 옛 스크립트를 버립니다.
+
+중계를 끄려면 **WAFERS 중계** 창에서 `Ctrl + C`를 누르거나 창을 닫습니다.
 
 ```powershell
-cd team-workspace
-python -m pip install -r requirements.txt
-python preview.py                 # 이 PC에서만 접속
-python preview.py --host 0.0.0.0  # 같은 네트워크의 다른 PC에서도 접속
+# 중계만 따로 켤 때 (team-workspace\tools\readonly-proxy 에서)
+python readonly_proxy.py                        # 기본: 포트 8001, 메인 서버는 DEFAULT_UPSTREAM
+python readonly_proxy.py --port 8001 --upstream <메인 API 서버 주소>
 ```
 
-[로그인](http://127.0.0.1:8774/login)에서 **운영으로 로그인**, **설비로 로그인**, **관리자로 로그인**을 선택하거나 실행 터미널에 표시된 계정으로 로그인합니다.
-로그인 화면의 DB 연결 여부는 화면이 활성화된 동안 약 10초마다 갱신됩니다.
-비밀번호는 실행 시 생성됩니다. 고정하려면 실행 전에 환경 변수
-`WAFERS_DEMO_OPERATIONS_PASSWORD`, `WAFERS_DEMO_MAINTENANCE_PASSWORD`, `WAFERS_DEMO_ADMIN_PASSWORD`를 설정합니다.
+### 왜 중계가 필요한가 (CORS)
 
-| 설정 | 역할 |
+2안 화면은 파일(`file://`)로 열립니다. 이 화면이 메인 API 서버를 직접 부르면, 메인 서버가 CORS 허용 헤더를 주지 않아 **브라우저가 응답을 막습니다**. 메인 서버 설정은 DB팀 담당이라 바꿀 수 없으므로, 이 PC에 중계를 둡니다.
+
+```text
+2안 화면 → http://127.0.0.1:8001 (읽기 전용 중계) → 메인 API 서버
+```
+
+- 중계는 **GET만** 전달합니다. POST·PUT·PATCH·DELETE는 405로 거부하고 메인 서버로 보내지 않습니다.
+- `/health`, `/api/...` 경로만 전달하고, 이 PC 안(`127.0.0.1`)에서만 접속됩니다.
+- 파이썬 기본 라이브러리만 씁니다. 자세한 내용은 [중계 README](team-workspace/tools/readonly-proxy/README.md)를 보세요.
+
+### 화면 주소 옵션
+
+| 주소 뒤에 붙이는 값 | 동작 |
 |---|---|
-| `WAFERS_CORE_API` | 실데이터 제공 Core API 주소 |
-| `WAFERS_DATA_SOURCE=demo` | 장비 배치도와 작업지시에 데모 데이터 사용 |
-| `WAFERS_WORKSPACE_DB` | 데모 작업지시 SQLite 경로. 기본은 `.local/work-orders.sqlite3` |
+| (없음) | 중계(`http://127.0.0.1:8001`)로 서버 데이터를 읽음 |
+| `?api=off` | **예시 모드.** 서버를 부르지 않고 HTML 안의 예시 데이터로 엶. 작업지시·결재 흐름은 이 모드에서만 보임 |
+| `?api_base=<주소>` | 이번에만 다른 API 주소를 씀 |
+| `?replay=2880` | 재생 시점(분)을 정해서 엶. 없으면 마지막 시점 |
 
-### 2안 분리형 시안
+서버에 닿지 않으면 화면 위에 "중계(start_board.bat 또는 run_proxy.bat)를 먼저 실행하세요"가 뜨고, 예시 데이터로 열립니다.
 
-서버 없이 `team-workspace/BOARD_EX/option-2-split.html`을 브라우저로 바로 열 수 있습니다. 절면도는 `../app/web/ion-mill.html`을 불러오므로 폴더 구조를 유지해야 합니다.
-주소로 열려면 `team-workspace`에서 정적 서버를 실행합니다.
+## 2안 화면 구성과 기능
 
-```powershell
-cd team-workspace
-python -m http.server 8780   # 시안 확인용 정적 서버
-# 브라우저: http://127.0.0.1:8780/BOARD_EX/option-2-split.html
+왼쪽에 **설비 상태판**과 **다음 조치**, 오른쪽에 **냉각 고장 위험 추이**와 **최근 조치 기록**을 배치한 좌우 관제형 화면입니다. 화면 폭이 960px 이하이면 한 줄로 쌓이고, 다음 조치 카드가 조치 기록 위로 이동합니다.
+
+### 로그인과 로그아웃
+
+- `option-2-split.html`은 **로그인 필수**입니다. 이 탭에 로그인 기록(`sessionStorage`의 `wafers.option-2.session`)이 없으면 화면을 그리기 전에 로그인 화면(`?required=1`)으로 보내고 "로그인이 필요합니다" 안내를 띄웁니다. 로그아웃 후 브라우저 **뒤로 가기**로 캐시된 화면이 다시 보이는 경우도 막습니다.
+- 헤더의 **로그아웃** 버튼 오른쪽에 로그인한 팀과 계정이 표시됩니다. 로그아웃하면 로그인 상태와 재생 위치만 지우고, 경보 확인·조치 기록(예시 저장분)은 남겨 둡니다.
+- 지금 로그인은 **예시 로그인**입니다. 고른 역할로 들어가며 비밀번호는 확인하지 않습니다.
+
+### 재생 막대 (`replay-bar.js`)
+
+- 서버 데이터로 열렸을 때 헤더에 나타나며, **재생/정지**, **속도**(4초/초, 1분/초, 10분/초, 1시간/초, 6시간/초, 기본 1시간/초), **위치 슬라이더**로 시험 구간을 재생합니다.
+- 현재 시점은 헤더의 **기준** 시각으로 보여 줍니다. 모델 예측이 10분 간격이므로 10분 경계를 넘을 때만 다시 조회하고, 앞 조회가 끝나지 않았으면 그 틱은 건너뜁니다.
+- 서버 연결에 실패하면 막대를 숨기지 않고 재생 버튼을 끈 채 이유를 한 줄로 보여 줍니다.
+- 재생 위치·속도는 이 탭의 `sessionStorage`(`wafers.option-2-split.replay`)에 저장됩니다.
+
+### 서버 조회 연결 층 (`api-adapter.js`)
+
+- 서버에서 **GET으로 읽기만** 합니다. POST·PUT·DELETE 함수는 파일에 아예 없습니다.
+- 받은 값을 화면의 `demo` 객체 모양으로 바꿔 넣으므로, 화면 코드는 예시 데이터와 서버 데이터를 같은 방식으로 그립니다. 이 파일이 없으면 화면은 예시 데이터로 동작합니다.
+- 처음에는 장비 목록과 첫 모듈만 받아 화면을 띄우고, 나머지 장비는 뒤에서 4건씩 받아 채웁니다. 일부 항목을 못 받으면 화면 위에 "일부 항목 n건을 불러오지 못했습니다"를 띄우고 나머지는 그대로 보여 줍니다.
+- 주소는 파일 위쪽 `DEFAULT_API_BASE` 한 곳만 고칩니다.
+
+| 조회 | 화면에서 쓰는 곳 |
+|---|---|
+| `GET /health` | 서버 연결 확인 |
+| `GET /api/fleet/summary` | 재생 범위, 기준 시각 |
+| `GET /api/tools` | 설비 상태판, 현재 위험도, 활성 경보 |
+| `GET /api/tools/{id}/predictions` | 24시간 위험 추이, 연속 초과 횟수 계산 |
+| `GET /api/alarms/{id}` | 근거 창 기여 요인, 다음 조치 문구 |
+| `GET /api/maintenance-logs?tool_id=` | 최근 조치 기록 (서버 저장분) |
+
+```js
+// api-adapter.js 위쪽 설정 (여기 한 곳만 고친다)
+const DEFAULT_API_BASE = 'http://127.0.0.1:8001';   // 기본값: 이 PC의 읽기 전용 중계
+const HEALTH_TIMEOUT_MS = 4000;                     // 서버 연결 확인 대기 시간
+const REQUEST_TIMEOUT_MS = 8000;                    // 그 밖의 조회 대기 시간
 ```
 
-## 2안 분리형 시안 (`option-2-split.html`)
+### 위험 추이와 판정 상태
 
-왼쪽에 **설비 상태판**과 **다음 조치**, 오른쪽에 **위험 추이 → 센서 원본 추이 → 최근 조치 기록**을 세로로 배치한 좌우 관제형 화면입니다. 화면 폭이 960px 이하이면 한 줄로 쌓이고, 다음 조치 카드가 조치 기록 위로 이동합니다.
+- 6시간·24시간 위험도와 최근 24시간 추이 그래프, 경보 발령 시각을 보여 줍니다. 추이만 있고 현재값이 없어도 그래프를 그립니다.
+- **판정 진행 상태:** 위험도 아래에 경보 유지 종료 시각, 또는 기준 연속 초과 횟수(예: 1/2회)를 보여 줍니다. 서버가 연속 횟수를 직접 주지 않아 10분 간격 추이의 마지막 점들로 셉니다. 고압 재가동 규칙(R2·R4)이 걸리면 별도 한 줄로 표시합니다.
+- **경보 확인:** 미확인 경보에 **경보 확인** 버튼이 있고, 누르면 확인자(로그인 계정)와 시각(화면 기준 시각)을 보여 줍니다. 지금은 브라우저에 저장합니다.
+- **대기** 상태는 서버의 `hold`(30분 이상 비가동, 위험도 판단 보류)입니다. 모듈에 마우스를 올리면 뜻이 표시됩니다.
 
-### 이번에 추가된 기능
+### 산출 근거 창과 절면도 v3
 
-| 기능 | 화면 위치 | 내용 | 연결할 ERD |
-|---|---|---|---|
-| 경보 확인 | 위험 추이 제목 아래 | 미확인 경보에 **경보 확인** 버튼 표시. 확인 후에는 확인자·시각(KST)과 **확인 취소**를 보여 줌 | `alarms.ack_by`, `alarms.ack_at` |
-| 판정 진행 상태 | 6시간·24시간 위험도 숫자 아래 | 경보 유지 중이면 유지 종료 시각, 기준 초과가 이어지면 연속 횟수(점 표시)와 발령까지 남은 횟수, 그 외에는 기준 미만. 고압 재가동 규칙(R2·R4)이 유지 중이면 별도 한 줄 | `alarm_states` (연속 초과 횟수, 경보 유지 종료 시각, `r2_active_until_sec`, `r4_active_until_sec`) |
-| 모델 정보 | 헤더의 **모델** 버튼 → 대화상자 | 개요, 경보 판정 규칙(값과 화면에서 쓰는 곳), 학습 구성. 산출 근거 패널에도 모델 버전과 규칙을 짧게 표시 | `models` (`is_active`인 1건) |
-| 모델 성능 | 모델 정보 대화상자 안 | 지표 × 예측 구간(6시간·24시간) 표, 값과 95% 신뢰구간 막대. **전체 / 최근 30일** 평가 범위 전환, 6시간 기준 한 줄 요약 | `evaluation_metrics` (`subset`, `track_or_rule`, `metric_name`, `metric_value`, `ci_lo`, `ci_hi`) |
-| 센서 원본 추이 | 위험 추이 아래 | 헬륨 냉각 유량·압력, 챔버 진공도, 빔 전류, 회전 속도 중 선택. 정상 범위 띠, 10분 평균 선, 범위 밖 점, 위험 그래프에서 고른 시각을 세로선으로 함께 표시. 모듈을 바꾸면 위험 요인과 관련된 센서를 먼저 보여 줌 | `logs` (10분 평균 센서값) |
-| 조치 기록 보강 | 최근 조치 기록 | 입력에 **처리 상태**(진행 중·보류·완료)와 **관련 경보 연결** 추가. 목록에 상태·작성자·연결 경보 표시, **전체 / 진행 중·보류 / 경보 관련** 필터(건수 포함), 브라우저에 저장한 기록 삭제 | `maintenance_records` (`maint_status`, `alarm_id`, `operator_id`) |
-| 작업 지시·결재 | 다음 조치 카드 | 작업 지시 1건을 조치 기록 1건에 얹어 관리. 역할별로 가능한 버튼만 표시하고, 처리 이력과 정비 예정 일시를 함께 보여 줌 | `maintenance_records` (`maint_status`, `inspected_at`) |
-| DB 연동 준비 | 다음 조치 카드의 **요청 JSON 확인** | 버튼을 누르면 서버에 보낼 요청 JSON을 화면에 표시. 지어낸 추이·센서 값 생성 코드는 주석 처리해 실제 데이터가 없으면 빈 상태로 표시 | — |
-| 예시 모드 | 헤더 **예시 데이터** 표시, 다음 조치의 **예시 역할·예시 상태** | 로그인 없이 운영팀·설비팀 역할과 결재 단계를 바꿔 가며 화면 흐름 확인 | — |
+- 위험도 숫자(**근거 보기**)를 누르면 오른쪽에 산출 근거 창이 열립니다. 기여 요인마다 **▲ 위험 증가 / ▼ 위험 감소** 배지를 붙였습니다. 빨강·초록 색만으로 구분하지 않도록 삼각형과 글자, 왼쪽 색 띠를 함께 씁니다.
+- 기여 요인이 없으면 버튼에 **근거 보기 · 요인 없음**이 미리 표시됩니다.
+- 절면도는 `app/web/ion-mill-v3.html`을 **근거 창 모드**(`?embed=1&view=alarm&part=…&desc=…`)로 불러옵니다. 이 모드에서는 머리말·도구 막대를 숨기고, 추정 점검 부품을 강조합니다. 넓은 화면에서는 근거 창 옆에, 좁은 화면에서는 **절면도 보기** 접이식 안에 표시됩니다.
 
-### 작업 지시·결재 흐름
+### 모델 정보·성능 (발표 자료 수치)
 
-작업 지시는 별도 테이블을 만들지 않고 `maintenance_records` 한 건의 `maint_status` 값으로 관리합니다. 일반 조치 기록 상태(`progress`·`hold`·`done`)와 겹치지 않게 결재용 값을 따로 둡니다.
+헤더의 **모델** 버튼으로 엽니다. 서버에 모델·성능 API가 없어서 **발표 자료(최종 모델) 값을 고정**으로 넣었습니다. 기준값 퍼센트와 모델 버전만 서버 값을 씁니다.
+
+| 지표 | 값 | 근거 |
+|---|---|---|
+| 고장 포착률 | 70.3% | 123 / 175건 |
+| 출동 적중률 | 44.3% | 191 / 431건 |
+| 헛경보 | 장비당 주 1.07회 | 목표 주 1.5회 이하 |
+| 선행 시간 (중앙값) | 11.75시간 | |
+| F2 점수 | 0.629 | 무작위 0.099 · 기존 연구 LSTM 0.374 |
+
+- 시험 구간 70~100%, 20대, 약 4.5개월, 관측 고장 175건(사건·출동 단위 집계) 기준입니다.
+- 발표 자료에 6시간·24시간을 나눈 값과 신뢰구간이 없어 **통합 값 하나**만 보여 줍니다. 예전의 **전체 / 최근 30일** 전환과 95% 범위 막대는 뺐습니다.
+- 학습 구성에는 모델 구조(LightGBM·XGBoost·CatBoost × 3폴드), 결합 방식, 판정 기준값, 헛경보 예산, 데이터 분할, 18개 피처 구성을 적었습니다.
+
+### 다음 조치 카드 (작업 지시·결재)
+
+- 작업 지시 1건을 조치 기록(`maintenance_records`) 1건에 얹어 `maint_status`로 관리하는 구조입니다.
+- 역할은 **로그인으로 정해지며**, 카드에는 "내 차례"(로그인 역할이 지금 처리할 작업)와 역할에 맞는 버튼만 보입니다.
+- **예시 모드(`?api=off`) 전용**입니다. 서버에는 작업지시 API가 없어 서버 모드에서는 "작업지시는 서버 연동 전입니다 · 예시 화면(?api=off)에서 확인"이 표시됩니다.
 
 | `maint_status` | 화면 이름 | 다음 처리 | 버튼 (역할) |
 |---|---|---|---|
@@ -114,11 +178,7 @@ python -m http.server 8780   # 시안 확인용 정적 서버
 | `completed` | 정비 완료 | 운영팀 가동 복귀 확인 | 가동 복귀 확인 (운영) |
 | `returned` | 가동 복귀 | 처리 완료 | — |
 
-결재 요청에는 정비 예정 일시와 점검 요청 내용이, 반려와 정비 완료에는 사유·결과가 필수입니다.
-
-### 요청·응답 JSON 방식의 DB 연동
-
-시안은 서버에 직접 쓰지 않고, 연동 시 보낼 요청을 JSON으로 보여 줍니다. 예를 들어 03M02에서 설비팀이 결재를 요청하면 다음 JSON이 만들어집니다.
+버튼을 누르면 서버에 보낼 요청 JSON을 화면에 보여 줍니다. 연동 때는 같은 JSON을 작업 상태 변경 API로 보내면 됩니다.
 
 ```json
 {
@@ -134,116 +194,149 @@ python -m http.server 8780   # 시안 확인용 정적 서버
 }
 ```
 
-- `expected_status`는 화면에서 본 상태입니다. DB 상태가 다르면(다른 사람이 먼저 처리) 서버가 요청을 거절해 덮어쓰기를 막습니다.
-- 작성자(`operator_id`)와 처리 시각은 서버가 로그인 정보로 채우므로 보내지 않습니다.
-- 날짜·시간은 KST(`+09:00`)를 붙여 보냅니다.
+- `expected_status`는 화면에서 본 상태입니다. DB 상태가 다르면(다른 사람이 먼저 처리) 서버가 거절해 덮어쓰기를 막습니다.
+- 작성자(`operator_id`)와 처리 시각은 서버가 로그인 정보로 채우므로 보내지 않습니다. 날짜·시간에는 KST(`+09:00`)를 붙입니다.
 
-연동할 때 바꿀 곳은 다음과 같습니다.
+### 최근 조치 기록
 
-| 지금 (시안) | 연동 후 |
-|---|---|
-| 상단 `demo` 객체의 예시 설비·위험도·경보·작업 지시 | Core API 응답 |
-| `demoUsers`의 예시 사용자 이름 | 로그인 세션의 사용자 이름 (`users.name`) |
-| 경보 확인을 `localStorage`의 `wafers.option-2-split.alarm-ack.<경보 ID>`에 저장 | 경보 확인 API |
-| 조치 기록을 `localStorage`의 `wafers.option-2-split.maintenance-log.<모듈 ID>.*`에 저장 | 조치 기록 생성·삭제 API |
-| 요청 JSON을 화면에 표시 | 같은 JSON을 작업 상태 변경 API로 전송 |
-| 센서 추이는 빈 목록(“센서 데이터 없음”) | `logs` 10분 평균값 |
-| 개별 추이가 없는 모듈은 현재값 끝점만 표시 | 모듈별 24시간 예측 추이 |
+- 서버의 정비 기록, 추이 구간의 경보, 활성 경보를 함께 보여 줍니다. **처리 상태**(진행 중·보류·완료), **작성자**, **연결 경보**를 표시하고 **전체 / 진행 중·보류 / 경보 관련** 필터로 거릅니다.
+- 새 기록은 처리 상태와 관련 경보 연결을 함께 입력합니다. 지금은 **이 브라우저에 저장**(`localStorage`의 `wafers.option-2-split.maintenance-log.<모듈>.*`)되며, 브라우저 저장분만 삭제할 수 있습니다. 삭제 후 10초 동안 **되돌리기**가 보입니다.
+- 서버 모드에서는 기록 시각을 실제 지금이 아닌 **화면 기준 시각(재생 시점)**으로 남깁니다. 재생 시점 이후의 기록은 숨기고 "재생 시점 이후 기록 n건은 숨겼습니다"로 알려 줍니다.
+
+### 꺼 둔 카드 (주석 처리)
+
+| 카드 | 꺼 둔 이유 | 다시 켜는 조건과 방법 |
+|---|---|---|
+| 센서 원본 추이 | 서버에 센서 조회 API가 없음 | 센서(`logs` 10분 평균) API가 생기면 세 곳의 주석을 풉니다. ① HTML의 `[주석 처리 · 센서 API 대기]` section ② `showModule()` 안 `renderSensor(module);` ③ `drawChart()` 안 `drawSensorChart();`와 맨 아래 `ResizeObserver(drawSensorChart)`. 값은 `sensorSeries()`에서 넣습니다 |
+| 현황 요약 (전체·감시·확인 필요·활성 경보) | 상태판 필터와 내용이 겹침 | 필요해지면 HTML의 `overview-summary` 주석과 스크립트 끝의 `renderOverview();` 주석을 함께 풉니다 |
 
 ```js
-// 주석 처리한 예시 코드 위치 (option-2-split.html)
-// getChartTrends(): 상태별 비율 × 현재값으로 곡선을 지어내던 코드 → [주석 처리 · DB 연동 대비]
-// sensorSeries():   난수로 센서 값을 만들던 코드 → [주석 처리 · DB 연동 대비]
+// 센서 카드를 다시 켤 때 함께 고칠 곳 (option-2-split.html)
+// renderSensor(module);   // showModule() 안: 주석 해제
+// drawSensorChart();      // drawChart() 안: 주석 해제
+// aria-controls 에 'sensor' 를 'trend' 뒤에 다시 넣는다
 ```
 
-API와 ERD 대조, DB팀에 요청할 최소 변경은 [설계 조사 노트](team-workspace/docs/dashboard-design-research.md)의 6장을 참고하세요.
+## 점검 후 수정사항 (12월 7일)
 
-## 기능별 수정 위치
+화면 점검에서 나온 문제를 우선순위별로 고쳤습니다.
 
-### 실행 대시보드
+**높음**
+- 로그인 없이 현황 주소로 들어오면 로그인 화면으로 보냄. 로그아웃 후 뒤로 가기로 화면이 다시 보이던 문제 수정.
+- 서버 모드에서 경보 확인·조치 기록·결재 시각을 화면 기준 시각으로 기록. 서버 시각(예: 2000년)과 실제 날짜가 달라 기록이 목록 맨 위로 가고 차트에 표시되지 않던 문제 수정.
+- 서버 모드에서 예시 작업지시가 서버 데이터에 섞여 보이던 문제 수정.
+
+**중간·낮음**
+- 재생 시점 이후의 조치 기록 숨김과 건수 안내.
+- 조치 기록 삭제 후 10초 되돌리기.
+- 재생 중 다시 그려도, 필터에서 빠진 모듈이라도 보던 모듈은 유지.
+- 근거 요인이 없으면 버튼에 미리 표시. 현재값이 없어도 추이가 있으면 그래프 표시.
+- 대기 상태 뜻을 마우스 올림 설명으로 표시.
+- 좁은 화면에서 헤더 상태 줄을 한 줄로 줄임(모델 버전은 모델 창에서 확인).
+- 근거 창의 위험 증가·감소 표시 대비 강화.
+
+## 백업 파일
+
+수정 전 파일은 같은 폴더의 `_backup/`에 `<파일>.before-<작업>-<날짜>` 이름으로 남깁니다. 루트 `.gitignore`에 아래 규칙이 있어 **GitHub에 올라가지 않습니다.**
+
+```gitignore
+# 작업 중 생성하는 백업 파일 (GitHub에 올리지 않음)
+_backup/
+*.bak
+*.backup
+*.old
+```
+
+## 사용자가 해야 할 확인
+
+- [ ] `start_board.bat`으로 중계를 먼저 켠 뒤 로그인 화면을 엽니다. 중계 없이 열면 예시 데이터로 열립니다.
+- [ ] 코드를 받은 뒤에는 **Ctrl + F5**로 새로 고침합니다.
+- [ ] 브라우저에서 `http://127.0.0.1:8001/health`가 열리면 중계와 메인 서버가 모두 정상입니다. `502`이면 중계는 켜졌지만 메인 서버에 닿지 못한 것입니다.
+- [ ] 로그인하지 않고 `option-2-split.html`을 열면 로그인 화면으로 돌아가는지 확인합니다.
+- [ ] 재생 막대에서 재생·정지·속도·슬라이더를 바꿔 기준 시각과 상태판이 바뀌는지 확인합니다.
+- [ ] 위험도의 **근거 보기**에서 위험 증가·감소 배지와 절면도 강조를 확인합니다.
+- [ ] 헤더 **모델** 창의 수치가 발표 자료와 같은지 확인합니다.
+- [ ] `?api=off`를 붙여 열고, 운영·설비 계정으로 번갈아 로그인해 결재 단계별 버튼과 요청 JSON을 확인합니다.
+- [ ] 로그아웃 후 로그인 화면에 안내가 뜨고, 뒤로 가기로 현황이 다시 보이지 않는지 확인합니다.
+
+## 알려진 한계와 DB팀 의존 항목
+
+| 항목 | 지금 | DB팀 작업 후 |
+|---|---|---|
+| 로그인 | 예시 로그인. 역할만 고르고 비밀번호 확인 없음 (`sessionStorage`) | 인증 API로 계정·비밀번호 확인, 사용자 이름(`users.name`) 사용 |
+| 저장 (경보 확인·조치 기록) | 이 브라우저의 `localStorage`에만 저장. 다른 PC·브라우저와 공유되지 않음 | 경보 확인(`alarms.ack_by`, `ack_at`)과 조치 기록 생성·삭제 API |
+| 작업지시·결재 | 예시 모드(`?api=off`)에서만 동작, 요청 JSON 표시까지 | 작업 상태 변경 API (`maintenance_records.maint_status`) |
+| 센서 원본 추이 | 카드 꺼 둠 | 센서(`logs` 10분 평균) 조회 API |
+| 모델 정보·성능 | 발표 자료 값 고정. 6시간·24시간 분리 값과 신뢰구간 없음 | `models`, `evaluation_metrics` 조회 API |
+| 연속 초과 횟수 | 추이에서 화면이 직접 계산 | `alarm_states` 조회 API |
+| CORS | 이 PC의 읽기 전용 중계로 우회 | 메인 서버가 CORS를 허용하면 중계 없이 `DEFAULT_API_BASE`를 메인 서버 주소로 변경 |
+
+## 2안 수정 위치
+
+| 고치려는 것 | 파일과 검색할 위치 |
+|---|---|
+| API 주소, 대기 시간 | [api-adapter.js](team-workspace/BOARD_EX/api-adapter.js)의 `DEFAULT_API_BASE` |
+| 서버 값 → 화면 값 변환 | api-adapter.js의 `toModule()`, `toHistory()`, `toFactors()`, `STATUS_MAP` |
+| 재생 속도 단계 | [replay-bar.js](team-workspace/BOARD_EX/replay-bar.js)의 `SPEEDS`, `DEFAULT_SPEED` |
+| 중계 포트·메인 서버·허용 경로 | [readonly_proxy.py](team-workspace/tools/readonly-proxy/readonly_proxy.py)의 `DEFAULT_PORT`, `DEFAULT_UPSTREAM`, `ALLOWED_PREFIXES` |
+| 로그인 화면·역할 | [option-2-login.html](team-workspace/BOARD_EX/option-2-login.html)의 `signIn()` |
+| 로그인 확인·로그아웃 | [option-2-split.html](team-workspace/BOARD_EX/option-2-split.html)의 `[로그인 확인]`, `===== 예시 로그인 상태와 로그아웃` |
+| 예시 데이터 | option-2-split.html의 `const demo =`, `demoFactors` |
+| 모델 정보·성능 수치 | option-2-split.html의 `metricDefs`, `demoMetrics`, `demo.model` |
+| 경보 확인 | `===== 경보 확인`, `renderAlarmAck()`, `setAlarmAck()` |
+| 판정 진행 상태 | `===== 판정 진행 상태`, `renderReadingState()` |
+| 근거 창·위험 증가/감소 배지 | `openEvidence()`, `위험 증가`, [evidence-cutaway.js](team-workspace/BOARD_EX/evidence-cutaway.js) |
+| 작업 지시·결재 | `workOrderStatuses`, `workPreviewActions`, `renderWorkScenario()`, `showWorkPreviewRequest()` |
+| 조치 기록 | `===== 조치 기록 보강`, `renderHistory()`, `submitHistory()`, `deleteHistory()` |
+| 센서 카드·현황 요약 (꺼 둠) | `[주석 처리 · 센서 API 대기]`, `===== 현황 요약` |
+
+## 실행 대시보드 (기존 `app/`)
+
+### 실행
+
+기본 데이터 소스는 `wafers-core` API(`http://127.0.0.1:8000`)입니다. Core의 DB·API를 먼저 실행한 다음 아래 명령을 실행합니다. 데이터 적재는 [실데이터 연동 인수인계](team-workspace/docs/HANDOVER.md)를 참고하세요.
+
+```powershell
+cd team-workspace
+python -m pip install -r requirements.txt
+python preview.py                 # 이 PC에서만 접속
+python preview.py --host 0.0.0.0  # 같은 네트워크의 다른 PC에서도 접속
+```
+
+[로그인](http://127.0.0.1:8774/login)에서 **운영으로 로그인**, **설비로 로그인**, **관리자로 로그인**을 선택하거나 실행 터미널에 표시된 계정으로 로그인합니다.
+비밀번호는 실행 시 생성됩니다. 고정하려면 실행 전에 환경 변수
+`WAFERS_DEMO_OPERATIONS_PASSWORD`, `WAFERS_DEMO_MAINTENANCE_PASSWORD`, `WAFERS_DEMO_ADMIN_PASSWORD`를 설정합니다.
+
+| 설정 | 역할 |
+|---|---|
+| `WAFERS_CORE_API` | 실데이터 제공 Core API 주소 |
+| `WAFERS_DATA_SOURCE=demo` | 장비 배치도와 작업지시에 데모 데이터 사용 |
+| `WAFERS_WORKSPACE_DB` | 데모 작업지시 SQLite 경로. 기본은 `.local/work-orders.sqlite3` |
+
+### 기능별 수정 위치
 
 | 고치려는 것 | 열 파일과 검색할 위치 |
 |---|---|
 | 실행 포트·기본 주소·데이터 경로 | [config.py](team-workspace/src/config.py)의 `DEFAULT_PORT`, `DEFAULT_CORE_API`, `DEMO_FLEET_PATH` |
-| 로그인 화면과 DB 연결 표시 | [login.html](team-workspace/app/web/login.html)의 로그인 양식, [login.js](team-workspace/app/web/assets/login.js)의 `refreshStatus()` |
+| 로그인 화면과 DB 연결 표시 | [login.html](team-workspace/app/web/login.html), [login.js](team-workspace/app/web/assets/login.js)의 `refreshStatus()` |
 | 로그인 세션·계정 권한 | [dashboard_server.py](team-workspace/app/dashboard_server.py)의 `current_account()`, `sign_in()`, `private_page()` |
-| 설비 화면 카드의 배치 | [dashboard.html](team-workspace/app/web/dashboard.html)의 `equipment-heatmap`, [lab-dashboard.css](team-workspace/app/web/assets/lab-dashboard.css) |
-| 배치도 모듈 버튼·우측 위험도 그래프 | [dashboard.js](team-workspace/app/web/assets/dashboard.js)의 `renderFloor()`, `select()`, `renderTrend()` |
-| 경보 상세·절개도 강조 | [dashboard.js](team-workspace/app/web/assets/dashboard.js)의 `renderAlarmCard()`와 `updateCutaway()`, [lab-fleet.js](team-workspace/app/web/assets/lab-fleet.js)의 `SUBSYSTEM_PART`, [ion-mill.html](team-workspace/app/web/ion-mill.html) |
+| 배치도·위험도 그래프 | [dashboard.js](team-workspace/app/web/assets/dashboard.js)의 `renderFloor()`, `select()`, `renderTrend()` |
+| 경보 상세·절개도 강조 | dashboard.js의 `renderAlarmCard()`, `updateCutaway()`, [lab-fleet.js](team-workspace/app/web/assets/lab-fleet.js)의 `SUBSYSTEM_PART`, [ion-mill.html](team-workspace/app/web/ion-mill.html) |
 | 데이터 재생과 배속 | [replay.js](team-workspace/app/web/assets/replay.js)의 `mount()` |
-| 정비 기록 목록·입력·수정·삭제 | [maintenance-log.js](team-workspace/app/web/assets/maintenance-log.js)의 `mount()`, [dashboard_server.py](team-workspace/app/dashboard_server.py)의 **정비 기록** 구분선 |
-| 작업지시 목록·결재·이력 | [workspace.js](team-workspace/app/web/assets/workspace.js)의 `showWork()`, `workForm()`. 데모 규칙은 [demo_work_orders.py](team-workspace/app/demo_work_orders.py)의 `TRANSITIONS` |
-| 별도 설비팀 화면 | [maintenance.html](team-workspace/app/web/maintenance.html), [maintenance.js](team-workspace/app/web/assets/maintenance.js), [maintenance.css](team-workspace/app/web/assets/maintenance.css) |
-| 색상 테마와 배치도 도움말 | [theme.css](team-workspace/app/web/assets/theme.css), [theme-palettes.css](team-workspace/app/web/assets/theme-palettes.css), [equipment-layout.html](team-workspace/app/web/assets/help/equipment-layout.html) |
-| Core 요청·응답 오류와 DB팀 명세 | [core_client.py](team-workspace/src/core_client.py), [대시보드·DB CRUD 명세](team-workspace/docs/대시보드·DB%20CRUD%20명세.md), [API 계약 JSON](team-workspace/docs/api/dashboard-data-contract.json) |
-
-### 2안 분리형 시안
-
-모두 [option-2-split.html](team-workspace/BOARD_EX/option-2-split.html) 안에 있습니다. 스크립트는 `// ===== 기능 이름 =====` 구분선으로 나뉘어 있습니다.
-
-| 고치려는 것 | 검색할 위치 |
-|---|---|
-| 예시 설비·위험도·경보·작업 지시 데이터 | `const demo =`, `alarm03M02`, `demoUsers` |
-| 경보 확인 | `===== 경보 확인`, `renderAlarmAck()`, `setAlarmAck()` |
-| 판정 진행 상태 | `===== 판정 진행 상태`, `renderReadingState()`, `renderAlarmState()` |
-| 모델 정보·성능 | `===== 모델 정보`, `renderModelInfo()`, `===== 모델 성능`, `demoMetrics`, `renderModelPerf()` |
-| 센서 원본 추이 | `===== 센서 원본 추이`, `sensorDefs`, `sensorSeries()`, `drawSensorChart()` |
-| 조치 기록 입력·필터·삭제 | `===== 조치 기록 보강`, `renderHistory()`, `submitHistory()`, `deleteHistory()` |
-| 작업 지시 상태와 역할별 버튼 | `workOrderStatuses`, `workPreviewActions`, `renderWorkScenario()` |
-| 요청 JSON 형식 | `showWorkPreviewRequest()` |
-| 위험 추이 그래프 | `getChartTrends()`, `drawChart()` |
-| 산출 근거 패널과 절면도 | `openEvidence()`, [evidence-cutaway.js](team-workspace/BOARD_EX/evidence-cutaway.js) |
-
-## 실행 확인 체크리스트
-
-### 화면과 조회 (실행 대시보드)
-
-- [ ] Core DB·API를 실행한 뒤 `python preview.py`로 대시보드를 연다. [로그인 화면](http://127.0.0.1:8774/login)에서 로그인 폼과 **DB 연결됨** 표시를 확인한다.
-- [ ] 운영·설비·관리자 계정으로 각각 로그인해 헤더의 역할을 확인한다. 로그아웃한 뒤 [설비 화면](http://127.0.0.1:8774/equipment)에 직접 접속했을 때 로그인 화면으로 이동하는지 확인한다.
-- [ ] 식각 03의 M01과 M02를 번갈아 선택한다. 우측 상세와 하단 정비 기록의 모듈 ID가 선택과 함께 바뀌고, 위험도 데이터가 있는 모듈에서 6시간·24시간 수치와 그래프가 표시되는지 확인한다.
-- [ ] 관찰·우선 점검 목록에서 활성 경보가 있는 모듈을 열어 **자세히 보기**의 의심 부위와 점검 항목을 확인한다. 설비·관리자 계정에서는 왼쪽 절개도와 추정 부위 강조도 확인한다.
-- [ ] 재생을 시작하고 이동 막대와 배속을 바꿔 장비 상태가 갱신되는지 확인한다. 설정에서 밝은 화면과 어두운 화면을 전환한 뒤 새로고침해 테마가 유지되는지도 확인한다.
-- [ ] [정비 업무](http://127.0.0.1:8774/maintenance-work)에서 작업 상세와 처리 이력을 열고, 관리자 계정의 조회 전용 표시를 확인한다. [별도 설비팀 화면](http://127.0.0.1:8774/maintenance)은 설비 계정으로 확인한다.
-
-### 테스트 데이터의 저장과 결재 (실행 대시보드)
-
-- [ ] 테스트 DB에서 새 정비 기록을 저장하고 새로고침한다. 같은 모듈의 목록에 작업 시각·구분·작성자·내용이 표시되는지 확인한다. 방금 만든 테스트 기록을 수정하고 삭제해 목록이 각각 갱신되는지 확인한다.
-- [ ] 배정된 테스트 작업지시에서 설비 계정의 결재 요청, 운영 계정의 승인, 설비 계정의 완료, 운영 계정의 가동 복귀를 순서대로 확인한다. 각 단계의 상태와 처리 이력을 함께 확인한다.
-
-### 2안 분리형 시안
-
-- [ ] 03M02를 선택해 **경보 확인**을 누른다. 확인자·시각이 표시되고 새로고침 후에도 유지되는지, **확인 취소**로 되돌아가는지 확인한다.
-- [ ] 6시간·24시간 위험도 아래에 경보 유지 종료 시각 또는 연속 초과 횟수가 표시되는지 확인한다.
-- [ ] 헤더의 **모델** 버튼으로 모델 정보를 열고, 성능 표에서 **전체 / 최근 30일**을 바꿔 값과 범위 막대가 바뀌는지 확인한다.
-- [ ] 센서 원본 추이에서 센서를 바꿔 본다. DB 연결 전에는 **센서 데이터 없음**이 보이는 것이 정상이다.
-- [ ] 조치 기록을 처리 상태·경보 연결과 함께 저장하고, 필터와 **삭제**가 동작하는지 확인한다.
-- [ ] 다음 조치에서 예시 역할과 예시 상태를 바꿔 가며 역할별 버튼이 맞게 보이는지 확인하고, **요청 JSON 확인**으로 만들어진 JSON의 `expected_status`·`maint_status`를 확인한다.
-- [ ] 화면 폭을 960px 이하로 줄여 다음 조치 카드가 조치 기록 위로 이동하는지 확인한다.
+| 정비 기록 | [maintenance-log.js](team-workspace/app/web/assets/maintenance-log.js)의 `mount()`, dashboard_server.py의 **정비 기록** 구분선 |
+| 작업지시·결재 | [workspace.js](team-workspace/app/web/assets/workspace.js)의 `showWork()`, `workForm()`, [demo_work_orders.py](team-workspace/app/demo_work_orders.py)의 `TRANSITIONS` |
+| 별도 설비팀 화면 | [maintenance.html](team-workspace/app/web/maintenance.html), [maintenance.js](team-workspace/app/web/assets/maintenance.js) |
+| 색상 테마와 도움말 | [theme.css](team-workspace/app/web/assets/theme.css), [equipment-layout.html](team-workspace/app/web/assets/help/equipment-layout.html) |
+| Core 요청·DB팀 명세 | [core_client.py](team-workspace/src/core_client.py), [대시보드·DB CRUD 명세](team-workspace/docs/대시보드·DB%20CRUD%20명세.md), [API 계약 JSON](team-workspace/docs/api/dashboard-data-contract.json) |
 
 ### 실패 지점 찾기
 
 | 화면 증상 | 먼저 확인할 곳 |
 |---|---|
-| 페이지는 열리는데 색상이나 버튼이 빠짐 | F12 → **네트워크**에서 `/assets/`로 시작하는 CSS·JS 요청 확인 |
-| 로그인 화면에서 DB 연결 확인 불가 | [DB 연결 응답](http://127.0.0.1:8774/api/db-status)과 Core API 실행 상태, `WAFERS_CORE_API` 설정 확인 |
-| 그래프나 정비 기록 요청이 `401` | 로그인 후 동일한 주소와 포트에서 다시 조회 |
-| 그래프나 정비 기록 요청이 `502` | Core API 주소와 Core 서버 로그 확인. 데모 모드에서도 이 두 조회는 Core API를 사용 |
-| 시안에서 절면도가 비어 있음 | `BOARD_EX`와 `app/web/ion-mill.html`의 상대 위치가 유지되는지 확인 |
-| 시안의 경보 확인·조치 기록이 남아 있음 | F12 → **애플리케이션 → 로컬 저장소**에서 `wafers.option-2-split.`로 시작하는 항목 삭제 |
-
-## 화면 동작 (실행 대시보드)
-
-- **상단 재생 막대**로 테스트 구간(각 장비 70~100%)을 시간 순서대로 재생합니다. 메뉴를 옮겨도 재생이 이어집니다.
-- **정비 업무**에서 정비 담당자는 결재 요청과 작업 완료를, 운영 계정은 승인·반려와 가동 복귀를 기록합니다. 기록은 메인 DB(`work_orders`)에 저장됩니다.
-- 설비 계정으로 `/maintenance` 화면에서 절개도를 열 수 있습니다.
-
-### 현황 화면 (`/equipment`)
-
-- 운영팀, 설비팀, 관리자는 로그인 후 같은 현황 화면을 엽니다. 헤더에 로그인한 계정의 역할이 표시됩니다.
-- 헤더의 **관찰**·**우선 점검** 숫자는 재생 시점에 맞춰 갱신됩니다. 숫자를 누르면 해당 모듈 목록이 열리고, 모듈을 고르면 배치도와 오른쪽 상세에 선택이 반영됩니다.
-- **장비 배치도**는 TOOL 01~05와 TOOL 06~10을 좌우로 나눕니다. 각 줄은 `M01 · 설비 이름 · M02` 순서이며, 모듈 상태는 버튼 색과 테두리로 구분합니다.
-- 오른쪽 **모듈 상세**에는 냉각 고장 위험도, 추이 그래프, 경보 요약이 표시됩니다. 경보의 **자세히 보기**에서 의심 부위와 점검 항목을 확인할 수 있습니다.
-- **관찰 강화·우선 점검** 모듈의 경보 상세를 펼치면 배치도 아래에 선택 모듈의 절개도가 열립니다. 연결할 수 있는 추정 점검 부위가 있으면 모델에서 강조합니다.
-- 배치도 아래 **정비 기록**에서 선택한 모듈의 기록을 확인합니다. 등록·수정·삭제는 운영·설비 계정에서 할 수 있습니다.
-- 관리자 계정은 설비 현황, 정비 기록과 작업지시·결재 이력을 조회할 수 있습니다.
-- 대시보드는 한국어로 표시됩니다. **설정 → 화면 테마**에서 밝은 화면과 어두운 화면을 선택할 수 있으며, 선택은 브라우저에 저장됩니다.
+| 2안에서 "중계를 먼저 실행하세요" | `start_board.bat` 실행, `http://127.0.0.1:8001/health` 응답 |
+| 2안에서 고친 내용이 안 보임 | **Ctrl + F5** |
+| 2안 절면도가 비어 있음 | `BOARD_EX`와 `app/web/ion-mill-v3.html`의 상대 위치 유지 여부 |
+| 2안의 예시 경보 확인·조치 기록을 지우고 싶음 | F12 → **애플리케이션 → 로컬 저장소**에서 `wafers.option-2-split.`로 시작하는 항목 삭제 |
+| 실행 대시보드에서 색상이나 버튼이 빠짐 | F12 → **네트워크**에서 `/assets/` CSS·JS 요청 |
+| 실행 대시보드 로그인 화면에서 DB 연결 확인 불가 | [DB 연결 응답](http://127.0.0.1:8774/api/db-status), `WAFERS_CORE_API` 설정 |
+| 그래프나 정비 기록 요청이 `401` / `502` | `401`은 로그인 후 같은 주소·포트로 다시 조회. `502`는 Core API 주소와 Core 서버 로그 확인 |

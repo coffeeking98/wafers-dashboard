@@ -100,7 +100,12 @@ def main():
     parser.add_argument("--upstream", default=DEFAULT_UPSTREAM, help="메인 API 서버 주소")
     args = parser.parse_args()
     ReadOnlyProxy.upstream = args.upstream
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), ReadOnlyProxy)  # 이 PC 안에서만 접속 가능
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", args.port), ReadOnlyProxy)  # 이 PC 안에서만 접속 가능
+    except OSError as error:
+        # 포트를 이미 쓰고 있으면 보통 중계가 벌써 켜져 있는 것
+        print(f"{args.port} 포트를 열 수 없습니다 ({error}). 중계가 이미 실행 중일 수 있습니다.")
+        sys.exit(1)
     print(f"읽기 전용 중계 시작: http://127.0.0.1:{args.port}  →  {args.upstream}")
     print("GET만 전달하고 쓰기 요청은 405로 거부합니다. 중지: Ctrl + C")
     try:
