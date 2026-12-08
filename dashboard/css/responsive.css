@@ -1,0 +1,42 @@
+/* 화면 너비별 조정. 앞 파일들의 규칙을 덮어쓰므로 CSS 중 맨 마지막에 읽는다 (원래 index.html <style> 에서 순서 그대로 옮김) */
+
+@media (min-width: 1590px) {
+  .dashboard-grid.is-filtered { grid-template-columns: clamp(280px, calc(280px + (100vw - 1590px) * .455), 430px) minmax(0, 1fr); }
+  canvas { height: clamp(280px, calc(280px + (100vw - 1590px) * .22), 352px); }
+}
+
+@media (max-width: 960px) {
+  .dashboard-grid, .dashboard-grid.is-filtered { grid-template-columns: minmax(0, 1fr); }
+  .detail-stack > .trend-top { padding-bottom: 6px; }
+  .summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary li:nth-child(4) { border-inline-start: 0; }
+  .summary li:nth-child(n+4) { border-top: 1px solid var(--line); }
+}
+
+@media (max-width: 580px) {
+  .topbar-inner { min-height: 52px; gap: 7px 12px; }
+  .brand { gap: 7px; }
+  .brand-mark { scale: .82; margin-inline: -2px; }
+  .brand-name { font-size: 13px; }
+  .masthead { align-items: flex-start; flex-direction: column; padding-block: 18px 2px; }
+  .snapshot { padding: 0; }
+  .summary button { flex-direction: column; align-items: flex-start; justify-content: center; min-height: 64px; padding: 7px 8px; gap: 4px; }
+  .stat-title { gap: 4px; font-size: 12px; }
+  .stat-title::before { width: 4px; height: 4px; }
+  .equipment-name { font-size: 13px; }
+  .chart { margin-top: 13px; }
+  .record { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+  .record time { grid-area: 1 / 1; }
+  .record-event { grid-area: 2 / 1; }
+  .record-detail { grid-area: 3 / 1 / 4 / -1; }
+  .record-meta { grid-area: 4 / 1 / 5 / -1; }
+  .record-arrow { grid-area: 1 / 2; }
+}
+
+@media (max-width: 480px) {
+  .history-form { grid-template-columns: minmax(0, 1fr); }
+  .equipment-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 370px) {
+  .summary button { padding-inline: 5px; }

@@ -1,0 +1,31 @@
+/* 근거 보기 패널 (절면도는 evidence-cutaway.css) (원래 index.html <style> 에서 순서 그대로 옮김) */
+
+/* 숫자를 눌러 여는 우측 산출 근거 패널 */
+.evidence-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.evidence-header h2 { font-size: 20px; letter-spacing: -.035em; }
+.evidence-close { min-width: 44px; min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 3px; color: var(--text); background: transparent; font-size: 23px; line-height: 1; cursor: pointer; }
+.evidence-close:hover { background: var(--page); }
+.evidence-content { display: grid; gap: 22px; padding: 22px 18px 28px; }
+.evidence-summary { display: grid; justify-items: start; gap: 8px; }
+.evidence-context { font-size: 17px; font-weight: 700; }
+.evidence-value { color: var(--series); font-size: clamp(42px, 7vw, 55px); }
+.evidence-meta { display: grid; gap: 4px; margin-top: 2px; color: var(--muted); font-size: 13px; }
+.evidence-meta div { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.evidence-meta dd { color: var(--text); }
+.evidence-section { display: grid; gap: 9px; padding-top: 16px; border-top: 1px solid var(--line); }
+.evidence-section h3 { margin: 0; font-size: 16px; }
+.evidence-section p { color: var(--muted); font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
+.evidence-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; }
+.evidence-sample { color: var(--muted); font-size: 12px; }
+.evidence-factors { display: grid; gap: 6px; }
+.evidence-factors li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 8px 10px; border-radius: 3px; background: var(--plot); }
+.evidence-factors li p { grid-column: 1 / -1; }
+.evidence-effect { color: var(--signal); font-size: 12px; white-space: nowrap; }
+/* 위험 증가·감소 대비 강화: 채도 높은 빨강·초록 + 삼각형 + 왼쪽 색 띠 (색만으로 구분하지 않게 삼각형과 글자를 함께) */
+.evidence-factors li { border-left: 3px solid transparent; }
+.evidence-factors li[data-effect="up"] { border-left-color: var(--risk-up); background: linear-gradient(90deg, rgba(255, 77, 106, .10), var(--plot) 45%); }
+.evidence-factors li[data-effect="down"] { border-left-color: var(--risk-down); background: linear-gradient(90deg, rgba(47, 214, 140, .09), var(--plot) 45%); }
+.evidence-effect.is-up, .evidence-effect.is-down { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 6px; border: 1px solid; border-radius: 999px; font-weight: 700; }
+.evidence-effect.is-up { border-color: var(--risk-up); color: var(--risk-up-text); background: rgba(255, 77, 106, .16); }
+.evidence-effect.is-down { border-color: var(--risk-down); color: var(--risk-down-text); background: rgba(47, 214, 140, .14); }
+.evidence-effect .effect-arrow { font-size: 10px; line-height: 1; }
