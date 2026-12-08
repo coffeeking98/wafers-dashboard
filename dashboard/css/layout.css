@@ -12,6 +12,11 @@
   --grid: #2a342b;
   --six: #d7f68a;
   --day: #9fc8fc;
+  /* 위험 증가(빨강)·감소(초록): 근거 창과 위험도 변화 카드가 같이 쓴다 */
+  --risk-up: #ff4d6a;
+  --risk-up-text: #ff8193;
+  --risk-down: #2fd68c;
+  --risk-down-text: #5ff0ac;
   --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
   --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
   --gutter: clamp(16px, 4vw, 65px);

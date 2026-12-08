@@ -4,18 +4,14 @@
 
 // ===== 예시 로그인 상태와 로그아웃 =====
 // 로그인 화면이 sessionStorage 에 남긴 예시 계정을 읽는다 (없으면 운영팀 예시 계정)
-const SESSION_KEY = 'wafers.option-2.session';
-const session = (() => {
-  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)) ?? {}; } catch { return {}; }
-})();
+const session = readSession();
 const roleNames = { operations: '운영팀', maintenance: '설비팀' };
 
 // ===== 시작 처리: 서버 조회 연결 층이 demo·demoFactors 를 서버 값으로 바꾼 뒤 한 번 실행한다 =====
 function init() {
   byId('model-open').addEventListener('click', () => {
     if (modelDialog.open) return;
-    const root = document.documentElement;
-    root.style.setProperty('--modal-scrollbar', `${window.innerWidth - root.clientWidth}px`);
+    lockPageScroll();
     modelDialog.showModal();
   });
   byId('model-close').addEventListener('click', () => modelDialog.close());
@@ -27,7 +23,7 @@ function init() {
     if (outside) modelDialog.close();
   });
   modelDialog.addEventListener('close', () => {
-    document.documentElement.style.removeProperty('--modal-scrollbar');
+    unlockPageScroll();
     byId('model-open').focus({ preventScroll: true });
   });
 
@@ -106,7 +102,7 @@ function init() {
   });
   byId('evidence-close').addEventListener('click', () => evidenceDrawer.close());
   evidenceDrawer.addEventListener('close', () => {
-    document.documentElement.style.removeProperty('--modal-scrollbar');
+    unlockPageScroll();
     evidenceOpener?.focus({ preventScroll: true });
   });
   chartTableToggle.addEventListener('click', () => {
@@ -122,8 +118,7 @@ function init() {
   });
   chartExpand.addEventListener('click', () => {
     if (canvas.hidden || chartDialog.open) return;
-    const root = document.documentElement;
-    root.style.setProperty('--modal-scrollbar', `${window.innerWidth - root.clientWidth}px`);
+    lockPageScroll();
     chartSlot.style.minHeight = `${chartSlot.getBoundingClientRect().height}px`;
     byId('chart-dialog-title').textContent = `${selected.id} · 최근 24시간 위험 추이`;
     byId('chart-dialog-actions').prepend(chartTableToggle);
@@ -136,7 +131,7 @@ function init() {
     chartSlot.append(chartFigure);
     trendTitleTools.append(chartTableToggle);
     chartSlot.style.removeProperty('min-height');
-    document.documentElement.style.removeProperty('--modal-scrollbar');
+    unlockPageScroll();
     chartExpand.focus({ preventScroll: true });
     drawChart();
   });
@@ -153,8 +148,8 @@ function init() {
   byId('logout-button').addEventListener('click', () => {
     // 로그인 상태(이 탭의 세션)만 지운다. 경보 확인·조치 기록은 DB 대신 쓰는 예시 기록이라 남겨 둔다
     try {
-      sessionStorage.removeItem(SESSION_KEY);
-      sessionStorage.removeItem('wafers.option-2-split.replay');   // 재생 위치·속도도 지움 (다음 로그인은 마지막 시점부터)
+      sessionStorage.removeItem(WAFERS_SESSION_KEY);
+      if (window.wafersApi) sessionStorage.removeItem(window.wafersApi.REPLAY_KEY);   // 재생 위치·속도도 지움 (다음 로그인은 마지막 시점부터)
     } catch { /* 저장소를 못 쓰면 이동만 한다 */ }
     location.replace(window.wafersLoginUrl('logout=1'));   // 방문 기록에서 대시보드를 지워 뒤로 가기로 못 돌아오게
   });

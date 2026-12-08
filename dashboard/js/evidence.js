@@ -23,7 +23,7 @@ function openEvidence(horizon, trigger) {
 
   const { own: ownFactors, factors } = factorsFor(selected, horizon);
   const note = byId('evidence-example-note');
-  const serverMode = window.wafersApi?.state?.mode === 'server';
+  const serverMode = isServerMode();
   note.textContent = serverMode
     ? (factors.length ? '서버 경보 상세(/api/alarms)의 부위별 비중과 요인입니다.' : '서버는 경보가 발령된 시점에만 기여 요인을 줍니다. 지금 이 모듈은 경보가 없어 표시할 요인이 없습니다.')
     : ownFactors ? '요인과 방향은 화면 확인용 예시입니다.'
@@ -46,8 +46,7 @@ function openEvidence(horizon, trigger) {
   const cutawayFactor = ownFactors?.find(([direction, , , part]) => direction === 'up' && part);
   evidenceOverlay.showCutaway(cutawayFactor, predictionContext);
   evidenceOpener = trigger;
-  const root = document.documentElement;
-  root.style.setProperty('--modal-scrollbar', `${window.innerWidth - root.clientWidth}px`);
+  lockPageScroll();
   evidenceDrawer.showModal();
   evidenceOverlay.panel.scrollTop = 0;
 }

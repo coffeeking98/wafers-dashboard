@@ -67,7 +67,7 @@ function moduleRecords(module) {
   const examples = (module?.history ?? []).map(([time, title, detail, alarm, meta = {}]) => ({ time, title, detail, alarm, ...meta }));
   const everyRecord = module ? [...examples, ...savedHistory(module.id)] : [];
   // 서버 모드에서는 화면 기준 시각(재생 시점) 이후의 기록을 숨긴다 — 그 시점에는 아직 없던 기록이므로
-  const serverMode = window.wafersApi?.state?.mode === 'server';
+  const serverMode = isServerMode();
   const allRecords = serverMode ? everyRecord.filter(record => !(Date.parse(record.time) > snapshotAt + 59999)) : everyRecord;   // 분 단위 표기라 1분 여유
   allRecords.sort((a, b) => Date.parse(b.time) - Date.parse(a.time) || flowRank(b) - flowRank(a));
   closeFinishedRecords(allRecords, module);

@@ -23,9 +23,9 @@
 .evidence-effect { color: var(--signal); font-size: 12px; white-space: nowrap; }
 /* 위험 증가·감소 대비 강화: 채도 높은 빨강·초록 + 삼각형 + 왼쪽 색 띠 (색만으로 구분하지 않게 삼각형과 글자를 함께) */
 .evidence-factors li { border-left: 3px solid transparent; }
-.evidence-factors li[data-effect="up"] { border-left-color: #ff4d6a; background: linear-gradient(90deg, rgba(255, 77, 106, .10), var(--plot) 45%); }
-.evidence-factors li[data-effect="down"] { border-left-color: #2fd68c; background: linear-gradient(90deg, rgba(47, 214, 140, .09), var(--plot) 45%); }
+.evidence-factors li[data-effect="up"] { border-left-color: var(--risk-up); background: linear-gradient(90deg, rgba(255, 77, 106, .10), var(--plot) 45%); }
+.evidence-factors li[data-effect="down"] { border-left-color: var(--risk-down); background: linear-gradient(90deg, rgba(47, 214, 140, .09), var(--plot) 45%); }
 .evidence-effect.is-up, .evidence-effect.is-down { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 6px; border: 1px solid; border-radius: 999px; font-weight: 700; }
-.evidence-effect.is-up { border-color: #ff4d6a; color: #ff8193; background: rgba(255, 77, 106, .16); }
-.evidence-effect.is-down { border-color: #2fd68c; color: #5ff0ac; background: rgba(47, 214, 140, .14); }
+.evidence-effect.is-up { border-color: var(--risk-up); color: var(--risk-up-text); background: rgba(255, 77, 106, .16); }
+.evidence-effect.is-down { border-color: var(--risk-down); color: var(--risk-down-text); background: rgba(47, 214, 140, .14); }
 .evidence-effect .effect-arrow { font-size: 10px; line-height: 1; }

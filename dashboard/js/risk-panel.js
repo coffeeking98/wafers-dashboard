@@ -101,7 +101,7 @@ function elapsedText(ms) {
 }
 
 function renderRiskBrief(module) {
-  const serverMode = window.wafersApi?.state?.mode === 'server';
+  const serverMode = isServerMode();
   byId('risk-brief-module').textContent = module?.id ?? '';
   byId('risk-brief-delta-label').textContent = `${RISK_DELTA_HOURS}시간 전 대비`;
   byId('risk-brief-summary').hidden = !module;

@@ -19,7 +19,7 @@ function showModule(module, announce = true) {
     heading.append(element('span', 'module-id mono', module.id), element('span', `status-tag status-${module.status}`, statusLabels[module.status]));
     if (module.action) heading.append(element('span', 'trend-context', module.action));
     // 대기 = 서버 hold: 30분 이상 비가동이라 위험도 판단을 보류한 상태
-    else if (module.status === 'idle') heading.append(element('span', 'trend-context', window.wafersApi?.state?.mode === 'server' ? '30분 이상 비가동 · 위험도 판단 보류' : '비가동 · 위험도 판단 보류'));
+    else if (module.status === 'idle') heading.append(element('span', 'trend-context', isServerMode() ? '30분 이상 비가동 · 위험도 판단 보류' : '비가동 · 위험도 판단 보류'));
   }
 
   const alarm = module?.alarm;

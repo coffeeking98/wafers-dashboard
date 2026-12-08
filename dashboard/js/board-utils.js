@@ -2,17 +2,32 @@
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
 'use strict';
 
+// 서버 데이터로 열렸는지 (api-adapter.js 가 서버 값을 넣었을 때만 true)
+const isServerMode = () => window.wafersApi?.state?.mode === 'server';
+
+// 로그인 화면이 sessionStorage 에 남긴 예시 계정 { role, account } (없으면 빈 객체)
+function readSession() {
+  try { return JSON.parse(sessionStorage.getItem(WAFERS_SESSION_KEY)) ?? {}; } catch { return {}; }
+}
+
+// 창(dialog)을 여는 동안 페이지 스크롤을 막아 생기는 가로 밀림을 스크롤바 폭만큼 메운다
+function lockPageScroll() {
+  const root = document.documentElement;
+  root.style.setProperty('--modal-scrollbar', `${window.innerWidth - root.clientWidth}px`);
+}
+function unlockPageScroll() {
+  document.documentElement.style.removeProperty('--modal-scrollbar');
+}
+
 // [기록 기준 시각] 서버 모드에서는 서버 데이터의 시각(화면 기준 시각)에 맞춰 기록한다.
 // 서버 시각이 실제 날짜와 다르기 때문(예: 2000년) — 실제 지금으로 쓰면 기록이 목록 맨 위로 가고 차트에 못 올림
 function boardNow() {
-  const serverMode = window.wafersApi?.state?.mode === 'server';
-  const base = serverMode ? Date.parse(demo.snapshot) : NaN;     // demo.snapshot = 고른 모듈의 as_of (KST)
+  const base = isServerMode() ? Date.parse(demo.snapshot) : NaN;     // demo.snapshot = 고른 모듈의 as_of (KST)
   return Number.isFinite(base) ? new Date(base) : new Date();   // 없으면 실제 지금
 }
 // 지금 로그인한 사람 이름 (예시 계정 ID가 없으면 로그인 역할의 책임자)
 function actorName() {
-  let session = {};
-  try { session = JSON.parse(sessionStorage.getItem('wafers.option-2.session')) ?? {}; } catch { /* 세션 없음 */ }
+  const session = readSession();
   return session.account || (demoUsers[session.role] ?? demoUsers.operations);
 }
 

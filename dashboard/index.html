@@ -6,12 +6,12 @@
   <meta name="description" content="설비 상태와 위험도 추이를 나란히 보는 WAFERS 설비 운영 현황">
   <title>설비 운영 현황 · 좌우 관제형 | WAFERS</title>
   <!-- 로그인 확인: 화면을 그리기 전에 실행되도록 head 에서 바로 읽는다 (defer·async 금지) -->
-  <script src="./js/auth-guard.js?v=20261208a"></script>
+  <script src="./js/auth-guard.js?v=20261208b"></script>
   <!-- 화면 스타일: 순서가 곧 우선순위다 (뒤 파일이 앞 파일을 덮어씀) -->
-  <link rel="stylesheet" href="./css/layout.css?v=20261208a">
-  <link rel="stylesheet" href="./css/board.css?v=20261208a">
+  <link rel="stylesheet" href="./css/layout.css?v=20261208b">
+  <link rel="stylesheet" href="./css/board.css?v=20261208b">
   <link rel="stylesheet" href="./css/detail.css?v=20261208a">
-  <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208a">
+  <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208b">
   <link rel="stylesheet" href="./css/responsive.css?v=20261208a">   <!-- 너비별 조정은 맨 뒤에 -->
   <link rel="stylesheet" href="./css/evidence-cutaway.css">
 </head>
@@ -347,17 +347,17 @@
   <!-- 화면 스크립트: 일반 script 여러 개 (file:// 더블클릭 실행 유지, ES 모듈 import 금지).
        순서 규칙: board-utils → board-data → board-state 는 먼저(읽는 즉시 서로의 값을 씀), bootstrap 은 맨 마지막.
        나머지는 함수 정의만 있어 순서가 자유롭지만 이 순서를 유지한다. 모든 파일이 같은 전역 범위를 쓰므로 최상위 이름이 겹치면 안 된다. -->
-  <script src="./js/board-utils.js?v=20261208a"></script>
+  <script src="./js/board-utils.js?v=20261208b"></script>
   <script src="./js/board-data.js?v=20261208a"></script>
   <script src="./js/board-state.js?v=20261208a"></script>
   <script src="./js/board.js?v=20261208a"></script>
   <script src="./js/model-info.js?v=20261208a"></script>
-  <script src="./js/risk-panel.js?v=20261208a"></script>
-  <script src="./js/evidence.js?v=20261208a"></script>
-  <script src="./js/show-module.js?v=20261208a"></script>
-  <script src="./js/history.js?v=20261208a"></script>
+  <script src="./js/risk-panel.js?v=20261208b"></script>
+  <script src="./js/evidence.js?v=20261208b"></script>
+  <script src="./js/show-module.js?v=20261208b"></script>
+  <script src="./js/history.js?v=20261208b"></script>
   <script src="./js/alarm-ack.js?v=20261208a"></script>
   <script src="./js/chart.js?v=20261208a"></script>
-  <script src="./js/bootstrap.js?v=20261208a"></script>
+  <script src="./js/bootstrap.js?v=20261208b"></script>
 </body>
 </html>
