@@ -276,6 +276,28 @@
     .next-suggest-advice li strong { color: var(--text); font-weight: 600; }
     .next-suggest .history-form { width: 100%; }
     .next-suggest .work-wait { margin-top: 0; }
+    /* 위험도 변화 · 권장 조치 (다음 조치 카드 자리). 증가 빨강 ▲ · 감소 초록 ▼ 는 근거 창의 위험 증가·감소 색과 같다 */
+    .risk-brief-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px 14px; margin-top: 13px; }
+    .risk-brief-summary > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
+    .risk-brief-label { color: var(--muted); font-size: 12px; }
+    .risk-brief-value { color: var(--six); font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; line-height: 1.05; }
+    .risk-brief-change { display: inline-flex; align-items: center; justify-self: start; gap: 5px; padding: 2px 9px 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; }
+    .risk-brief-change.is-up { border-color: #ff4d6a; color: #ff8193; background: rgba(255, 77, 106, .16); }
+    .risk-brief-change.is-down { border-color: #2fd68c; color: #5ff0ac; background: rgba(47, 214, 140, .14); }
+    .risk-brief-change .effect-arrow { font-size: 10px; line-height: 1; }
+    .risk-brief-base { color: var(--muted); font-size: 12px; }
+    .risk-brief-alarm-text { font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+    .risk-brief-alarm-text strong { color: #ff8193; }
+    .risk-brief-alarm-text .muted { color: var(--muted); font-size: 13px; }
+    .risk-brief-advice { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
+    .risk-brief-advice h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0; font-size: 15px; }
+    .risk-brief-list { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: advice; }
+    .risk-brief-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; padding: 7px 10px; border-left: 3px solid #ff4d6a; border-radius: 3px; background: linear-gradient(90deg, rgba(255, 77, 106, .10), var(--plot, var(--page)) 45%); counter-increment: advice; }
+    .risk-brief-list li::before { color: var(--muted); font-family: var(--mono); font-size: 12px; content: counter(advice); }
+    .risk-brief-list strong { font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
+    .risk-brief-list .share { color: #ff8193; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+    .risk-brief-list p { grid-column: 2 / -1; color: var(--muted); font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
+    .risk-brief-empty { margin-top: 8px; }
     .work-preview-json pre { margin-bottom: 0; padding: 8px; background: var(--page); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
     .trend-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; }
@@ -582,8 +604,10 @@
           <p id="equipment-empty" class="equipment-empty" hidden></p>
         </section>
 
-        <!-- 다음 조치: 선택한 모듈의 정비 작업 (넓은 화면은 설비 상태판 아래, 좁은 화면은 조치 기록 위) -->
-        <section class="next-action" id="next-action" aria-labelledby="next-action-title">
+        <!-- [꺼 둠 · 2026-12-08 · DB 작업자와 상의] 다음 조치 카드. 지우지 않고 hidden 으로 숨겨 둔다.
+             복원: 스크립트의 NEXT_ACTION_CARD 를 true 로 바꾸면 이 카드가 보이고 아래 위험도 변화 카드는 숨는다 (hidden 은 처음 그리기 전 깜빡임 방지용).
+             다음 조치: 선택한 모듈의 정비 작업 (넓은 화면은 설비 상태판 아래, 좁은 화면은 조치 기록 위) -->
+        <section class="next-action" id="next-action" aria-labelledby="next-action-title" hidden>
           <div class="section-heading">
             <h2 id="next-action-title">다음 조치</h2>
             <span class="next-action-module mono" id="next-action-module"></span>
@@ -666,6 +690,36 @@
             <pre class="mono" id="work-preview-payload"></pre>
           </details>
           <button class="work-reset" id="work-reset" type="button" hidden>이 작업을 예시 처음 상태로</button>
+        </section>
+
+        <!-- 위험도 변화 · 권장 조치 (다음 조치 카드 자리). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
+             위: 현재 6시간 위험도, 기준 시간 전 대비 증감(RISK_DELTA_HOURS), 경보 발령 후 경과 시간
+             아래: 경보 상세의 위험을 올린 부위 상위 3곳과 권장 조치. 재생 막대로 과거를 보면 그 시점 기준으로 다시 계산한다. -->
+        <section class="next-action risk-brief" id="risk-brief" aria-labelledby="risk-brief-title">
+          <div class="section-heading">
+            <h2 id="risk-brief-title">위험도 변화</h2>
+            <span class="next-action-module mono" id="risk-brief-module"></span>
+          </div>
+          <div class="risk-brief-summary" id="risk-brief-summary">
+            <div class="risk-brief-now">
+              <span class="risk-brief-label">현재 6시간 위험도</span>
+              <strong class="risk-brief-value mono" id="risk-brief-now"></strong>
+            </div>
+            <div class="risk-brief-delta">
+              <span class="risk-brief-label" id="risk-brief-delta-label"></span>
+              <span class="risk-brief-change" id="risk-brief-change"></span>
+              <span class="risk-brief-base mono" id="risk-brief-base"></span>
+            </div>
+            <div class="risk-brief-alarm" id="risk-brief-alarm-box">
+              <span class="risk-brief-label">경보</span>
+              <span class="risk-brief-alarm-text" id="risk-brief-alarm"></span>
+            </div>
+          </div>
+          <div class="risk-brief-advice">
+            <h3>권장 조치 <span class="section-note" id="risk-brief-advice-note"></span></h3>
+            <ol class="risk-brief-list" id="risk-brief-list"></ol>
+            <p class="next-action-empty risk-brief-empty" id="risk-brief-empty" hidden></p>
+          </div>
         </section>
 
       </div>
@@ -994,6 +1048,12 @@
           // 판정 진행 상태 (ERD alarm_states): 연속 초과 횟수, 경보 유지 종료 시각
           alarmState: { p1Consec: 2, p2Consec: 2, p1ActiveUntil: '2026-12-03T14:00:00+09:00' },
           action: '헬륨 유량 변동 · 현장 점검',
+          // 경보 상세의 위험을 올린 부위 상위 3곳과 권장 조치 (예시. 서버 모드에서는 /api/alarms 상세 값으로 바뀐다)
+          alarmAdvice: [
+            { subsystem: '냉각유량 변동·제어이상', share: '46.2%', action: '헬륨 유량 조절기(MFC)와 밸브 개도 기록 확인' },
+            { subsystem: '최근 고장 재발이력', share: '28.5%', action: '최근 7일 냉각 고장 조치 내용과 재발 원인 확인' },
+            { subsystem: '진공·가스 계통 변동이상', share: '12.1%', action: '챔버 압력 게이지와 가스 라인 누설 점검' }
+          ],
           workOrder: {
             id: 301, status: 'approval_pending', owner: '설비팀', due: '2026-12-03', task: '헬륨 유량 조절기 점검',
             note: '헬륨 유량 센서와 밸브 개도 기록을 확인하는 현장 점검 요청입니다.'
@@ -1180,6 +1240,8 @@
     // 기준 시각: 재생 막대로 시점이 바뀌면 renderSnapshot()에서 다시 계산한다
     let snapshotAt = Date.parse(demo.snapshot);
     const hourMs = 3600000;
+    // 다음 조치 카드 표시 여부. false = 꺼 둠(위험도 변화 · 권장 조치 카드를 대신 보임). 복원하려면 true 로
+    const NEXT_ACTION_CARD = false;
     let from = snapshotAt - 24 * hourMs;
     const filterButtons = new Map();
     const equipmentGroups = new Map();
@@ -1228,13 +1290,14 @@
       const trendTop = byId('trend-top');
 
       const nextAction = byId('next-action');
+      const riskBrief = byId('risk-brief');
       if (compact) {
-        byId('history').before(nextAction);
+        byId('history').before(nextAction, riskBrief);
         byId('detail-stack').prepend(trendTop);
         modulePicker.append(equipment);
         if (equipment.contains(focused)) modulePicker.open = true;
       } else {
-        equipmentStack.append(equipment, nextAction);
+        equipmentStack.append(equipment, nextAction, riskBrief);
         trend.prepend(trendTop);
       }
 
@@ -1287,7 +1350,7 @@
         button.type = 'button';
         button.setAttribute('aria-label', `${module.id} ${statusLabels[module.status]}${module.status === 'idle' ? ' · 비가동, 위험도 판단 보류' : ''}`);
         if (module.status === 'idle') button.title = '대기: 비가동이라 위험도 판단을 보류한 상태';   // 마우스를 올리면 뜻 표시
-        button.setAttribute('aria-controls', 'trend-top next-action trend history');   // 센서 카드를 다시 켜면 'sensor' 를 trend 뒤에 다시 넣는다
+        button.setAttribute('aria-controls', `trend-top ${NEXT_ACTION_CARD ? 'next-action' : 'risk-brief'} trend history`);   // 센서 카드를 다시 켜면 'sensor' 를 trend 뒤에 다시 넣는다
         button.append(element('b', 'mono', module.id.slice(2)), element('span', null, statusLabels[module.status]));
         button.addEventListener('click', () => {
           showModule(module);
@@ -1620,11 +1683,101 @@
       byId('limit-day').hidden = !chartTrends.some(trend => trend.horizon === 'day');
       if (!hasRisk) setChartTableOpen(false);
       else if (!chartTable.hidden) renderChartTable();
-      renderNextAction(module);
+      if (NEXT_ACTION_CARD) renderNextAction(module);
+      renderRiskBrief(module);
       renderHistory();
       // renderSensor(module);   // [주석 처리 · 센서 API 대기] 센서 원본 추이 카드를 꺼 둠 (HTML 주석 참고)
       drawChart();
       if (announce) byId('announcement').textContent = summary;
+    }
+
+    // ===== 위험도 변화 · 권장 조치 카드 (다음 조치 카드 자리) =====
+    // 읽기 데이터만 쓴다: 6시간 위험도 시계열(hourlySix, 1시간 간격 · 마지막 점 = 화면 기준 시각), 활성 경보, 경보 상세 권장 조치.
+    // 재생 막대로 시점을 바꾸면 refreshBoard → showModule 로 다시 불려 그 시점 기준으로 계산된다.
+    const RISK_DELTA_HOURS = 6;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~24). 바꾸면 문구도 함께 바뀐다
+    const RISK_FLAT = 0.05;       // 이보다 작은 변화(%p)는 '변화 없음'
+
+    // 순수 계산: { now, base, delta } (없는 값은 null)
+    function riskChange(module, hours = RISK_DELTA_HOURS) {
+      const values = Array.isArray(module?.hourlySix) ? module.hourlySix : [];
+      const last = values.length ? values[values.length - 1] : null;
+      const now = Number.isFinite(module?.six) ? module.six : Number.isFinite(last) ? last : null;
+      const baseValue = values.length > hours ? values[values.length - 1 - hours] : null;
+      const base = Number.isFinite(baseValue) ? baseValue : null;
+      return { now, base, delta: now != null && base != null ? now - base : null };
+    }
+
+    // 경과 시간 문구: 45분 / 3시간 20분 / 2일 5시간
+    function elapsedText(ms) {
+      const minutes = Math.max(0, Math.floor(ms / 60000));
+      if (minutes < 60) return `${minutes}분`;
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `${hours}시간${minutes % 60 ? ` ${minutes % 60}분` : ''}`;
+      return `${Math.floor(hours / 24)}일${hours % 24 ? ` ${hours % 24}시간` : ''}`;
+    }
+
+    function renderRiskBrief(module) {
+      const box = byId('risk-brief');
+      byId('next-action').hidden = !NEXT_ACTION_CARD;   // 플래그 하나로 두 카드를 맞바꾼다
+      box.hidden = NEXT_ACTION_CARD;
+      if (NEXT_ACTION_CARD) return;
+      const serverMode = window.wafersApi?.state?.mode === 'server';
+      byId('risk-brief-module').textContent = module?.id ?? '';
+      byId('risk-brief-delta-label').textContent = `${RISK_DELTA_HOURS}시간 전 대비`;
+      byId('risk-brief-summary').hidden = !module;
+
+      // 위: 현재값 · 증감 · 경보 경과
+      const { now, base, delta } = riskChange(module);
+      byId('risk-brief-now').textContent = now != null ? riskText(now) : module?.status === 'idle' ? '판단 보류' : '—';
+      const change = byId('risk-brief-change');
+      change.replaceChildren();
+      change.className = 'risk-brief-change';
+      if (delta == null) {
+        change.textContent = now == null ? '비교 불가' : `${RISK_DELTA_HOURS}시간 전 값 없음`;
+      } else if (Math.abs(delta) < RISK_FLAT) {
+        change.textContent = '변화 없음';
+      } else {
+        const up = delta > 0;
+        change.classList.add(up ? 'is-up' : 'is-down');
+        const arrow = element('span', 'effect-arrow', up ? '▲' : '▼');
+        arrow.setAttribute('aria-hidden', 'true');
+        change.append(arrow, `${Math.abs(delta).toFixed(1)}%p ${up ? '증가' : '감소'}`);
+      }
+      const baseLine = byId('risk-brief-base');
+      baseLine.textContent = base != null ? `${kstTime.format(snapshotAt - RISK_DELTA_HOURS * hourMs)} 기준 ${riskText(base)}` : '';
+      baseLine.hidden = base == null;
+
+      const alarm = module?.alarm;
+      const alarmText = byId('risk-brief-alarm');
+      alarmText.replaceChildren();
+      const firedAt = Date.parse(alarm?.firedAt ?? '');
+      if (alarm && Number.isFinite(firedAt)) {
+        alarmText.append(element('strong', null, `발령 후 ${elapsedText(snapshotAt - firedAt)} 경과`),
+          element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${Number.isFinite(alarm.six) ? ` · 당시 ${riskText(alarm.six)}` : ''}`));
+      } else if (module?.status === 'idle') {
+        alarmText.append(element('span', 'muted', serverMode ? '30분 이상 비가동 · 경보 판단 보류' : '비가동 · 경보 판단 보류'));
+      } else {
+        alarmText.append(element('span', 'muted', module ? '활성 경보 없음' : ''));
+      }
+
+      // 아래: 권장 조치 (경보 상세 상위 원인 부위 3곳)
+      const advice = alarm ? module.alarmAdvice : null;
+      const items = Array.isArray(advice) ? advice.slice(0, 3) : [];
+      byId('risk-brief-list').replaceChildren(...items.map(item => {
+        const li = element('li');
+        li.append(element('strong', null, item.subsystem), element('span', 'share', `위험 비중 ${item.share}`),
+          element('p', null, item.action || '권장 조치 정보 없음 · 부위 점검'));
+        return li;
+      }));
+      byId('risk-brief-list').hidden = !items.length;
+      byId('risk-brief-advice-note').textContent = items.length ? (serverMode ? '경보 상세 기준 상위 원인 부위' : '예시 · 경보 상세 기준 상위 원인 부위') : '';
+      const empty = byId('risk-brief-empty');
+      empty.hidden = items.length > 0;
+      empty.textContent = !module ? '선택할 수 있는 모듈이 없습니다.'
+        : module.status === 'idle' && !alarm ? '비가동이라 위험도 판단을 보류한 모듈입니다. 권장 조치가 없습니다.'
+        : !alarm ? '활성 경보가 없어 권장 조치가 없습니다. 경보가 발령되면 경보 상세의 원인 부위와 권장 조치를 보여 줍니다.'
+        : !Array.isArray(advice) ? '경보 상세를 아직 받지 못해 권장 조치를 표시할 수 없습니다.'
+        : '경보 상세에 위험을 올린 원인 부위(요인)가 없어 권장 조치를 정할 수 없습니다.';
     }
 
     function renderNextAction(module) {
