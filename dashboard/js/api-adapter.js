@@ -7,7 +7,8 @@
  * - 정비 기록 수정·삭제, 경보 확인, 결재 처리는 계속 예시 모드(브라우저 저장)로 동작한다.
  * - 화면 파일(dashboard/index.html)은 이 파일이 없어도 그대로 예시 데이터로 동작한다.
  *   지우는 법: 이 파일 삭제 + index.html 의 <script src="./js/api-adapter.js"> 한 줄 삭제.
- * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...). 기본값은 이 PC의 읽기 전용 중계.
+ * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...).
+ *   기본값: 배포(Nginx)에서는 같은 출처, 로컬(file://·포트 지정)에서는 이 PC의 읽기 전용 중계.
  * - 끄기: 주소 뒤에 ?api=off 를 붙이면 서버를 부르지 않고 예시 데이터로 연다.
  * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다 (없으면 항상 처음 시점 = 맨 왼쪽, 시연용).
  */
@@ -15,10 +16,16 @@
   'use strict';
 
   // ===== 설정 (여기 한 곳만 고친다) =====
-  // 브라우저가 메인 서버(http://3.38.6.8:8000)를 직접 부르면 CORS에 막힌다.
-  // 그래서 기본값은 이 PC의 읽기 전용 중계(proxy/readonly_proxy.py, GET만 전달)다. 중계는 start_board.bat 로 켠다.
-  // 메인 서버를 직접 부르려면 화면 주소 뒤에 ?api_base=http://3.38.6.8:8000 을 붙인다.
-  const DEFAULT_API_BASE = 'http://127.0.0.1:8001';
+  // 브라우저가 메인 서버(http://3.38.6.8:8000)를 직접 부르면 CORS에 막힌다. 그래서 출처에 따라 기본 주소를 고른다.
+  // - 배포(EC2 Nginx: http://<EC2_IP>/ 처럼 포트 없이 열림): 화면과 같은 출처(location.origin).
+  //   Nginx 가 /api/·/health 를 core(api:8000)로 GET만 전달하므로 CORS 가 생기지 않는다.
+  // - 로컬 개발(file:// 로 열거나 localhost:8780 처럼 포트를 붙인 정적 서버): 이 PC의 읽기 전용 중계
+  //   (proxy/readonly_proxy.py, GET만 전달). 중계는 start_board.bat 로 켠다.
+  // 이번에만 다른 주소를 쓰려면 화면 주소 뒤에 ?api_base=<주소> 를 붙인다.
+  const LOCAL_PROXY_BASE = 'http://127.0.0.1:8001';
+  const isLocalHostName = host => ['127.0.0.1', 'localhost', '[::1]'].includes(host);
+  const servedByDeploy = /^https?:$/.test(location.protocol) && !(isLocalHostName(location.hostname) && location.port !== '');
+  const DEFAULT_API_BASE = servedByDeploy ? location.origin : LOCAL_PROXY_BASE;
   const HEALTH_TIMEOUT_MS = 4000;   // 서버 살아 있는지 확인 대기 시간
   const REQUEST_TIMEOUT_MS = 8000;  // 그 밖의 조회 대기 시간
   const TREND_HOURS = 24;           // 추이 그래프 구간 (화면은 최근 24시간)

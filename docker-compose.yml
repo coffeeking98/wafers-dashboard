@@ -1,0 +1,28 @@
+# WAFERS 대시보드 배포 (dashboard/ 정적 화면 + Nginx)
+# 실행: docker compose up -d        (wafers-core 의 공유 네트워크 wafers-net 이 먼저 있어야 함)
+# 갱신: git pull 만으로 화면 반영 (파일 마운트). nginx.conf 를 바꿨으면 docker compose restart web
+# - Nginx 가 /api/·/health 를 core 컨테이너(api:8000)로 GET만 전달 → 같은 출처라 CORS 없음
+services:
+  web:
+    image: nginx:1.27-alpine
+    container_name: wafers-dashboard
+    restart: unless-stopped
+    ports:
+      # DASHBOARD_PORT 로 호스트 포트 변경 가능 (기본 80). 보안 그룹에서 같은 포트를 연다
+      - "${DASHBOARD_PORT:-80}:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html:ro
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - wafers-net
+    healthcheck:
+      # 화면 파일이 제공되는지만 확인 (core 상태와 분리: core 가 꺼져도 대시보드는 healthy)
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/login.html"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  wafers-net:
+    # wafers-core 의 docker-compose.prod.yml 이 만든 네트워크를 그대로 사용
+    external: true
