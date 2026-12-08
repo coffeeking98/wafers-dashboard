@@ -17,7 +17,7 @@
   grid-template-columns: minmax(0, 1fr) min(100%, 420px);
   grid-template-rows: minmax(0, 1fr);
 }
-.evidence-drawer::backdrop { background: rgb(0 0 0 / .5); backdrop-filter: blur(3px); }
+.evidence-drawer::backdrop { background: color-mix(in srgb, var(--backdrop) 77%, transparent); backdrop-filter: blur(3px); }
 .evidence-panel {
   grid-column: 2;
   grid-row: 1;
@@ -41,7 +41,7 @@
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface);
-  box-shadow: 0 12px 36px rgb(0 0 0 / .3);
+  box-shadow: 0 12px 36px var(--shadow);
 }
 .evidence-cutaway-card:not([data-ready]) { opacity: 0; }
 .evidence-cutaway-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 14px; padding: 11px 14px; }

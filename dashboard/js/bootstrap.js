@@ -32,7 +32,11 @@ function init() {
   renderModelInfo();
   renderModelPerf();
   renderBoard();
-  setFilter('attention', false);
+  // 로그인 직후엔 전체·펼침, 같은 로그인에서 새로고침하면 마지막으로 고른 필터·펼침 상태
+  const filterView = loadFilterView();
+  setFilter(filterButtons.has(filterView.status) ? filterView.status : 'total', false);
+  filterPanel.hidden = !filterView.open;
+  filterToggle.setAttribute('aria-expanded', String(filterView.open));
   arrangeDashboard();
 
   window.wafersBoard = { refresh: refreshBoard };
@@ -92,6 +96,7 @@ function init() {
     const expanded = filterPanel.hidden;
     filterPanel.hidden = !expanded;
     filterToggle.setAttribute('aria-expanded', String(expanded));
+    saveFilterView({ open: expanded });   // 펼침 상태도 새로고침 때 유지
   });
   alarmTrigger.addEventListener('click', () => {
     const alarm = selected?.alarm;
@@ -105,23 +110,11 @@ function init() {
     unlockPageScroll();
     evidenceOpener?.focus({ preventScroll: true });
   });
-  chartTableToggle.addEventListener('click', () => {
-    setChartTableOpen(chartTable.hidden);
-    if (chartTable.hidden) return;
-    chartTable.focus({ preventScroll: true });
-    chartTable.scrollIntoView({ block: 'nearest' });
-  });
-  chartTable.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || chartDialog.open) return;
-    setChartTableOpen(false);
-    chartTableToggle.focus();
-  });
   chartExpand.addEventListener('click', () => {
     if (canvas.hidden || chartDialog.open) return;
     lockPageScroll();
     chartSlot.style.minHeight = `${chartSlot.getBoundingClientRect().height}px`;
     byId('chart-dialog-title').textContent = `${selected.id} · 최근 24시간 위험 추이`;
-    byId('chart-dialog-actions').prepend(chartTableToggle);
     chartDialog.insertBefore(chartFigure, chartHistory);
     chartDialog.showModal();
     drawChart();
@@ -129,7 +122,6 @@ function init() {
   byId('chart-close').addEventListener('click', () => chartDialog.close());
   chartDialog.addEventListener('close', () => {
     chartSlot.append(chartFigure);
-    trendTitleTools.append(chartTableToggle);
     chartSlot.style.removeProperty('min-height');
     unlockPageScroll();
     chartExpand.focus({ preventScroll: true });
@@ -142,6 +134,7 @@ function init() {
     (chartDialog.contains(button) ? buttons[0] : button).focus();
   });
   new ResizeObserver(drawChart).observe(canvas);
+  window.addEventListener('wafers:themechange', () => drawChart());   // 테마를 바꾸면 차트 색(CSS 변수)을 다시 읽어 그린다
 
   byId('account-role').textContent = roleNames[session.role] ?? '운영팀';
   byId('account-id').textContent = session.account || '예시 계정';
@@ -149,7 +142,8 @@ function init() {
     // 로그인 상태(이 탭의 세션)만 지운다. 경보 확인·조치 기록은 DB 대신 쓰는 예시 기록이라 남겨 둔다
     try {
       sessionStorage.removeItem(WAFERS_SESSION_KEY);
-      if (window.wafersApi) sessionStorage.removeItem(window.wafersApi.REPLAY_KEY);   // 재생 위치·속도도 지움 (다음 로그인은 마지막 시점부터)
+      sessionStorage.removeItem(FILTER_VIEW_KEY);   // 다음 로그인은 다시 전체·펼침으로 시작
+      if (window.wafersApi) sessionStorage.removeItem(window.wafersApi.REPLAY_KEY);   // 재생 위치·속도도 지움 (다음 로그인은 처음 시점부터)
     } catch { /* 저장소를 못 쓰면 이동만 한다 */ }
     location.replace(window.wafersLoginUrl('logout=1'));   // 방문 기록에서 대시보드를 지워 뒤로 가기로 못 돌아오게
   });

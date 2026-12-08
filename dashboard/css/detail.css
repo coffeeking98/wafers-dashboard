@@ -60,21 +60,13 @@ canvas { display: block; width: 100%; height: clamp(218px, 18.5vw, 280px); }
 .chart-caption-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 12px; }
 .chart-caption-button { min-height: 24px; padding: 0 3px; border: 0; background: transparent; color: var(--six); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
 .chart-caption-button:hover { color: var(--text); }
-.chart-table-toggle { min-height: 26px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--plot); font-size: 12px; white-space: nowrap; cursor: pointer; }
-.chart-table-toggle:is(:hover, [aria-expanded="true"]) { border-color: var(--six); color: var(--six); }
-.chart-table { max-height: min(310px, 45dvh); margin-bottom: 10px; overflow: auto; border: 1px solid var(--line); }
-.chart-table table { width: 100%; table-layout: fixed; border-collapse: collapse; color: var(--text); }
-.chart-table :is(th, td) { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: end; }
-.chart-table th:first-child { width: 42%; text-align: start; }
-.chart-table thead th { position: sticky; top: 0; background: var(--surface); }
-.chart-table tbody th { font-weight: 400; }
 .thresholds { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
 .thresholds li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.thresholds li::before { display: block; width: 18px; border-top: 2px dashed #9aab83; content: ""; }
-.thresholds li + li::before { border-top: 2px dotted #a2aebb; }
+.thresholds li::before { display: block; width: 18px; border-top: 2px dashed var(--limit-six); content: ""; }
+.thresholds li + li::before { border-top: 2px dotted var(--limit-day); }
 .marker-note { margin-top: 9px; color: var(--text); font-size: 12px; }
 .chart-dialog { width: min(1720px, calc(100% - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: clamp(12px, 2vw, 24px); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); }
-.chart-dialog::backdrop { background: rgb(0 0 0 / .65); }
+.chart-dialog::backdrop { background: var(--backdrop); }
 .chart-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .chart-dialog-actions { flex: none; }
 .chart-dialog-header h2 { font-size: clamp(16px, 2vw, 22px); word-break: keep-all; }
@@ -105,7 +97,7 @@ button.history-control:enabled:hover { border-color: var(--six); }
 .history-date-button { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 6px; text-align: left; }
 .history-date-button::after { width: 6px; height: 6px; flex: none; margin-top: -3px; border-right: 1px solid; border-bottom: 1px solid; transform: rotate(45deg); content: ""; }
 .history-date-button[aria-expanded="true"] { border-color: var(--six); }
-.history-calendar { position: absolute; z-index: 3; inset: calc(100% + 6px) auto auto 0; width: min(100%, 292px); padding: 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); box-shadow: 0 10px 24px rgb(0 0 0 / .4); }
+.history-calendar { position: absolute; z-index: 3; inset: calc(100% + 6px) auto auto 0; width: min(100%, 292px); padding: 9px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); box-shadow: 0 10px 24px var(--shadow); }
 .history-calendar.is-above { inset-block: auto calc(100% + 6px); }
 .history-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 7px; }
 .history-calendar-heading p { font-weight: 700; white-space: nowrap; }
@@ -114,16 +106,16 @@ button.history-control:enabled:hover { border-color: var(--six); }
 .history-calendar-weekdays { margin-bottom: 3px; color: var(--muted); font-size: 12px; }
 .history-calendar-day { min-width: 0; min-height: 32px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: transparent; cursor: pointer; }
 .history-calendar-day[aria-current="date"] { border-color: var(--faint); }
-.history-calendar-day:not([aria-pressed="true"]):hover { background: #232b22; }
+.history-calendar-day:not([aria-pressed="true"]):hover { background: var(--raised); }
 .history-calendar-day[aria-pressed="true"] { color: var(--page); background: var(--six); font-weight: 700; }
 .history-calendar-day:focus-visible { outline-offset: -2px; }
 .history-calendar-day[aria-pressed="true"]:focus-visible { outline-color: var(--page); }
 .history-form-content, .history-form-actions, .history-form-error { grid-column: 1 / -1; }
 .history-form-actions { justify-content: flex-end; }
 .history-form-actions .section-note { margin-inline-end: auto; }
-.history-form-error { color: #ffad9d; font-size: 13px; }
+.history-form-error { color: var(--error-text); font-size: 13px; }
 .history-form button[type="submit"] { border-color: var(--six); color: var(--page); background: var(--six); font-weight: 700; }
-.history-form button[type="submit"]:hover { background: #e7ffac; }
+.history-form button[type="submit"]:hover { background: var(--six-hover); }
 .history-list { margin-top: 8px; border-top: 1px solid var(--line); }
 .history-list li { border-bottom: 1px solid var(--line); }
 .history-list li:last-child { border-bottom: 0; }
@@ -136,11 +128,11 @@ button.history-control:enabled:hover { border-color: var(--six); }
 .record-detail { grid-area: 2 / 2 / 3 / -1; overflow-wrap: anywhere; white-space: pre-wrap; }
 .record-arrow { grid-area: 1 / 3; color: var(--six); font-size: 12px; white-space: nowrap; }
 .history-empty { padding: 14px 12px; }
-.history-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid #5a9876; border-radius: 3px; background: #15382c; color: #aaf5c9; font-size: 12px; }   /* 삭제 되돌리기 안내 */
+.history-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border: 1px solid var(--normal-border); border-radius: 3px; background: var(--normal-tile); color: var(--normal-signal); font-size: 12px; }   /* 삭제 되돌리기 안내 */
 .history-future { padding: 8px 12px; color: var(--faint); font-size: 12px; }   /* 재생 시점 이후 숨긴 기록 안내 */
 /* 조치 기록 보강: 상태·작성자·경보 연결 표시, 상태 필터, 브라우저 저장분 삭제 */
 .record-meta { grid-area: 3 / 2 / 4 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 3px 8px; margin-top: 3px; color: var(--muted); font-size: 12px; }
-.record-alarm { padding: 0 5px; border-radius: 2px; color: #ffc4cc; box-shadow: inset 0 0 0 1px #e57585; font-family: var(--mono); }
+.record-alarm { padding: 0 5px; border-radius: 2px; color: var(--priority-signal); box-shadow: inset 0 0 0 1px var(--priority-border); font-family: var(--mono); }
 .record-saved { color: var(--faint); }
 .history-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .history-filter button { min-height: 30px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
@@ -148,6 +140,6 @@ button.history-control:enabled:hover { border-color: var(--six); }
 .history-list li.has-delete { display: flex; align-items: flex-start; }
 .history-list li.has-delete > .record { flex: 1 1 auto; min-width: 0; }
 .record-delete { flex: none; min-height: 28px; margin: 5px 4px 0 0; padding: 0 6px; border: 0; background: transparent; color: var(--muted); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.record-delete:hover { color: #ffad9d; }
+.record-delete:hover { color: var(--error-text); }
 .history-link-alarm { display: flex !important; grid-column: 1 / -1; align-items: center; gap: 8px !important; }
 .history-link-alarm input { width: auto !important; }

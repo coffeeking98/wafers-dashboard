@@ -51,8 +51,6 @@ function showModule(module, announce = true) {
   byId('chart-caption').hidden = !hasRisk;
   byId('limit-six').hidden = !chartTrends.some(trend => trend.horizon === 'six');
   byId('limit-day').hidden = !chartTrends.some(trend => trend.horizon === 'day');
-  if (!hasRisk) setChartTableOpen(false);
-  else if (!chartTable.hidden) renderChartTable();
   renderRiskBrief(module);
   renderHistory();
   drawChart();
