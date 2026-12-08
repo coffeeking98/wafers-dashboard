@@ -270,7 +270,7 @@
       </header>
 
       <!-- 미리보기에서 입력한 값이 전송되지 않도록 입력란에 name을 지정하지 않는다. -->
-      <form class="account-form" id="account-form" action="./option-2-split.html" autocomplete="off" aria-describedby="preview-notice">
+      <form class="account-form" id="account-form" action="./index.html" autocomplete="off" aria-describedby="preview-notice">
         <div class="field">
           <label for="employee-id">계정 ID</label>
           <input id="employee-id" type="text" placeholder="계정 ID를 입력하세요" required>
@@ -288,8 +288,8 @@
       <section class="quick-login" aria-labelledby="quick-login-heading">
         <h3 id="quick-login-heading">빠른 로그인</h3>
         <div class="quick-actions">
-          <a class="quick-button" href="./option-2-split.html" data-role="operations">운영으로 로그인</a>
-          <a class="quick-button" href="./option-2-split.html" data-role="maintenance">설비로 로그인</a>
+          <a class="quick-button" href="./index.html" data-role="operations">운영으로 로그인</a>
+          <a class="quick-button" href="./index.html" data-role="maintenance">설비로 로그인</a>
         </div>
       </section>
     </section>
@@ -309,7 +309,7 @@
     const CARRY_PARAMS = ["api_base", "api", "replay"];
     const carried = new URLSearchParams();
     for (const [key, value] of new URLSearchParams(location.search)) if (CARRY_PARAMS.includes(key)) carried.set(key, value);
-    const dashboardUrl = "./option-2-split.html" + (carried.toString() ? "?" + carried.toString() : "");
+    const dashboardUrl = "./index.html" + (carried.toString() ? "?" + carried.toString() : "");
     document.querySelector("#account-form").addEventListener("submit", event => {
       event.preventDefault();   // 입력값이 주소(?...)에 붙지 않게 직접 이동한다
       // 직접 입력 로그인은 운영팀 역할로 연다 (설비팀은 빠른 로그인 '설비로 로그인'. 실제 역할·비밀번호 확인은 서버 인증 연동 때)

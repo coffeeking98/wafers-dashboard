@@ -257,7 +257,7 @@ AI 설명이 제시된 실험에서는 잘못된 권고까지 더 많이 수용�
 6. **조회 결과 유실과 0값.** 현재 `live_fleet()`의 `score`는 값이 없을 때 `0.0`이 된다. 2안의 차트 유무는 `six !== undefined`로만 판단한다. 실데이터의 `null`과 한 예측 구간만 유효한 경우를 따로 처리하고, 숫자 검증 후 해당 선과 버튼만 표시한다. 헤더 요약과 목록은 같은 시점의 결과인지 확인한다.
 7. **사람의 처리와 모델 경보 수명.** 로컬 Core의 활성 경보 조회는 `fired_ts ≤ as_of < active_until`을 기준으로 하고 `ops_status`를 필터링하지 않는다. 복귀 후에도 예측 화면에 활성 경보가 남는 경우 `조치 완료 · 경보 유지 중`처럼 두 상태를 요약한다. `확인 대상`을 벗어난 모듈의 미완료 작업도 찾을 수 있어야 한다.
 
-코드 위치는 [원본 2안](../BOARD_EX/option-2.html), [분리형](../BOARD_EX/option-2-split.html), [절면도 연결](../BOARD_EX/evidence-cutaway.js), [FastAPI 중계](../app/dashboard_server.py), [기존 화면](../app/web/assets/dashboard.js), [재생과 팝업](../app/web/assets/replay.js), [실데이터 연동 인수인계](HANDOVER.md)다.
+코드 위치는 [분리형](../dashboard/index.html), [절면도 연결](../dashboard/js/evidence-cutaway.js), [FastAPI 중계](../legacy/app/dashboard_server.py), [기존 화면](../legacy/app/web/assets/dashboard.js), [재생과 팝업](../legacy/app/web/assets/replay.js) (원본 2안 option-2.html은 저장소에 없음), [실데이터 연동 인수인계](HANDOVER.md)다.
 
 | 로컬 Core에서 확인할 파일 | 확인 지점 |
 | --- | --- |
