@@ -13,8 +13,6 @@ const chartExpand = byId('chart-expand');
 const chartDialog = byId('chart-dialog');
 const chartHistory = byId('chart-history');
 const chartHistoryList = byId('chart-history-list');
-const chartTable = byId('chart-table');
-const chartTableToggle = byId('chart-table-toggle');
 const trendTitleTools = byId('trend-title-tools');
 const alarmTrigger = byId('trend-alarm-trigger');
 const evidenceDrawer = byId('risk-evidence');
@@ -45,3 +43,22 @@ let marker = null;
 let alarmMarkerButtons = [alarmTrigger];
 let evidenceOpener;
 let calendarCursor;
+
+// ===== 상태 필터 보기 상태(고른 필터·펼침) 저장 =====
+// 로그인마다 login.html 이 세션에 새 시각(at)을 남긴다. 저장된 값의 login 이 지금 세션의 at 과 다르면
+// '이번 로그인에서 처음 연 화면'으로 보고 전체·펼침으로 시작한다. 같으면 새로고침(F5)이므로 저장된 값을 이어 쓴다.
+const FILTER_VIEW_KEY = 'wafers.option-2.filter-view';   // sessionStorage 키 (로그아웃 때 지움)
+function loadFilterView() {
+  const fresh = { status: 'total', open: true };          // 로그인 직후 기본값: 전체 설비 + 필터 펼침
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(FILTER_VIEW_KEY));
+    if (!saved || saved.login !== readSession().at) return fresh;
+    return { status: typeof saved.status === 'string' ? saved.status : fresh.status, open: saved.open !== false };
+  } catch { return fresh; }
+}
+function saveFilterView(patch) {
+  try {
+    const next = { ...loadFilterView(), ...patch, login: readSession().at };
+    sessionStorage.setItem(FILTER_VIEW_KEY, JSON.stringify(next));
+  } catch { /* 저장 못 해도 화면은 동작 */ }
+}

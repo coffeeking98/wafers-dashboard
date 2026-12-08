@@ -9,7 +9,7 @@
  *   지우는 법: 이 파일 삭제 + index.html 의 <script src="./js/api-adapter.js"> 한 줄 삭제.
  * - 주소 바꾸기: 아래 DEFAULT_API_BASE 한 곳만 고친다 (또는 화면 주소에 ?api_base=...). 기본값은 이 PC의 읽기 전용 중계.
  * - 끄기: 주소 뒤에 ?api=off 를 붙이면 서버를 부르지 않고 예시 데이터로 연다.
- * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다 (없으면 마지막 시점).
+ * - 재생 시점: 재생 막대(replay-bar.js)가 seek(분)으로 바꾼다. ?replay=2880 처럼 주소로 정할 수도 있다 (없으면 항상 처음 시점 = 맨 왼쪽, 시연용).
  */
 (() => {
   'use strict';
@@ -154,7 +154,8 @@
   }
 
   // 경보 상세 → 근거 창의 기여 요인 목록. 부위(subsystem) 집계를 먼저, 개별 요인(cause)을 뒤에 둔다.
-  // 형식은 2안 demoFactors 와 같다: [방향 up/down, 이름, 설명, 절면도 부품 키(선택)]
+  // 형식은 2안 demoFactors 와 같다: [방향 up/down, 이름, 설명, 절면도 부품 키(선택), 근거 창 요약용 원본 값(선택)]
+  // 다섯 번째 값: 부위 { kind:'part', name, share, action } / 요인 { kind:'cause', share, value } (evidence.js 의 막대 요약이 쓴다)
   function toFactors(detail) {
     const subsystems = [...(detail?.subsystems ?? [])].sort((a, b) => (b.risk_share_pct ?? 0) - (a.risk_share_pct ?? 0));
     const causes = [...(detail?.causes ?? [])].sort((a, b) => (b.abs_share_pct ?? 0) - (a.abs_share_pct ?? 0));
@@ -162,12 +163,15 @@
       'up',
       `의심 부위 · ${item.subsystem}`,
       `위험 비중 ${pctText(item.risk_share_pct)}${item.top_action ? ` · 권장 조치: ${item.top_action}` : ''}`,
-      item.group === 'history' ? undefined : SUBSYSTEM_PART[item.subsystem]   // 이력 묶음은 절면도 위치가 없으므로 부품 키 없음
+      item.group === 'history' ? undefined : SUBSYSTEM_PART[item.subsystem],   // 이력 묶음은 절면도 위치가 없으므로 부품 키 없음
+      { kind: 'part', name: item.subsystem, share: Number(item.risk_share_pct), action: item.top_action ?? '' }
     ]);
     const fromCauses = causes.map(item => [
       item.direction === 'protective' ? 'down' : 'up',     // risk → 위험 증가, protective → 위험 감소
       item.feature_kr,
-      `기여 비중 ${pctText(item.abs_share_pct)}${item.feature_value != null ? ` · 값 ${item.feature_value}` : ''}`
+      `기여 비중 ${pctText(item.abs_share_pct)}${item.feature_value != null ? ` · 값 ${item.feature_value}` : ''}`,
+      undefined,
+      { kind: 'cause', share: Number(item.abs_share_pct), value: item.feature_value }
     ]);
     return [...fromSubsystems, ...fromCauses];
   }
@@ -218,8 +222,8 @@
       style.textContent = `
         .api-banner { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px clamp(12px, 2vw, 24px); border-bottom: 1px solid var(--line, #333); font-size: 13px; color: var(--text, #ddd); background: var(--surface, #1b1f1a); }
         .api-banner[data-tone="loading"] { color: var(--muted, #aaa); }
-        .api-banner[data-tone="error"] { color: #ffd2c7; background: #3a1f1a; border-color: #6b3328; }
-        .api-banner[data-tone="warn"] { color: #f6e3a6; background: #2f2a16; border-color: #5f5321; }
+        .api-banner[data-tone="error"] { color: var(--banner-error-text, #ffd2c7); background: var(--banner-error-bg, #3a1f1a); border-color: var(--banner-error-line, #6b3328); }
+        .api-banner[data-tone="warn"] { color: var(--banner-warn-text, #f6e3a6); background: var(--banner-warn-bg, #2f2a16); border-color: var(--banner-warn-line, #5f5321); }
         .api-banner p { flex: 1 1 auto; min-width: 0; margin: 0; }
         .api-banner button { flex: none; min-height: 28px; padding: 2px 10px; border: 1px solid currentColor; border-radius: 3px; color: inherit; background: transparent; font: inherit; cursor: pointer; }`;
       document.head.append(style);
@@ -286,14 +290,25 @@
     return run;
   }
 
-  function savedReplayMinutes() {
-    if (replay !== null && replay !== '') return Number(replay);          // 주소의 ?replay= 가 우선
+  // 지금 로그인의 시각(login.html 이 로그인마다 새로 남기는 at). 필터 상태 저장(board-state.js)과 같은 비교 기준
+  function loginStamp() {
+    try { return JSON.parse(sessionStorage.getItem(WAFERS_SESSION_KEY))?.at ?? null; } catch { return null; }
+  }
+
+  // 저장된 재생 상태 { minutes, speed, playing, login }. 다른 로그인에서 저장된 값(또는 없음)이면 빈 객체
+  // → 로그인 직후에는 처음 시점부터, 같은 로그인 안의 새로고침(F5)은 저장된 위치를 이어 쓴다
+  function loadReplayState() {
     try {
       const saved = JSON.parse(sessionStorage.getItem(REPLAY_KEY));
-      return Number.isFinite(saved?.minutes) ? saved.minutes : null;
+      return saved && saved.login === loginStamp() ? saved : {};
     } catch {
-      return null;
+      return {};
     }
+  }
+
+  function savedReplayMinutes() {
+    if (replay !== null && replay !== '') return Number(replay);          // 주소의 ?replay= 가 우선
+    return 0;   // 시연용: 로그인 직후든 새로고침(F5)이든 항상 맨 왼쪽(처음 시점)에서 시작 → 재생 버튼만 누르면 된다
   }
 
   // 추이 응답을 모듈에 넣는다 (그래프·연속 초과 계산용 배열)
@@ -614,7 +629,7 @@
 
   // 화면에서 쓰는 입구. 변환 함수는 확인·테스트용으로 함께 내보낸다.
   window.wafersApi = {
-    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, canWrite, createMaintenanceLog,
+    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, loadReplayState, loginStamp, canWrite, createMaintenanceLog,
     alarmAdvice: id => toAdvice(alarmCache.get(id)),   // 활성 경보가 아닌 경보의 점검 내용 (받아 둔 경우만)
     get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
     get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)

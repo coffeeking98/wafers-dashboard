@@ -68,9 +68,8 @@
       return;
     }
 
-    // 저장된 재생 상태 (sessionStorage): 새로고침해도 이어진다
-    const load = () => { try { return JSON.parse(sessionStorage.getItem(api.REPLAY_KEY)) ?? {}; } catch { return {}; } };
-    const saved = load();
+    // 저장된 재생 상태 (sessionStorage): 같은 로그인 안의 새로고침이면 이어지고, 로그인 직후면 빈 값(처음 시점·기본 속도·정지)
+    const saved = api.loadReplayState();
 
     injectStyle();
     const bar = document.createElement('div');
@@ -104,7 +103,7 @@
     let elapsed = (api.minutes ?? max) * 60;   // 재생 위치 (초). 마지막 시점이면 끝에 둔다
 
     const persist = () => {
-      try { sessionStorage.setItem(api.REPLAY_KEY, JSON.stringify({ minutes: api.minutes, speed: Number(speed.value), playing: Boolean(timer) })); } catch { /* 저장 못 해도 재생은 됨 */ }
+      try { sessionStorage.setItem(api.REPLAY_KEY, JSON.stringify({ minutes: api.minutes, speed: Number(speed.value), playing: Boolean(timer), login: api.loginStamp() })); } catch { /* 저장 못 해도 재생은 됨 */ }
     };
 
     // 슬라이더 위치·막대 채움·읽어 줄 문구를 현재 시점에 맞춘다
@@ -165,7 +164,7 @@
 
     setPlaying(false);
     syncSlider();
-    if (saved.playing && api.minutes !== null) play();   // 재생 중이던 상태로 새로고침했으면 이어서
+    persist();   // 처음 연 시점(맨 왼쪽)을 저장. 시연용으로 새로고침해도 자동 재생하지 않고 맨 왼쪽에서 정지 상태로 연다
   }
 
   // 대시보드 톤(어두운 면, 연두 강조)에 맞춘 모양

@@ -17,9 +17,47 @@
   --risk-up-text: #ff8193;
   --risk-down: #2fd68c;
   --risk-down-text: #5ff0ac;
+  /* 테마마다 바뀌는 보조 색 (예전에는 각 CSS·JS 에 직접 적혀 있던 값) */
+  --raised: #232b22;                       /* 눌림·마우스 올림 바탕 */
+  --topbar: #111411;                       /* 헤더 바탕 */
+  --six-hover: #e7ffac;                    /* 연두 단추 마우스 올림 */
+  --error-text: #ffad9d;                   /* 입력 오류·삭제 글자 */
+  --limit-six: #9aab83; --limit-day: #a2aebb;   /* 차트 기준선 */
+  --six-fill: rgba(215, 246, 138, .17); --day-fill: rgba(159, 200, 252, .22);   /* 차트 선 아래 채움 */
+  --backdrop: rgb(0 0 0 / .65);            /* 창 뒤 어둡게 */
+  --shadow: rgb(0 0 0 / .4);
+  /* 상태 칸: 바탕·테두리·글자 */
+  --normal-tile: #15382c; --normal-border: #5a9876; --normal-signal: #aaf5c9;
+  --watch-tile: #503513; --watch-border: #c48a40; --watch-signal: #ffdb92;
+  --priority-tile: #5b222d; --priority-border: #e57585; --priority-signal: #ffc4cc;
+  --idle-tile: #282c37; --idle-border: #818999; --idle-signal: #cad4e3;
+  /* 근거 창 기여 막대 6색 */
+  --slot-0: #f0a64b; --slot-1: #6aa8ff; --slot-2: #b58cff; --slot-3: #4fd1c5; --slot-4: #ff7eb6; --slot-5: #c9d35a;
   --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
   --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
   --gutter: clamp(16px, 4vw, 65px);
+}
+/* 밝은 테마 (기본값, 크림 올리브): js/theme.js 가 <html data-theme="light"> 를 붙인다.
+   위험 증가·감소는 색과 함께 ▲▼ 도형·테두리를 그대로 쓴다. 명도 대비는 WCAG AA(본문 4.5:1) 이상으로 맞춤 */
+html[data-theme="light"] {
+  color-scheme: light;
+  --page: #f2efe3; --surface: #fbf9f2; --plot: #f7f4ea; --raised: #ebe6d4; --topbar: #e8e3cf;
+  --text: #22241a; --muted: #535544; --faint: #646656;
+  --line: #d6d0bb; --grid: #e6e0cd;
+  --six: #546810; --six-hover: #46570c; --day: #2b5b98;
+  --risk-up: #c92a40; --risk-up-text: #a31c32; --risk-down: #1d8648; --risk-down-text: #136a37;
+  --error-text: #a31c32;
+  --limit-six: #a1ab73; --limit-day: #8aa2bf;
+  --six-fill: rgba(84, 104, 16, .16); --day-fill: rgba(43, 91, 152, .14);
+  --backdrop: rgb(40 38 25 / .38); --shadow: rgb(40 38 25 / .16);
+  --normal-tile: #dbead6; --normal-border: #4d8a5c; --normal-signal: #1a5530;
+  --watch-tile: #f5e0b9; --watch-border: #b47a26; --watch-signal: #694109;
+  --priority-tile: #f4d6d4; --priority-border: #c44a52; --priority-signal: #86202d;
+  --idle-tile: #e5e3da; --idle-border: #878473; --idle-signal: #3f3d31;
+  --slot-0: #c4761a; --slot-1: #2f6fd0; --slot-2: #7a4fd0; --slot-3: #12897c; --slot-4: #c83f86; --slot-5: #7d8a12;
+  /* 서버 연결 안내 띠 (js/api-adapter.js) */
+  --banner-error-text: #7a1f14; --banner-error-bg: #fbe1da; --banner-error-line: #e3a595;
+  --banner-warn-text: #5b4708; --banner-warn-bg: #f8edc8; --banner-warn-line: #d9c17a;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -40,13 +78,13 @@ button { font: inherit; }
 .wrap { width: min(100%, 1920px); padding-inline: var(--gutter); margin-inline: auto; }
 .status-attention, .status-total { --signal: var(--text); }
 .status-work { --signal: var(--six); }
-.status-normal { --tile: #15382c; --tile-border: #5a9876; --signal: #aaf5c9; }
-.status-watch { --tile: #503513; --tile-border: #c48a40; --signal: #ffdb92; }
-.status-priority { --tile: #5b222d; --tile-border: #e57585; --signal: #ffc4cc; }
-.status-idle { --tile: #282c37; --tile-border: #818999; --signal: #cad4e3; }
+.status-normal { --tile: var(--normal-tile); --tile-border: var(--normal-border); --signal: var(--normal-signal); }
+.status-watch { --tile: var(--watch-tile); --tile-border: var(--watch-border); --signal: var(--watch-signal); }
+.status-priority { --tile: var(--priority-tile); --tile-border: var(--priority-border); --signal: var(--priority-signal); }
+.status-idle { --tile: var(--idle-tile); --tile-border: var(--idle-border); --signal: var(--idle-signal); }
 .signal { color: var(--signal); }
 
-.topbar {position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); background: #111411;}
+.topbar {position: sticky; top: 0; z-index: 1; border-bottom: 1px solid var(--line); background: var(--topbar);}
 .topbar-inner { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 10px 30px; }
 .brand { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; text-decoration: none; }
 .brand-mark { position: relative; width: 26px; height: 26px; border: 1px solid var(--six); border-radius: 50%; color: var(--six); }
@@ -58,6 +96,8 @@ button { font: inherit; }
 /* 모델 정보 (ERD models): 헤더 버튼 + 대화상자 */
 .header-model-button { min-height: 32px; padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
 .header-model-button:hover { background: var(--surface); }
+/* 화면 밝게/어둡게 토글 (js/theme.js): 모델 버튼과 같은 모양 */
+.theme-toggle { display: inline-grid; place-items: center; width: 32px; padding: 0; }
 /* 예시 로그인 계정과 로그아웃 */
 .topbar-inner { flex-wrap: wrap; }
 .header-account { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; }
@@ -115,7 +155,6 @@ button { font: inherit; }
 .perf-bar { position: relative; height: 6px; margin-top: 5px; border-radius: 3px; background: var(--grid); }
 .perf-bar span { position: absolute; inset-block: 0; border-radius: 3px; background: var(--series); opacity: .45; }
 .perf-bar i { position: absolute; top: -2px; width: 2px; height: 10px; background: var(--series); }
-.evidence-model-facts { margin-top: 8px; grid-template-columns: max-content 1fr; font-size: 13px; }
 
 .masthead { display: flex; align-items: end; justify-content: space-between; gap: 12px 24px; padding-block: 24px 8px; }
 .masthead-title, .masthead-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 13px; }
@@ -132,7 +171,7 @@ h1 { font-size: clamp(28px, 2.7vw, 38px); font-weight: 800; line-height: 1.16; l
 .summary { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 8px; border-block: 1px solid var(--line); background: var(--surface); }
 .summary li + li { border-inline-start: 1px solid var(--line); }
 .summary button { display: flex; position: relative; width: 100%; min-height: 56px; align-items: center; justify-content: space-between; gap: 5px; padding: 7px clamp(9px, 1.2vw, 19px); border: 0; background: var(--tile, transparent); cursor: pointer; }
-.summary button:is(:hover, [aria-pressed="true"]) { background: var(--tile, #232b22); }
+.summary button:is(:hover, [aria-pressed="true"]) { background: var(--tile, var(--raised)); }
 .summary button:hover { box-shadow: inset 0 0 0 1px var(--tile-border, var(--signal)); }
 .summary button[aria-pressed="true"]::after { position: absolute; inset: auto 0 -1px; height: 2px; background: var(--signal); content: ""; }
 .summary button:focus-visible, .module:focus-visible, .record-button:focus-visible { outline-offset: -3px; }

@@ -1,4 +1,4 @@
-// 위험 추이 차트: 그리기, 시각 표시(마커), 표로 보기.
+// 위험 추이 차트: 그리기, 시각 표시(마커). (표로 보기는 legacy/removed-cards/table-view)
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
 'use strict';
 
@@ -45,54 +45,19 @@ function getChartTrends(module) {
   return [
     {
       horizon: 'day', latest: module.day, values: module.hourlyDay,
-      tone: color('--day'), shape: 'diamond', fill: 'rgba(159, 200, 252, .22)',
-      limit: demo.limits.day, limitTone: '#a2aebb', dash: [2, 5]
+      tone: color('--day'), shape: 'diamond', fill: color('--day-fill'),
+      limit: demo.limits.day, limitTone: color('--limit-day'), dash: [2, 5]
     },
     {
       horizon: 'six', latest: module.six, values: module.hourlySix,
-      tone: color('--six'), shape: 'circle', fill: 'rgba(215, 246, 138, .17)',
-      limit: demo.limits.six, limitTone: '#9aab83', dash: [6, 5]
+      tone: color('--six'), shape: 'circle', fill: color('--six-fill'),
+      limit: demo.limits.six, limitTone: color('--limit-six'), dash: [6, 5]
     }
   ].map(trend => {
     const values = trend.values;
     const finite = values?.filter(Number.isFinite).length ?? 0;              // 실제 값이 있는 점 수
     return { ...trend, values: values?.length >= 2 && finite >= 1 ? values : [] };   // 빈 값이 섞여도 버리지 않음
   }).filter(trend => Number.isFinite(trend.latest) || trend.values.length);   // 현재값도 추이도 없으면 뺌
-}
-
-function renderChartTable() {
-  const rows = new Map();
-  getChartTrends(selected).forEach(({ horizon, latest, values }) => {
-    const samples = values.length ? values : [latest];
-    samples.forEach((value, index) => {
-      const at = values.length ? Math.round(from + (snapshotAt - from) * index / (values.length - 1)) : snapshotAt;
-      if (!rows.has(at)) rows.set(at, {});
-      rows.get(at)[horizon] = value;
-    });
-  });
-
-  byId('chart-table-title').textContent = `${selected.id} · 시각별 예측 위험도`;
-  const tableRows = document.createDocumentFragment();
-  for (const [at, values] of [...rows].sort(([left], [right]) => right - left)) {
-    const date = new Date(at);
-    const time = element('time', 'mono', stampText(date));
-    time.dateTime = date.toISOString();
-    const heading = element('th');
-    heading.scope = 'row';
-    heading.append(time);
-    const row = element('tr');
-    row.append(heading, element('td', 'mono', riskText(values.six)), element('td', 'mono', riskText(values.day)));
-    tableRows.append(row);
-  }
-  byId('chart-table-rows').replaceChildren(tableRows);
-  chartTable.scrollTop = 0;
-}
-
-function setChartTableOpen(open) {
-  chartTable.hidden = !open;
-  chartTableToggle.setAttribute('aria-expanded', String(open));
-  chartTableToggle.textContent = open ? '표 닫기' : '표로 보기';
-  if (open) renderChartTable();
 }
 
 function drawChart() {

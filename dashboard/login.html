@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>로그인 | WAFERS 2안</title>
+  <script src="./js/theme.js?v=20261208a"></script>   <!-- 테마(밝게 기본/어둡게): 대시보드와 같은 저장값 -->
   <style>
     :root {
       color-scheme: dark;
@@ -16,10 +17,31 @@
       --field-border: #687566;
       --accent: #d7f68a;
       --pressed: #232b22;
+      /* 테마마다 바뀌는 색: 헤더, 단추 마우스 올림, 웨이퍼 그림, 로그아웃 안내 */
+      --topbar: #111411;
+      --accent-hover: #e7ffac;
+      --wafer-glow: #242d2080; --wafer-frame: #65765b; --wafer-ring: #52624a; --wafer-edge: #839979;
+      --wafer-core: #344633; --wafer-rim: #202b20; --wafer-inset: #1b251c; --wafer-grid: #8fa8895c;
+      --die-fill: #d7f68a44; --die-glow: #d7f68a21;
+      --ok-border: #5a9876; --ok-text: #aaf5c9; --ok-bg: #15382c;
       --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
       --sans: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
       --gutter: clamp(18px, 5vw, 64px);
     }
+    /* 밝은 테마 (기본값, 크림 올리브): 대시보드 css/layout.css 와 같은 값 */
+    html[data-theme="light"] {
+      color-scheme: light;
+      --page: #f2efe3; --surface: #fbf9f2; --plot: #f7f4ea; --text: #22241a; --muted: #535544; --line: #d6d0bb;
+      --field-border: #8c8a78; --accent: #546810; --accent-hover: #46570c; --pressed: #ebe6d4; --topbar: #e8e3cf;
+      --wafer-glow: rgb(84 104 16 / .12); --wafer-frame: #a7a58f; --wafer-ring: #b3b09a; --wafer-edge: #8c8a78;
+      --wafer-core: #e3e6c8; --wafer-rim: #ebe6d4; --wafer-inset: #fbf9f2; --wafer-grid: #6466564d;
+      --die-fill: #54681040; --die-glow: #5468101f;
+      --ok-border: #4d8a5c; --ok-text: #1a5530; --ok-bg: #dbead6;
+    }
+    /* 화면 밝게/어둡게 토글 */
+    .topbar-actions { display: inline-flex; align-items: center; gap: 8px; }
+    .theme-toggle { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 3px; background: transparent; color: var(--text); font-size: .75rem; white-space: nowrap; cursor: pointer; }
+    .theme-toggle:hover { background: var(--pressed); }
 
     *, *::before, *::after { box-sizing: border-box; }
     body {
@@ -36,7 +58,7 @@
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
     .wrap { width: min(100%, 1260px); padding-inline: var(--gutter); margin-inline: auto; }
 
-    .topbar { border-bottom: 1px solid var(--line); background: #111411; }
+    .topbar { border-bottom: 1px solid var(--line); background: var(--topbar); }
     .topbar-inner { display: flex; min-height: 61px; align-items: center; justify-content: space-between; gap: 12px; }
     .brand { display: inline-flex; align-items: center; gap: 12px; }
     .brand-mark { position: relative; width: 26px; height: 26px; border: 1px solid var(--accent); border-radius: 50%; color: var(--accent); }
@@ -109,7 +131,7 @@
       background:
         linear-gradient(90deg, transparent calc(50% - .5px), var(--line) calc(50% - .5px), var(--line) calc(50% + .5px), transparent calc(50% + .5px)),
         linear-gradient(transparent calc(50% - .5px), var(--line) calc(50% - .5px), var(--line) calc(50% + .5px), transparent calc(50% + .5px)),
-        radial-gradient(ellipse, #242d2080, transparent 73%),
+        radial-gradient(ellipse, var(--wafer-glow), transparent 73%),
         var(--plot);
     }
     .wafer-field::before, .wafer-field::after {
@@ -117,17 +139,17 @@
       right: 13px;
       left: 13px;
       height: 6px;
-      border-inline: 1px solid #65765b;
+      border-inline: 1px solid var(--wafer-frame);
       content: "";
     }
-    .wafer-field::before { top: 13px; border-top: 1px solid #65765b; }
-    .wafer-field::after { bottom: 13px; border-bottom: 1px solid #65765b; }
+    .wafer-field::before { top: 13px; border-top: 1px solid var(--wafer-frame); }
+    .wafer-field::after { bottom: 13px; border-bottom: 1px solid var(--wafer-frame); }
     .wafer-ring {
       display: grid;
       width: clamp(160px, 20vw, 228px);
       aspect-ratio: 1;
       place-items: center;
-      border: 1px dashed #52624a;
+      border: 1px dashed var(--wafer-ring);
       border-radius: 50%;
     }
     .wafer-disc {
@@ -135,18 +157,18 @@
       width: 89%;
       aspect-ratio: 1;
       overflow: hidden;
-      border: 1px solid #839979;
+      border: 1px solid var(--wafer-edge);
       border-radius: 50%;
-      background: radial-gradient(circle, #344633 12%, #202b20 80%);
-      box-shadow: inset 0 0 0 7px #1b251c;
+      background: radial-gradient(circle, var(--wafer-core) 12%, var(--wafer-rim) 80%);
+      box-shadow: inset 0 0 0 7px var(--wafer-inset);
     }
     .wafer-disc::before {
       position: absolute;
       inset: 9px;
       border-radius: 50%;
       background:
-        repeating-linear-gradient(0deg, #8fa8895c 0 1px, transparent 1px 13px),
-        repeating-linear-gradient(90deg, #8fa8895c 0 1px, transparent 1px 13px);
+        repeating-linear-gradient(0deg, var(--wafer-grid) 0 1px, transparent 1px 13px),
+        repeating-linear-gradient(90deg, var(--wafer-grid) 0 1px, transparent 1px 13px);
       content: "";
     }
     .wafer-disc::after {
@@ -155,12 +177,12 @@
       left: calc(50% - 4px);
       width: 8px;
       height: 8px;
-      border: 1px solid #839979;
+      border: 1px solid var(--wafer-edge);
       background: var(--plot);
       transform: rotate(45deg);
       content: "";
     }
-    .wafer-die { position: absolute; top: 40%; left: 55%; width: 12px; height: 12px; border: 1px solid #d7f68a; background: #d7f68a44; box-shadow: 0 0 0 3px #d7f68a21; }
+    .wafer-die { position: absolute; top: 40%; left: 55%; width: 12px; height: 12px; border: 1px solid var(--accent); background: var(--die-fill); box-shadow: 0 0 0 3px var(--die-glow); }
 
     /* 계정 입력과 빠른 로그인 */
     .login-card { padding: clamp(22px, 3vw, 34px); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
@@ -205,7 +227,7 @@
       font-weight: 800;
       cursor: pointer;
     }
-    .primary-button:hover { border-color: #e7ffac; background: #e7ffac; }
+    .primary-button:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
     .quick-login { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
     .quick-login h3 { margin: 0 0 8px; }
     .quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -243,7 +265,10 @@
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-name">WAFERS</span>
       </div>
-      <span class="preview-label">시연용 계정</span>
+      <span class="topbar-actions">
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="어두운 화면으로 전환"></button>
+        <span class="preview-label">시연용 계정</span>
+      </span>
     </div>
   </header>
 
@@ -296,7 +321,7 @@
   </main>
 
   <style>
-    .logout-notice { margin: 6px 0 0; padding: 6px 10px; border: 1px solid #5a9876; border-radius: 3px; color: #aaf5c9; background: #15382c; font-size: 13px; }
+    .logout-notice { margin: 6px 0 0; padding: 6px 10px; border: 1px solid var(--ok-border); border-radius: 3px; color: var(--ok-text); background: var(--ok-bg); font-size: 13px; }
   </style>
   <script>
     // 예시 로그인 상태: 역할과 계정 ID 를 이 탭의 sessionStorage 에 남기고 2안 현황으로 이동
