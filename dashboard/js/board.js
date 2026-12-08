@@ -98,6 +98,7 @@ function setFilter(status, announce = true, keepId = null) {
   byId('equipment-layout').classList.toggle('is-filtered', status !== 'total');
   byId('filter-label').textContent = status === 'total' ? '상태 필터' : `상태 필터 · ${label}`;
   filterButtons.forEach((button, key) => button.setAttribute('aria-pressed', String(key === status)));
+  saveFilterView({ status });   // 새로고침해도 같은 필터로 열리게 저장
 
   const kept = demo.modules.find(module => module.id === keepId && !matchesFilter(module, status));   // 필터 밖이지만 유지할 모듈
   const matches = demo.modules.filter(module => matchesFilter(module, status) || module === kept);

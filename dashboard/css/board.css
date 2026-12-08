@@ -36,8 +36,8 @@
 .risk-brief-label { color: var(--muted); font-size: 12px; }
 .risk-brief-value { color: var(--six); font-size: clamp(24px, 2.2vw, 30px); font-weight: 700; line-height: 1.05; }
 .risk-brief-change { display: inline-flex; align-items: center; justify-self: start; gap: 5px; padding: 2px 9px 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 700; white-space: nowrap; }
-.risk-brief-change.is-up { border-color: var(--risk-up); color: var(--risk-up-text); background: rgba(255, 77, 106, .16); }
-.risk-brief-change.is-down { border-color: var(--risk-down); color: var(--risk-down-text); background: rgba(47, 214, 140, .14); }
+.risk-brief-change.is-up { border-color: var(--risk-up); color: var(--risk-up-text); background: color-mix(in srgb, var(--risk-up) 16%, transparent); }
+.risk-brief-change.is-down { border-color: var(--risk-down); color: var(--risk-down-text); background: color-mix(in srgb, var(--risk-down) 14%, transparent); }
 .risk-brief-change .effect-arrow { font-size: 10px; line-height: 1; }
 .risk-brief-base { color: var(--muted); font-size: 12px; }
 .risk-brief-alarm-text { font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
@@ -46,7 +46,7 @@
 .risk-brief-advice { margin-top: 14px; padding-top: 11px; border-top: 1px solid var(--line); }
 .risk-brief-advice h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; margin: 0; font-size: 15px; }
 .risk-brief-list { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; counter-reset: advice; }
-.risk-brief-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; padding: 7px 10px; border-left: 3px solid var(--risk-up); border-radius: 3px; background: linear-gradient(90deg, rgba(255, 77, 106, .10), var(--plot, var(--page)) 45%); counter-increment: advice; }
+.risk-brief-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 2px 8px; padding: 7px 10px; border-left: 3px solid var(--risk-up); border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--risk-up) 10%, transparent), var(--plot, var(--page)) 45%); counter-increment: advice; }
 .risk-brief-list li::before { color: var(--muted); font-family: var(--mono); font-size: 12px; content: counter(advice); }
 .risk-brief-list strong { font-size: 14px; word-break: keep-all; overflow-wrap: anywhere; }
 .risk-brief-list .share { color: var(--risk-up-text); font-family: var(--mono); font-size: 12px; white-space: nowrap; }

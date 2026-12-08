@@ -43,7 +43,7 @@ const evidenceOverlay = (() => {
     const [, name, , part] = factor;
     context.textContent = predictionContext;
     frame.title = `${predictionContext} 설비 절면도`;
-    const query = new URLSearchParams({ embed: '1', view: 'alarm', part, desc: name });
+    const query = new URLSearchParams({ embed: '1', view: 'alarm', part, desc: name, theme: document.documentElement.dataset.theme || 'light' });   // 절면도도 같은 테마로
     frame.src = `./assets/ion-mill-v3.html?${query}`;
   }
 

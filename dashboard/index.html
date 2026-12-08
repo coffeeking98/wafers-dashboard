@@ -6,15 +6,16 @@
   <meta name="description" content="설비 상태와 위험도 추이를 나란히 보는 WAFERS 설비 운영 현황">
   <title>설비 운영 현황 · 좌우 관제형 | WAFERS</title>
   <!-- 로그인 확인: 화면을 그리기 전에 실행되도록 head 에서 바로 읽는다 (defer·async 금지) -->
+  <script src="./js/theme.js?v=20261208a"></script>   <!-- 테마: 화면 그리기 전에 정한다 -->
   <script src="./js/auth-guard.js?v=20261208b"></script>
   <!-- 화면 스타일: 순서가 곧 우선순위다 (뒤 파일이 앞 파일을 덮어씀) -->
-  <link rel="stylesheet" href="./css/layout.css?v=20261208b">
-  <link rel="stylesheet" href="./css/board.css?v=20261208b">
-  <link rel="stylesheet" href="./css/detail.css?v=20261208a">
-  <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208b">
+  <link rel="stylesheet" href="./css/layout.css?v=20261208t">
+  <link rel="stylesheet" href="./css/board.css?v=20261208t">
+  <link rel="stylesheet" href="./css/detail.css?v=20261208t">
+  <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208t">
   <link rel="stylesheet" href="./css/responsive.css?v=20261208a">   <!-- 너비별 조정은 맨 뒤에 -->
-  <link rel="stylesheet" href="./css/evidence-cutaway.css">
-  <link rel="stylesheet" href="./css/mlops-panel.css">
+  <link rel="stylesheet" href="./css/evidence-cutaway.css?v=20261208t">
+  <link rel="stylesheet" href="./css/mlops-panel.css?v=20261208t">
 </head>
 <body id="overview">
   <a class="skip-link" href="#dashboard">본문 바로가기</a>
@@ -36,6 +37,7 @@
         <span>기준 <time class="mono" id="header-snapshot-time"></time> KST</span>
         <span aria-hidden="true">·</span>
         <button class="header-model-button" id="model-open" type="button" aria-haspopup="dialog" aria-controls="model-dialog">모델 <span class="mono" id="header-model-version"></span></button>
+        <button class="header-model-button theme-toggle" type="button" data-theme-toggle aria-label="어두운 화면으로 전환"></button>
       </div>
     </div>
   </header>
@@ -72,7 +74,7 @@
         </section>
 
         <!-- 위험도 변화 · 권장 조치 (예전 다음 조치 카드 자리. 그 카드는 legacy/removed-cards 에 보관). 화면이 가진 읽기 데이터만 쓴다 (저장·쓰기 없음).
-             위: 현재 6시간 위험도, 기준 시간 전 대비 증감(RISK_DELTA_HOURS), 경보 발령 후 경과 시간
+             위: 현재 3시간 위험도, 기준 시간 전 대비 증감(RISK_DELTA_HOURS), 경보 발령 후 경과 시간
              아래: 경보 상세의 위험을 올린 부위 상위 3곳과 권장 조치. 재생 막대로 과거를 보면 그 시점 기준으로 다시 계산한다. -->
         <section class="next-action risk-brief" id="risk-brief" aria-labelledby="risk-brief-title">
           <div class="section-heading">
@@ -81,7 +83,7 @@
           </div>
           <div class="risk-brief-summary" id="risk-brief-summary">
             <div class="risk-brief-now">
-              <span class="risk-brief-label">현재 6시간 위험도</span>
+              <span class="risk-brief-label">현재 3시간 위험도</span>
               <strong class="risk-brief-value mono" id="risk-brief-now"></strong>
             </div>
             <div class="risk-brief-delta">
@@ -104,7 +106,7 @@
       </div>
 
       <div class="detail-stack" id="detail-stack">
-        <!-- 오른쪽 위험 수치와 최근 24시간 추이 -->
+        <!-- 오른쪽 위험 수치와 최근 12시간 추이 -->
         <section class="trend" id="trend" aria-labelledby="trend-title">
           <div class="trend-top" id="trend-top">
             <div class="trend-heading">
@@ -114,13 +116,12 @@
                   <p id="trend-prediction" class="trend-context">
                     <time id="trend-prediction-time" class="mono"></time> 예측 · KST
                   </p>
-                  <button class="chart-table-toggle" id="chart-table-toggle" type="button" aria-expanded="false" aria-controls="chart-table">표로 보기</button>
                 </div>
               </div>
               <p id="trend-module" class="trend-module"></p>
               <p id="trend-alarm" class="trend-context trend-alarm status-priority" hidden>
                 <button class="trend-alarm-trigger" id="trend-alarm-trigger" type="button" aria-pressed="false" aria-controls="chart chart-marker" disabled>
-                  <span><time id="trend-alarm-time" class="mono"></time> 경보 발령 · 당시 6시간 <strong id="trend-alarm-risk" class="mono"></strong></span>
+                  <span><time id="trend-alarm-time" class="mono"></time> 경보 발령 · 당시 3시간 <strong id="trend-alarm-risk" class="mono"></strong></span>
                   <span class="trend-alarm-hint">차트에 표시</span>
                 </button>
               </p>
@@ -138,12 +139,12 @@
             </div>
             <dl class="readings">
               <div class="reading series-six">
-                <dt>향후 6시간</dt>
+                <dt>향후 3시간</dt>
                 <dd><button class="risk-trigger" id="evidence-trigger-six" type="button" aria-haspopup="dialog" aria-controls="risk-evidence" aria-describedby="trend-prediction" disabled><span class="risk-value" id="risk-six">—</span><span class="risk-hint">근거 보기</span></button></dd>
                 <dd class="reading-state" id="state-six" hidden></dd>
               </div>
               <div class="reading series-day">
-                <dt>향후 24시간</dt>
+                <dt>향후 12시간</dt>
                 <dd><button class="risk-trigger" id="evidence-trigger-day" type="button" aria-haspopup="dialog" aria-controls="risk-evidence" aria-describedby="trend-prediction" disabled><span class="risk-value" id="risk-day">—</span><span class="risk-hint">근거 보기</span></button></dd>
                 <dd class="reading-state" id="state-day" hidden></dd>
               </div>
@@ -152,18 +153,11 @@
               <summary>모듈 선택</summary>
             </details>
           </div>
-          <h2 class="chart-title" id="trend-chart-title" hidden>최근 24시간 위험 추이</h2>
+          <h2 class="chart-title" id="trend-chart-title" hidden>최근 12시간 위험 추이</h2>
           <div class="chart-slot" id="chart-slot">
             <figure class="chart">
-              <div class="chart-table" id="chart-table" role="region" aria-labelledby="chart-table-title" tabindex="0" hidden>
-                <table>
-                  <caption class="sr-only" id="chart-table-title"></caption>
-                  <thead><tr><th scope="col">시각 (KST)</th><th scope="col">6시간 위험도</th><th scope="col">24시간 위험도</th></tr></thead>
-                  <tbody id="chart-table-rows"></tbody>
-                </table>
-              </div>
               <div class="chart-surface">
-                <canvas id="chart" role="img" tabindex="-1" aria-label="최근 24시간 위험도 추이" aria-describedby="chart-period"></canvas>
+                <canvas id="chart" role="img" tabindex="-1" aria-label="최근 12시간 위험도 추이" aria-describedby="chart-period"></canvas>
                 <p class="chart-empty" id="chart-empty" hidden>예측 데이터 없음</p>
               </div>
               <figcaption class="chart-caption" id="chart-caption">
@@ -270,7 +264,7 @@
         <!-- 평가 범위 버튼(전체·최근 30일)은 발표 자료에 해당 값이 없어 뺐다 -->
         <p class="model-perf-lead" id="model-perf-lead"></p>
         <table class="model-perf">
-          <caption class="sr-only">시험 구간 모델 성능 지표 (6시간·24시간 통합)</caption>
+          <caption class="sr-only">시험 구간 모델 성능 지표 (3시간·12시간 통합)</caption>
           <thead><tr><th scope="col">지표</th><th scope="col">값 (통합)</th><th scope="col">근거</th></tr></thead>
           <tbody id="model-perf-rows"></tbody>
         </table>
@@ -286,7 +280,7 @@
 
   <dialog class="chart-dialog" id="chart-dialog" aria-labelledby="chart-dialog-title">
     <header class="chart-dialog-header">
-      <h2 id="chart-dialog-title">최근 24시간 위험 추이</h2>
+      <h2 id="chart-dialog-title">최근 12시간 위험 추이</h2>
       <div class="chart-dialog-actions" id="chart-dialog-actions">
         <button class="history-control chart-dialog-close" id="chart-close" type="button" autofocus>닫기</button>
       </div>
@@ -294,7 +288,7 @@
     <section class="chart-history" id="chart-history" aria-labelledby="chart-history-title">
       <h3 id="chart-history-title">최근 조치 기록</h3>
       <ul class="chart-history-list" id="chart-history-list"></ul>
-      <p class="chart-history-empty" id="chart-history-empty" hidden>최근 24시간에 표시할 조치 기록이 없습니다.</p>
+      <p class="chart-history-empty" id="chart-history-empty" hidden>최근 12시간에 표시할 조치 기록이 없습니다.</p>
     </section>
   </dialog>
 
@@ -325,41 +319,50 @@
         <details class="evidence-cutaway-fold" hidden>
           <summary>절면도 보기</summary>
         </details>
-        <section class="evidence-section" aria-labelledby="evidence-factors-title">
-          <div class="evidence-heading"><h3 id="evidence-factors-title">주요 기여 요인</h3><span class="evidence-sample">시연용 예시</span></div>
-          <p id="evidence-example-note">요인과 방향은 화면 확인용 예시입니다.</p>
-          <ul class="evidence-factors" id="evidence-factors"></ul>
+        <!-- 근거 요약 (C안): 부위별 위험 비중 막대 1줄 + 높임·낮춤 상위 요인 + 전체 요인 접기. 모델 설명은 모델 정보 창에서 본다 -->
+        <section class="evidence-section" id="evidence-parts" aria-labelledby="evidence-parts-title" hidden>
+          <h3 id="evidence-parts-title">부위별 위험 비중</h3>
+          <div class="evidence-stack" id="evidence-stack" role="img"></div>
+          <ul class="evidence-legend" id="evidence-legend"></ul>
+          <p class="evidence-action" id="evidence-action"></p>
         </section>
-        <section class="evidence-section" aria-labelledby="evidence-model-title">
-          <h3 id="evidence-model-title">모델 설명</h3>
-          <p id="evidence-model"></p>
-          <dl class="model-facts evidence-model-facts" id="evidence-model-facts"></dl>
+        <section class="evidence-section" aria-labelledby="evidence-factors-title">
+          <div class="evidence-heading"><h3 id="evidence-factors-title">위험을 바꾼 요인</h3><span class="evidence-sample">시연용 예시</span></div>
+          <p id="evidence-example-note">요인과 방향은 화면 확인용 예시입니다.</p>
+          <p class="evidence-group is-up" id="evidence-up-title" hidden></p>
+          <ul class="evidence-rows" id="evidence-up" aria-labelledby="evidence-up-title"></ul>
+          <p class="evidence-group is-down" id="evidence-down-title" hidden></p>
+          <ul class="evidence-rows" id="evidence-down" aria-labelledby="evidence-down-title"></ul>
+          <details class="evidence-all" id="evidence-all" hidden>
+            <summary id="evidence-all-summary"></summary>
+            <ul class="evidence-rows" id="evidence-factors"></ul>
+          </details>
         </section>
       </div>
     </div>
   </dialog>
 
-  <script src="./js/evidence-cutaway.js"></script>
+  <script src="./js/evidence-cutaway.js?v=20261208t"></script>
   <!-- 서버 조회 연결 층 (GET 전용). 이 줄과 api-adapter.js 를 지우면 예시 데이터 화면으로 돌아간다 -->
-  <script src="./js/api-adapter.js?v=20261208b"></script>
+  <script src="./js/api-adapter.js?v=20261208t"></script>
   <!-- 재생 막대 (서버 데이터일 때만 헤더에 나타남). 이 줄과 replay-bar.js 를 지우면 재생 막대만 빠진다.
        ?v= 는 브라우저가 예전 파일을 쓰지 않게 하는 표시: 파일을 고치면 값을 바꾼다 -->
-  <script src="./js/replay-bar.js?v=20261208a"></script>
+  <script src="./js/replay-bar.js?v=20261208c"></script>
   <!-- 화면 스크립트: 일반 script 여러 개 (file:// 더블클릭 실행 유지, ES 모듈 import 금지).
        순서 규칙: board-utils → board-data → board-state 는 먼저(읽는 즉시 서로의 값을 씀), bootstrap 은 맨 마지막.
        나머지는 함수 정의만 있어 순서가 자유롭지만 이 순서를 유지한다. 모든 파일이 같은 전역 범위를 쓰므로 최상위 이름이 겹치면 안 된다. -->
   <script src="./js/board-utils.js?v=20261208b"></script>
   <script src="./js/board-data.js?v=20261208a"></script>
-  <script src="./js/board-state.js?v=20261208a"></script>
-  <script src="./js/board.js?v=20261208a"></script>
+  <script src="./js/board-state.js?v=20261208c"></script>
+  <script src="./js/board.js?v=20261208c"></script>
   <script src="./js/model-info.js?v=20261208a"></script>
   <script src="./js/risk-panel.js?v=20261208b"></script>
-  <script src="./js/evidence.js?v=20261208b"></script>
+  <script src="./js/evidence.js?v=20261208c"></script>
   <script src="./js/show-module.js?v=20261208b"></script>
   <script src="./js/history.js?v=20261208b"></script>
   <script src="./js/alarm-ack.js?v=20261208a"></script>
-  <script src="./js/chart.js?v=20261208a"></script>
-  <script src="./js/bootstrap.js?v=20261208b"></script>
+  <script src="./js/chart.js?v=20261208t"></script>
+  <script src="./js/bootstrap.js?v=20261208t"></script>
   <script src="./js/mlops-panel.js"></script>
 </body>
 </html>

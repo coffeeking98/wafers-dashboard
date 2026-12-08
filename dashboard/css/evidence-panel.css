@@ -17,15 +17,40 @@
 .evidence-section p { color: var(--muted); font-size: 13px; word-break: keep-all; overflow-wrap: anywhere; }
 .evidence-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 9px; }
 .evidence-sample { color: var(--muted); font-size: 12px; }
-.evidence-factors { display: grid; gap: 6px; }
-.evidence-factors li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 10px; padding: 8px 10px; border-radius: 3px; background: var(--plot); }
-.evidence-factors li p { grid-column: 1 / -1; }
-.evidence-effect { color: var(--signal); font-size: 12px; white-space: nowrap; }
-/* 위험 증가·감소 대비 강화: 채도 높은 빨강·초록 + 삼각형 + 왼쪽 색 띠 (색만으로 구분하지 않게 삼각형과 글자를 함께) */
-.evidence-factors li { border-left: 3px solid transparent; }
-.evidence-factors li[data-effect="up"] { border-left-color: var(--risk-up); background: linear-gradient(90deg, rgba(255, 77, 106, .10), var(--plot) 45%); }
-.evidence-factors li[data-effect="down"] { border-left-color: var(--risk-down); background: linear-gradient(90deg, rgba(47, 214, 140, .09), var(--plot) 45%); }
-.evidence-effect.is-up, .evidence-effect.is-down { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 6px; border: 1px solid; border-radius: 999px; font-weight: 700; }
-.evidence-effect.is-up { border-color: var(--risk-up); color: var(--risk-up-text); background: rgba(255, 77, 106, .16); }
-.evidence-effect.is-down { border-color: var(--risk-down); color: var(--risk-down-text); background: rgba(47, 214, 140, .14); }
-.evidence-effect .effect-arrow { font-size: 10px; line-height: 1; }
+/* 근거 요약 (최종 회의 C안): 부위 비중 막대 1줄 + 요인 한 줄 막대. 색만으로 구분하지 않게 ▲/▼ 삼각형을 함께 쓴다 */
+.evidence-stack { display: flex; height: 12px; overflow: hidden; border-radius: 3px; background: var(--plot); }
+.evidence-stack i { display: block; height: 100%; }
+.evidence-stack i + i { box-shadow: inset 1px 0 0 var(--surface); }
+.evidence-stack [data-slot="0"], .evidence-legend [data-slot="0"] { --slot: var(--slot-0); }
+.evidence-stack [data-slot="1"], .evidence-legend [data-slot="1"] { --slot: var(--slot-1); }
+.evidence-stack [data-slot="2"], .evidence-legend [data-slot="2"] { --slot: var(--slot-2); }
+.evidence-stack [data-slot="3"], .evidence-legend [data-slot="3"] { --slot: var(--slot-3); }
+.evidence-stack [data-slot="4"], .evidence-legend [data-slot="4"] { --slot: var(--slot-4); }
+.evidence-stack [data-slot="5"], .evidence-legend [data-slot="5"] { --slot: var(--slot-5); }
+.evidence-stack i { background: var(--slot, var(--muted)); }
+.evidence-legend { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+.evidence-legend li::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 2px; background: var(--slot, transparent); }
+.evidence-legend b { color: var(--text); font-family: var(--mono); font-weight: 600; }
+.evidence-legend .evidence-legend-rest::before { display: none; }
+.evidence-section .evidence-action { color: var(--text); }
+.evidence-group { margin: 2px 0 -3px; font-size: 12px; font-weight: 700; }
+.evidence-section .evidence-group.is-up { color: var(--risk-up-text); }
+.evidence-section .evidence-group.is-down { color: var(--risk-down-text); }
+.evidence-rows { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.evidence-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) 72px 48px; align-items: center; gap: 8px; padding: 5px 8px; border-left: 3px solid transparent; border-radius: 3px; background: var(--plot); font-size: 13px; }
+.evidence-row[data-effect="up"] { border-left-color: var(--risk-up); }
+.evidence-row[data-effect="down"] { border-left-color: var(--risk-down); }
+.evidence-row .effect-arrow { font-size: 10px; line-height: 1; }
+.evidence-row[data-effect="up"] .effect-arrow { color: var(--risk-up); }
+.evidence-row[data-effect="down"] .effect-arrow { color: var(--risk-down); }
+.evidence-row-name { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }   /* 긴 이름은 잘리지 않고 줄바꿈 */
+.evidence-row-name small { margin-left: 6px; white-space: nowrap; color: var(--muted); font-family: var(--mono); font-size: 11px; }
+.evidence-row:not(:has(.evidence-share)) .evidence-row-name { grid-column: 2 / -1; }
+@media (max-width: 580px) { .evidence-row { grid-template-columns: 12px minmax(0, 1fr) 44px 44px; } }
+.evidence-bar { height: 6px; overflow: hidden; border-radius: 3px; background: var(--page); }
+.evidence-bar i { display: block; height: 100%; }
+.evidence-row[data-effect="up"] .evidence-bar i { background: var(--risk-up); }
+.evidence-row[data-effect="down"] .evidence-bar i { background: var(--risk-down); }
+.evidence-share { font-family: var(--mono); font-size: 12px; font-weight: 600; text-align: right; }
+.evidence-all summary { padding: 4px 2px; color: var(--muted); font-size: 13px; cursor: pointer; }
+.evidence-all[open] summary { margin-bottom: 4px; }

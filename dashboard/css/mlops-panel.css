@@ -1,26 +1,9 @@
 /*
- * dashboard/index.html에 연결하는 MLOps 전용 스타일. CSS/JS 연결 2줄 중 CSS 쪽이다.
+ * dashboard/index.html '예측 모델 정보' 창의 모델 버전·롤백 표 전용 스타일. CSS/JS 연결 2줄 중 CSS 쪽이다.
  * 기존 --surface·--line·--text·--muted·--mono를 써서 화면 테마를 그대로 따른다.
  * mlops- 접두사 안에서만 꾸며 기존 상태판·모델 대화상자의 배치를 보호한다.
  */
-/* 상단 운영 지표: 넓은 화면에서는 한 줄, 좁은 화면에서는 자연스럽게 줄바꿈한다. */
-.mlops-strip {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
-  align-items: center;
-  gap: 12px;
-  margin: 8px 0 14px;
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--text);
-  background: var(--surface);
-}
-.mlops-strip dl { display: contents; }
-.mlops-strip dl div { min-width: 0; }
-.mlops-strip dt { color: var(--muted); font-size: 11px; }
-.mlops-strip dd { margin: 3px 0 0; font: 600 14px var(--mono); overflow-wrap: anywhere; }
-.mlops-strip small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+/* 헤더 아래 운영 지표 줄(.mlops-strip) 스타일은 2026-12-08 화면에서 빼고 legacy/removed-cards/mlops-strip/ 에 보관했다. */
 .mlops-button {
   padding: 7px 10px;
   min-height: 36px;
@@ -49,14 +32,8 @@
 .mlops-table .mlops-button { white-space: nowrap; }
 /* 전환·롤백 전 확인창. 실제 요청은 JS에서 확인 후에만 보낸다. */
 .mlops-confirm { max-width: min(440px, calc(100vw - 32px)); padding: 22px; border: 1px solid var(--line); border-radius: 4px; color: var(--text); background: var(--surface); }
-.mlops-confirm::backdrop { background: rgb(0 0 0 / .7); }
+.mlops-confirm::backdrop { background: var(--backdrop); }
 .mlops-confirm h2 { margin: 0 0 10px; font-size: 17px; }
 .mlops-confirm p { margin: 8px 0; font-size: 13px; line-height: 1.7; }
 .mlops-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .mlops-message { min-height: 20px; }
-@media (max-width: 900px) {
-  .mlops-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 520px) {
-  .mlops-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
-}
