@@ -1,0 +1,1007 @@
+{
+  "title": "설비 화면 동작별 Core API 요청·응답 예시",
+  "sample_type": "현재 Core API 코드에 맞춰 작성한 검증용 합성 데이터",
+  "scope": "/equipment · 식각 03번 M02 선택, 활성 경보 조회, 정비 기록 읽기와 변경",
+  "sample_ids": {
+    "tool_id": "03M02",
+    "alarm_id": 30302,
+    "new_log_id": 905
+  },
+  "handoff": {
+    "mapping": "action_flow에서 동작을 찾고 core_payloads의 해당 response.body에 있는 키로 DB 값을 붙인다. response.body 객체가 실제로 반환할 JSON이다. tag_groups는 core_payloads 안에서 해당 키를 찾기 위한 목록이다.",
+    "requests": "request.query는 URL 쿼리, request.body는 요청 JSON, response.status는 HTTP 상태 코드다.",
+    "lookup_keys": "tool_id는 모듈, alarm_id는 경보, log_id는 정비 기록을 연결한다.",
+    "time_and_units": "재생 시각과 정비 작업 시각은 별도로 관리한다. 확률은 0~1, 기여도는 0~100 숫자다.",
+    "replay": "파일은 replay_minutes=2880일 때의 예시다. URL에서 replay_minutes를 생략하면 Core는 모듈별 마지막 체크포인트를 사용하고 fleet_summary의 replayMinutes는 null, as_of_mode는 per_tool_latest가 된다.",
+    "sessions": "브라우저가 사용하는 account·token과 변경 요청의 X-Workflow-Token은 대시보드 서버가 관리한다. 정비 기록 변경 시 Core에 전달할 author는 대시보드 서버가 로그인 세션에서 채운다.",
+    "empty_values": "활성 경보가 없으면 active_alarm은 null이다. 값이 없는 예측 확률은 null, 기록이 없는 모듈의 logs는 빈 배열이다."
+  },
+
+  //화면 동작별 API 호출 순서
+
+  "action_flow": [
+    {
+      "action": "설비 화면을 처음 열거나 마지막 시점을 선택함",
+      "browser_call": "GET /api/operations-layout",
+      "core_payloads": [
+        "fleet_summary",
+        "tools"
+      ],
+      "used_for": "배치도 모듈 상태와 개수, 위험도 수치, 재생 범위. 대시보드 서버는 tools[]를 cases 객체로 변환한다.",
+      "notes": "첫 화면에서는 두 Core 요청의 replay_minutes를 생략한다. 모듈이 자동 선택되면 아래 모듈 선택과 같은 조회가 이어진다."
+    },
+    {
+      "action": "재생 위치를 2880분으로 바꿈",
+      "browser_calls": [
+        "GET /api/operations-layout?replay_minutes=2880",
+        "GET /api/tools/03M02/predictions?hours=24&replay_minutes=2880"
+      ],
+      "core_payloads": [
+        "fleet_summary",
+        "tools",
+        "tool_predictions"
+      ],
+      "used_for": "배치도와 선택 모듈의 위험도를 같은 재생 위치로 갱신한다. 활성 경보 ID가 바뀌고 이전 조회 결과가 없으면 alarm_detail도 조회한다."
+    },
+    {
+      "action": "식각 03번 M02를 누름",
+      "browser_calls": [
+        "GET /api/tools/03M02/predictions?hours=24&replay_minutes=2880",
+        "GET /api/alarms/30302",
+        "GET /api/maintenance-logs?tool_id=03M02"
+      ],
+      "core_payloads": [
+        "tool_predictions",
+        "alarm_detail",
+        "maintenance_logs"
+      ],
+      "used_for": "위험도 숫자는 이미 받은 tools에서 가져온다. 그래프, 활성 경보(있을 때), 정비 기록을 조회한다."
+    },
+    {
+      "action": "활성 경보의 자세히 보기를 누름",
+      "core_payloads": [],
+      "uses_cached_response": "alarm_detail",
+      "used_for": "모듈 선택 시 조회한 alarm, subsystems, causes를 펼친다. 절개도 강조에도 subsystems를 사용한다."
+    },
+    {
+      "action": "정비 기록을 저장함",
+      "browser_call": "POST /api/maintenance-logs",
+      "core_payloads": [
+        "maintenance_log_create",
+        "maintenance_logs"
+      ],
+      "used_for": "선택 모듈과 경보에 기록을 저장하고 목록을 다시 조회한다. 직후 조회에는 log_id 905가 포함된다."
+    },
+    {
+      "action": "정비 기록을 수정한 뒤 수정 저장을 누름",
+      "browser_call": "PUT /api/maintenance-logs/905",
+      "core_payloads": [
+        "maintenance_log_update",
+        "maintenance_logs"
+      ],
+      "used_for": "기존 tool_id·alarm_id 연결은 기록에 남고, 작업 내용·시각·유형을 갱신한 뒤 목록을 조회한다."
+    },
+    {
+      "action": "정비 기록 삭제를 확정함",
+      "browser_call": "DELETE /api/maintenance-logs/905",
+      "core_payloads": [
+        "maintenance_log_delete",
+        "maintenance_logs"
+      ],
+      "used_for": "삭제한 기록 ID를 응답하고 목록에서 제거한다."
+    }
+
+    //배치도에 필요한 전체 모듈 상태 요약
+  ],
+  "core_payloads": {
+    "fleet_summary": {
+      "request": {
+        "method": "GET",
+        "path": "/api/fleet/summary",
+        "query": {
+          "replay_minutes": 2880
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "model_version": "d0_unweighted_v1.0",
+          "as_of_mode": "replay",
+          "replayMinutes": 2880,
+          "replayMaxMinutes": 17280,
+          "toolCount": 20,
+          "total": 20,
+          "monitored": 9,
+          "counts": {
+            "normal": 7,
+            "watch": 0,
+            "priority": 2,
+            "hold": 11
+          },
+
+          //배치도에 표시할 모듈 목록과 선택 모듈의 위험도
+
+          "activeAlarms": 2,
+          "alarmsLast24h": 2
+        }
+      }
+    },
+    "tools": {
+      "request": {
+        "method": "GET",
+        "path": "/api/tools",
+        "query": {
+          "replay_minutes": 2880
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "model_version": "d0_unweighted_v1.0",
+          "tools": [
+            {
+              "tool_id": "01M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "01M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "02M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "02M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "normal",
+              "fault": null,
+              "p1_prob": 0.035,
+              "p2_prob": 0.098,
+              "score": 0.098,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "03M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+           "tool_id": "03M02",                              // 장비 배치도에서 선택한 식각 03번 M02의 ID
+            "as_of": "2000-07-15T19:40:00+00:00",           // 현재 화면의 재생 기준 시각
+            "checkpoint_ts": "2000-07-15T19:40:00+00:00",   // 실제 예측 데이터의 시각
+            "status": "priority",                           // 배치도 강조 색과 우측 '우선 점검' 배지
+            "fault": "cooling-loss",                        // 우측 상세에 보여줄 이상 유형과 안내 문구
+            "p1_prob": 0.483,                               // 우측 상세의 큰 숫자 · 6시간 위험도 48.3%
+            "p2_prob": 0.601,                               // 큰 숫자 옆 · 24시간 위험도 60.1%
+            "score": 0.483,                                 // 헤더 관찰·우선 점검 목록에 표시할 점수
+            "is_fresh": true,                               // 예측에 사용한 데이터가 유효한지
+            "window_age_minutes": 2,                        // 예측에 사용한 데이터의 경과 시간(분)
+            "r2_triggered": false,                          // 고압 감지 규칙 R2 발동 여부
+            "r4_triggered": false,                          // 고압 감지 규칙 R4 발동 여부
+            "alarms_24h": 1,                                // 기준 시각 직전 24시간의 이 모듈 경보 건수
+            "active_alarm": {                               // 우측 '활성 경보' 영역에 표시할 경보
+              "alarm_id": 30302,                            // 경보 상세와 정비 기록을 연결할 ID
+              "alarm_tier": "P1_new",                       // 6시간 고장 위험의 신규 경보
+              "alarm_prob": 0.447,                          // 경보 발령 당시 확률 44.7%
+              "fired_ts": "2000-07-15T19:20:00+00:00",      // 경보가 발생한 시각
+              "active_until": "2000-07-16T07:20:00+00:00",  // 경보가 유지되는 시각
+              "ops_status": "new"                           // 운영 처리 상태 · 신규
+                  }         
+            },
+            {
+              "tool_id": "04M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "04M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "05M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "normal",
+              "fault": null,
+              "p1_prob": 0.042,
+              "p2_prob": 0.107,
+              "score": 0.107,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "05M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "06M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "06M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "normal",
+              "fault": null,
+              "p1_prob": 0.047,
+              "p2_prob": 0.114,
+              "score": 0.114,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "07M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "normal",
+              "fault": null,
+              "p1_prob": 0.048,
+              "p2_prob": 0.115,
+              "score": 0.115,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "07M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "normal",
+              "fault": null,
+              "p1_prob": 0.05,
+              "p2_prob": 0.118,
+              "score": 0.118,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "08M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "normal",
+              "fault": null,
+              "p1_prob": 0.051,
+              "p2_prob": 0.119,
+              "score": 0.119,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "08M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "09M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "priority",
+              "fault": "cooling-loss",
+              "p1_prob": 0.259,
+              "p2_prob": 0.581,
+              "score": 0.259,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 1,
+              "active_alarm": {
+                "alarm_id": 30901,
+                "alarm_tier": "P1_new",
+                "alarm_prob": 0.279,
+                "fired_ts": "2000-07-15T18:10:00+00:00",
+                "active_until": "2000-07-16T06:10:00+00:00",
+                "ops_status": "new"
+              }
+            },
+            {
+              "tool_id": "09M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "10M01",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "hold",
+              "fault": null,
+              "p1_prob": null,
+              "p2_prob": null,
+              "score": null,
+              "is_fresh": false,
+              "window_age_minutes": 45,
+              "r2_triggered": false,
+              "r4_triggered": false,
+              "alarms_24h": 0,
+              "active_alarm": null
+            },
+            {
+              "tool_id": "10M02",
+              "as_of": "2000-07-15T19:40:00+00:00",
+              "checkpoint_ts": "2000-07-15T19:40:00+00:00",
+              "status": "normal",
+              "fault": null,
+              "p1_prob": 0.059,
+              "p2_prob": 0.13,
+              "score": 0.13,
+              "is_fresh": true,
+              "window_age_minutes": 2,
+              "r2_triggered": false,
+              "r4_triggered": false,  
+              "alarms_24h": 0,
+              "active_alarm": null
+            }
+          ]
+        }
+      }
+    },
+
+    //	우측 상세 카드의 최근 24시간 위험도 그래프
+
+    "tool_predictions": {
+      "request": {
+        "method": "GET",
+        "path": "/api/tools/03M02/predictions",
+        "query": {
+          "hours": 24,
+          "step_minutes": 10,
+          "replay_minutes": 2880
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "tool_id": "03M02",
+          "as_of": "2000-07-15T19:40:00+00:00",
+          "hours": 24,
+          "step_minutes": 10,
+          "thr_p1": 0.18,
+          "thr_p2": 0.274,
+          "points": [
+            {"ts": "2000-07-14T19:50:00+00:00", "p1": 0.084, "p2": 0.158, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T20:00:00+00:00", "p1": 0.088, "p2": 0.161, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T20:10:00+00:00", "p1": 0.092, "p2": 0.164, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T20:20:00+00:00", "p1": 0.097, "p2": 0.167, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T20:30:00+00:00", "p1": 0.101, "p2": 0.17, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T20:40:00+00:00", "p1": 0.105, "p2": 0.173, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T20:50:00+00:00", "p1": 0.109, "p2": 0.177, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T21:00:00+00:00", "p1": 0.113, "p2": 0.18, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T21:10:00+00:00", "p1": 0.118, "p2": 0.183, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T21:20:00+00:00", "p1": 0.122, "p2": 0.186, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T21:30:00+00:00", "p1": 0.126, "p2": 0.189, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T21:40:00+00:00", "p1": 0.13, "p2": 0.192, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T21:50:00+00:00", "p1": 0.134, "p2": 0.195, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T22:00:00+00:00", "p1": 0.139, "p2": 0.198, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T22:10:00+00:00", "p1": 0.143, "p2": 0.201, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T22:20:00+00:00", "p1": 0.147, "p2": 0.205, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T22:30:00+00:00", "p1": 0.151, "p2": 0.208, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T22:40:00+00:00", "p1": 0.087, "p2": 0.211, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T22:50:00+00:00", "p1": 0.092, "p2": 0.214, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T23:00:00+00:00", "p1": 0.096, "p2": 0.217, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T23:10:00+00:00", "p1": 0.1, "p2": 0.22, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T23:20:00+00:00", "p1": 0.104, "p2": 0.16, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T23:30:00+00:00", "p1": 0.108, "p2": 0.163, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T23:40:00+00:00", "p1": 0.113, "p2": 0.166, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-14T23:50:00+00:00", "p1": 0.117, "p2": 0.169, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T00:00:00+00:00", "p1": 0.121, "p2": 0.173, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T00:10:00+00:00", "p1": 0.125, "p2": 0.176, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T00:20:00+00:00", "p1": 0.129, "p2": 0.179, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T00:30:00+00:00", "p1": 0.134, "p2": 0.182, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T00:40:00+00:00", "p1": 0.138, "p2": 0.185, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T00:50:00+00:00", "p1": 0.142, "p2": 0.188, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T01:00:00+00:00", "p1": 0.146, "p2": 0.191, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T01:10:00+00:00", "p1": 0.15, "p2": 0.194, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T01:20:00+00:00", "p1": 0.155, "p2": 0.197, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T01:30:00+00:00", "p1": 0.091, "p2": 0.2, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T01:40:00+00:00", "p1": 0.095, "p2": 0.204, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T01:50:00+00:00", "p1": 0.099, "p2": 0.207, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T02:00:00+00:00", "p1": 0.103, "p2": 0.21, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T02:10:00+00:00", "p1": 0.108, "p2": 0.213, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T02:20:00+00:00", "p1": 0.112, "p2": 0.216, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T02:30:00+00:00", "p1": 0.116, "p2": 0.219, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T02:40:00+00:00", "p1": 0.12, "p2": 0.222, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T02:50:00+00:00", "p1": 0.124, "p2": 0.162, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T03:00:00+00:00", "p1": 0.129, "p2": 0.165, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T03:10:00+00:00", "p1": 0.133, "p2": 0.168, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T03:20:00+00:00", "p1": 0.137, "p2": 0.172, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T03:30:00+00:00", "p1": 0.141, "p2": 0.175, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T03:40:00+00:00", "p1": 0.145, "p2": 0.178, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T03:50:00+00:00", "p1": 0.15, "p2": 0.181, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T04:00:00+00:00", "p1": 0.154, "p2": 0.184, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T04:10:00+00:00", "p1": 0.158, "p2": 0.187, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T04:20:00+00:00", "p1": 0.094, "p2": 0.19, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T04:30:00+00:00", "p1": 0.098, "p2": 0.193, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T04:40:00+00:00", "p1": 0.103, "p2": 0.196, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T04:50:00+00:00", "p1": 0.107, "p2": 0.199, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T05:00:00+00:00", "p1": 0.111, "p2": 0.203, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T05:10:00+00:00", "p1": 0.115, "p2": 0.206, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T05:20:00+00:00", "p1": 0.119, "p2": 0.209, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T05:30:00+00:00", "p1": 0.124, "p2": 0.212, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T05:40:00+00:00", "p1": 0.128, "p2": 0.215, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T05:50:00+00:00", "p1": 0.132, "p2": 0.218, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T06:00:00+00:00", "p1": 0.136, "p2": 0.221, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T06:10:00+00:00", "p1": 0.14, "p2": 0.224, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T06:20:00+00:00", "p1": 0.145, "p2": 0.164, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T06:30:00+00:00", "p1": 0.149, "p2": 0.167, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T06:40:00+00:00", "p1": 0.153, "p2": 0.171, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T06:50:00+00:00", "p1": 0.157, "p2": 0.174, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T07:00:00+00:00", "p1": 0.161, "p2": 0.177, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T07:10:00+00:00", "p1": 0.098, "p2": 0.18, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T07:20:00+00:00", "p1": 0.102, "p2": 0.183, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T07:30:00+00:00", "p1": 0.106, "p2": 0.186, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T07:40:00+00:00", "p1": 0.11, "p2": 0.189, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T07:50:00+00:00", "p1": 0.114, "p2": 0.192, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T08:00:00+00:00", "p1": 0.119, "p2": 0.195, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T08:10:00+00:00", "p1": 0.123, "p2": 0.198, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T08:20:00+00:00", "p1": 0.127, "p2": 0.202, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T08:30:00+00:00", "p1": 0.131, "p2": 0.205, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T08:40:00+00:00", "p1": 0.135, "p2": 0.208, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T08:50:00+00:00", "p1": 0.14, "p2": 0.211, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T09:00:00+00:00", "p1": 0.144, "p2": 0.214, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T09:10:00+00:00", "p1": 0.148, "p2": 0.217, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T09:20:00+00:00", "p1": 0.152, "p2": 0.22, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T09:30:00+00:00", "p1": 0.156, "p2": 0.223, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T09:40:00+00:00", "p1": 0.161, "p2": 0.226, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T09:50:00+00:00", "p1": 0.165, "p2": 0.166, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T10:00:00+00:00", "p1": 0.101, "p2": 0.17, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T10:10:00+00:00", "p1": 0.105, "p2": 0.173, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T10:20:00+00:00", "p1": 0.109, "p2": 0.176, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T10:30:00+00:00", "p1": 0.114, "p2": 0.179, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T10:40:00+00:00", "p1": 0.118, "p2": 0.182, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T10:50:00+00:00", "p1": 0.122, "p2": 0.185, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T11:00:00+00:00", "p1": 0.126, "p2": 0.188, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T11:10:00+00:00", "p1": 0.13, "p2": 0.191, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T11:20:00+00:00", "p1": 0.135, "p2": 0.194, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T11:30:00+00:00", "p1": 0.139, "p2": 0.197, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T11:40:00+00:00", "p1": 0.143, "p2": 0.201, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T11:50:00+00:00", "p1": 0.147, "p2": 0.204, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T12:00:00+00:00", "p1": 0.151, "p2": 0.207, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T12:10:00+00:00", "p1": 0.156, "p2": 0.21, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T12:20:00+00:00", "p1": 0.16, "p2": 0.213, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T12:30:00+00:00", "p1": 0.164, "p2": 0.216, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T12:40:00+00:00", "p1": 0.168, "p2": 0.219, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T12:50:00+00:00", "p1": 0.104, "p2": 0.222, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T13:00:00+00:00", "p1": 0.109, "p2": 0.225, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T13:10:00+00:00", "p1": 0.113, "p2": 0.228, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T13:20:00+00:00", "p1": 0.117, "p2": 0.169, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T13:30:00+00:00", "p1": 0.121, "p2": 0.172, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T13:40:00+00:00", "p1": 0.125, "p2": 0.175, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T13:50:00+00:00", "p1": 0.13, "p2": 0.178, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T14:00:00+00:00", "p1": 0.134, "p2": 0.181, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T14:10:00+00:00", "p1": 0.138, "p2": 0.184, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T14:20:00+00:00", "p1": 0.142, "p2": 0.187, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T14:30:00+00:00", "p1": 0.146, "p2": 0.19, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T14:40:00+00:00", "p1": 0.151, "p2": 0.193, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T14:50:00+00:00", "p1": 0.155, "p2": 0.196, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T15:00:00+00:00", "p1": 0.159, "p2": 0.2, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T15:10:00+00:00", "p1": 0.163, "p2": 0.203, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T15:20:00+00:00", "p1": 0.167, "p2": 0.206, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T15:30:00+00:00", "p1": 0.172, "p2": 0.209, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T15:40:00+00:00", "p1": 0.108, "p2": 0.212, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T15:50:00+00:00", "p1": 0.112, "p2": 0.215, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T16:00:00+00:00", "p1": 0.116, "p2": 0.218, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T16:10:00+00:00", "p1": 0.12, "p2": 0.221, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T16:20:00+00:00", "p1": 0.125, "p2": 0.224, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T16:30:00+00:00", "p1": 0.129, "p2": 0.227, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T16:40:00+00:00", "p1": 0.133, "p2": 0.231, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T16:50:00+00:00", "p1": 0.137, "p2": 0.171, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T17:00:00+00:00", "p1": 0.141, "p2": 0.174, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T17:10:00+00:00", "p1": 0.146, "p2": 0.177, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T17:20:00+00:00", "p1": 0.15, "p2": 0.18, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T17:30:00+00:00", "p1": 0.154, "p2": 0.183, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T17:40:00+00:00", "p1": 0.158, "p2": 0.186, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T17:50:00+00:00", "p1": 0.162, "p2": 0.189, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T18:00:00+00:00", "p1": 0.167, "p2": 0.192, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T18:10:00+00:00", "p1": 0.171, "p2": 0.195, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T18:20:00+00:00", "p1": 0.175, "p2": 0.199, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T18:30:00+00:00", "p1": 0.111, "p2": 0.202, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T18:40:00+00:00", "p1": 0.115, "p2": 0.205, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T18:50:00+00:00", "p1": 0.12, "p2": 0.208, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T19:00:00+00:00", "p1": 0.124, "p2": 0.211, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T19:10:00+00:00", "p1": 0.231, "p2": 0.25, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T19:20:00+00:00", "p1": 0.447, "p2": 0.576, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T19:30:00+00:00", "p1": 0.461, "p2": 0.582, "fresh": true, "r2": false, "r4": false},
+            {"ts": "2000-07-15T19:40:00+00:00", "p1": 0.483, "p2": 0.601, "fresh": true, "r2": false, "r4": false}
+          ],
+          "alarms": [
+            {
+              "alarm_id": 30302,
+              "alarm_tier": "P1_new",
+              "fired_ts": "2000-07-15T19:20:00+00:00",
+              "active_until": "2000-07-16T07:20:00+00:00",
+              "alarm_prob": 0.447
+            }
+          ]
+        }
+      }
+    },
+
+    	// 우측 활성 경보의 ‘자세히 보기’와 절개도 강조 데이터
+
+    "alarm_detail": {
+      "request": {
+        "method": "GET",
+        "path": "/api/alarms/30302"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "alarm": {
+            "alarm_id": 30302,
+            "tool_id": "03M02",
+            "alarm_tier": "P1_new",
+            "alarm_prob": 0.447,
+            "threshold_used": 0.18,
+            "fired_ts": "2000-07-15T19:20:00+00:00",
+            "history_abs_share_pct": 65,
+            "sensor_abs_share_pct": 35,
+            "model_version": "d0_unweighted_v1.0",
+            "alarm_domain": "cooling_loss",
+            "is_escalation": false,
+            "parent_alarm_id": null,
+            "active_until": "2000-07-16T07:20:00+00:00",
+            "shap_model_track": "P1_6h",
+            "base_logit": -4.3,
+            "ops_status": "new",
+            "ack_by": null,
+            "ack_at": null
+          },
+          "subsystems": [
+            {
+              "subsystem": "최근 고장 재발이력",
+              "group": "history",
+              "risk_share_pct": 61.9,
+              "top_action": "직전 고장 조치와 최근 재발 이력 확인",
+              "abs_share_pct": 65.0
+            },
+            {
+              "subsystem": "냉각유량 변동·제어이상",
+              "group": "sensor",
+              "risk_share_pct": 17.7,
+              "top_action": "유량 조절기 표시값과 연결 상태 점검",
+              "abs_share_pct": 17.7
+            },
+            {
+              "subsystem": "진공·가스 계통 변동이상",
+              "group": "sensor",
+              "risk_share_pct": 8,
+              "top_action": "PBN 가스 리드백과 챔버 압력 기록 확인",
+              "abs_share_pct": 8.0
+            },
+            {
+              "subsystem": "회전 기구부 변동이상",
+              "group": "sensor",
+              "abs_share_pct": 9.3,
+              "risk_share_pct": 0,
+              "top_action": null
+            }
+          ],
+          "causes": [
+            {
+              "feature_kr": "직전 냉각손실 경과(로그)",
+              "feature_value": 3.07,
+              "direction": "risk",
+              "abs_share_pct": 26.9,
+              "rank_in_group": 1,
+              "feature_group": "history",
+              "feature_name": "sample_loss_log_age",
+              "subsystem": "최근 고장 재발이력",
+              "shap_logit": 1.076,
+              "group_abs_share_pct": 41.38,
+              "recommended_action": "직전 고장 조치와 최근 재발 이력 확인"
+            },
+            {
+              "feature_kr": "냉각유량 6h 변동성",
+              "feature_value": 9.36,
+              "direction": "risk",
+              "abs_share_pct": 17.7,
+              "rank_in_group": 1,
+              "feature_group": "sensor",
+              "feature_name": "FLOWCOOLFLOWRATE__std_6h",
+              "subsystem": "냉각유량 변동·제어이상",
+              "shap_logit": 0.708,
+              "group_abs_share_pct": 50.57,
+              "recommended_action": "유량 조절기 표시값과 연결 상태 점검"
+            },
+            {
+              "feature_kr": "직전 저압고장 경과시간",
+              "feature_value": 20.64,
+              "direction": "risk",
+              "abs_share_pct": 17.5,
+              "rank_in_group": 2,
+              "feature_group": "history",
+              "feature_name": "sample_low_pressure_age",
+              "subsystem": "최근 고장 재발이력",
+              "shap_logit": 0.7,
+              "group_abs_share_pct": 26.92,
+              "recommended_action": "직전 고장 조치와 최근 재발 이력 확인"
+            },
+            {
+              "feature_kr": "직전 냉각손실 경과시간",
+              "feature_value": 20.64,
+              "direction": "risk",
+              "abs_share_pct": 17.5,
+              "rank_in_group": 3,
+              "feature_group": "history",
+              "feature_name": "sample_loss_age",
+              "subsystem": "최근 고장 재발이력",
+              "shap_logit": 0.7,
+              "group_abs_share_pct": 26.92,
+              "recommended_action": "직전 고장 조치와 최근 재발 이력 확인"
+            },
+            {
+              "feature_kr": "웨이퍼 회전각 변동성",
+              "feature_value": 1.37,
+              "direction": "protective",
+              "abs_share_pct": 9.3,
+              "rank_in_group": 2,
+              "feature_group": "sensor",
+              "feature_name": "sample_rotation_variability",
+              "subsystem": "회전 기구부 변동이상",
+              "shap_logit": -0.372,
+              "group_abs_share_pct": 26.57,
+              "recommended_action": "회전 기구부 상태 확인"
+            },
+            {
+              "feature_kr": "PBN 가스 리드백 변동성",
+              "feature_value": 2.13,
+              "direction": "risk",
+              "abs_share_pct": 8,
+              "rank_in_group": 3,
+              "feature_group": "sensor",
+              "feature_name": "ETCHPBNGASREADBACK__std_6h",
+              "subsystem": "진공·가스 계통 변동이상",
+              "shap_logit": 0.32,
+              "group_abs_share_pct": 22.86,
+              "recommended_action": "PBN 가스 리드백과 챔버 압력 기록 확인"
+            },
+            {
+              "feature_kr": "직전 누출고장 경과시간",
+              "feature_value": 2373,
+              "direction": "protective",
+              "abs_share_pct": 3.1,
+              "rank_in_group": 4,
+              "feature_group": "history",
+              "feature_name": "sample_leak_age",
+              "subsystem": "최근 고장 재발이력",
+              "shap_logit": -0.124,
+              "group_abs_share_pct": 4.77,
+              "recommended_action": "직전 고장 조치와 최근 재발 이력 확인"
+            }
+          ],
+          "parent": null,
+          "feedback": []
+        }
+      }
+    },
+
+	// 선택한 모듈의 하단 정비 기록 목록
+  // 수정 및 삭제 로그가 남아있을수 있음
+
+    "maintenance_logs": {
+      "request": {
+        "method": "GET",
+        "path": "/api/maintenance-logs",
+        "query": {
+          "tool_id": "03M02"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "logs": [
+            {
+              "log_id": 904,
+              "tool_id": "03M02",
+              "alarm_id": 30302,
+              "author": "설비 책임자",
+              "logged_at": "2026-12-03T20:38:00+09:00",
+              "log_type": "done",
+              "content": "대상: 냉각 유량 조절기 / 방법: 조치 후 표시값 추이 확인 / 조치: 센서 커넥터 재결합 / 결과: 유량 표시값 안정 확인",
+              "created_at": "2026-12-03T20:39:00+09:00",
+              "updated_at": "2026-12-03T20:39:00+09:00"
+            },
+            {
+              "log_id": 903,
+              "tool_id": "03M02",
+              "alarm_id": 30302,
+              "author": "설비 책임자",
+              "logged_at": "2026-12-03T20:22:00+09:00",
+              "log_type": "inspect",
+              "content": "대상: 냉각 유량 센서·조절기 / 방법: 표시값 추이와 커넥터 체결 상태 확인 / 확인 결과: 커넥터 체결 불량 발견",
+              "created_at": "2026-12-03T20:24:00+09:00",
+              "updated_at": "2026-12-03T20:24:00+09:00"
+            },
+            {
+              "log_id": 902,
+              "tool_id": "03M02",
+              "alarm_id": 30302,
+              "author": "설비 책임자",
+              "logged_at": "2026-12-03T20:14:00+09:00",
+              "log_type": "arrive",
+              "content": "대상: 식각 03번 M02 / 조치: 현장 도착 후 장비 번호와 경보 30302 확인",
+              "created_at": "2026-12-03T20:14:00+09:00",
+              "updated_at": "2026-12-03T20:14:00+09:00"
+            },
+            {
+              "log_id": 901,
+              "tool_id": "03M02",
+              "alarm_id": 30302,
+              "author": "설비 책임자",
+              "logged_at": "2026-12-03T20:05:00+09:00",
+              "log_type": "depart",
+              "content": "대상: 식각 03번 M02 / 조치: 냉각 고장 위험 경보 30302 확인 후 현장으로 출발",
+              "created_at": "2026-12-03T20:05:00+09:00",
+              "updated_at": "2026-12-03T20:05:00+09:00"
+            }
+          ]
+        }
+      },
+      "empty_response": {
+        "status": 200,
+        "body": {
+          "logs": []
+        }
+      }
+    },
+    "maintenance_log_create": {
+      "request": {
+        "method": "POST",
+        "path": "/api/maintenance-logs",
+        "body": {
+          "tool_id": "03M02",
+          "alarm_id": 30302,
+          "logged_at": "2026-12-03T20:45:00+09:00",
+          "log_type": "other",
+          "content": "조치 후 냉각 유량 표시값을 다시 확인하고 점검 결과를 정리함.",
+          "author": "설비 책임자"
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "log_id": 905,
+          "tool_id": "03M02",
+          "alarm_id": 30302,
+          "logged_at": "2026-12-03T20:45:00+09:00",
+          "log_type": "other",
+          "content": "조치 후 냉각 유량 표시값을 다시 확인하고 점검 결과를 정리함.",
+          "author": "설비 책임자",
+          "created_at": "2026-12-03T20:46:00+09:00",
+          "updated_at": "2026-12-03T20:46:00+09:00"
+        }
+      }
+    },
+    "maintenance_log_update": {
+      "request": {
+        "method": "PUT",
+        "path": "/api/maintenance-logs/905",
+        "body": {
+          "logged_at": "2026-12-03T20:45:00+09:00",
+          "log_type": "other",
+          "content": "대상: 냉각 유량 조절기 / 방법: 조치 후 유량 표시 추이를 확인 / 결과: 재점검 내용 기록.",
+          "author": "설비 책임자"
+        }
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "log_id": 905,
+          "tool_id": "03M02",
+          "alarm_id": 30302,
+          "logged_at": "2026-12-03T20:45:00+09:00",
+          "log_type": "other",
+          "content": "대상: 냉각 유량 조절기 / 방법: 조치 후 유량 표시 추이를 확인 / 결과: 재점검 내용 기록.",
+          "author": "설비 책임자",
+          "created_at": "2026-12-03T20:46:00+09:00",
+          "updated_at": "2026-12-03T20:51:00+09:00"
+        }
+      },
+      "missing_record_response": {
+        "status": 404,
+        "body": {
+          "detail": "log_missing"
+        }
+      }
+    },
+    "maintenance_log_delete": {
+      "request": {
+        "method": "DELETE",
+        "path": "/api/maintenance-logs/905"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "deleted": 905
+        }
+      },
+      "missing_record_response": {
+        "status": 404,
+        "body": {
+          "detail": "log_missing"
+        }
+      }
+    }
+  },
+
+  // 화면 영역별로 DB에서 매핑할 응답 키 경로
+
+  "tag_groups": {
+    "배치도·상태": [
+      "tools.response.body.tools[].tool_id",
+      "tools.response.body.tools[].status",
+      "fleet_summary.response.body.counts"
+    ],
+    "상세 위험도·활성 경보 요약": [
+      "tools.response.body.tools[].p1_prob",
+      "tools.response.body.tools[].p2_prob",
+      "tools.response.body.tools[].fault",
+      "tools.response.body.tools[].active_alarm"
+    ],
+    "그래프": [
+      "tool_predictions.response.body.as_of",
+      "tool_predictions.response.body.points",
+      "tool_predictions.response.body.thr_p1",
+      "tool_predictions.response.body.thr_p2",
+      "tool_predictions.response.body.alarms"
+    ],
+    "경보 상세·절개도": [
+      "alarm_detail.response.body.alarm",
+      "alarm_detail.response.body.subsystems",
+      "alarm_detail.response.body.causes"
+    ],
+    "정비 기록": [
+      "maintenance_logs.response.body.logs[].tool_id",
+      "maintenance_logs.response.body.logs[].alarm_id",
+      "maintenance_logs.response.body.logs[].log_id",
+      "maintenance_logs.response.body.logs[].author",
+      "maintenance_logs.response.body.logs[].logged_at",
+      "maintenance_logs.response.body.logs[].log_type",
+      "maintenance_logs.response.body.logs[].content",
+      "maintenance_logs.response.body.logs[].created_at",
+      "maintenance_logs.response.body.logs[].updated_at"
+    ]
+  }
+}

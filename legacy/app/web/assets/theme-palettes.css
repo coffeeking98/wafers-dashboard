@@ -1,0 +1,129 @@
+/* 챔버 블루 · 진한 남색과 아이스 블루 */
+html[data-palette="chamber-blue"] {
+  --c-background: 13 19 30;
+  --c-sidebar: 16 25 40;
+  --c-panel: 21 32 49;
+  --c-panel-elevated: 28 44 68;
+  --c-border-subtle: 43 61 85;
+  --c-border-strong: 61 84 112;
+  --c-primary: 114 181 250;
+  --c-on-primary: 10 25 43;
+  --c-primary-soft: 26 52 81;
+  --c-on-primary-soft: 177 218 255;
+  --c-grid: 37 54 76;
+}
+
+html[data-palette="chamber-blue"][data-theme="light"] {
+  --c-background: 236 244 253;
+  --c-sidebar: 248 252 255;
+  --c-panel: 250 253 255;
+  --c-panel-elevated: 225 237 252;
+  --c-border-subtle: 201 219 239;
+  --c-border-strong: 174 198 226;
+  --c-primary: 28 92 166;
+  --c-on-primary: 255 255 255;
+  --c-primary-soft: 220 236 255;
+  --c-on-primary-soft: 26 79 143;
+  --c-grid: 211 225 241;
+}
+
+/* 플라즈마 바이올렛 · 딥 퍼플과 라벤더 */
+html[data-palette="plasma-violet"] {
+  --c-background: 23 19 33;
+  --c-sidebar: 28 23 40;
+  --c-panel: 34 29 49;
+  --c-panel-elevated: 46 37 66;
+  --c-border-subtle: 60 49 82;
+  --c-border-strong: 86 69 113;
+  --c-primary: 190 156 255;
+  --c-on-primary: 26 14 43;
+  --c-primary-soft: 59 41 90;
+  --c-on-primary-soft: 224 204 255;
+  --c-grid: 54 44 74;
+}
+
+html[data-palette="plasma-violet"][data-theme="light"] {
+  --c-background: 245 240 252;
+  --c-sidebar: 252 249 255;
+  --c-panel: 254 252 255;
+  --c-panel-elevated: 236 229 249;
+  --c-border-subtle: 221 209 240;
+  --c-border-strong: 199 180 226;
+  --c-primary: 98 61 164;
+  --c-on-primary: 255 255 255;
+  --c-primary-soft: 238 228 255;
+  --c-on-primary-soft: 83 49 145;
+  --c-grid: 223 212 241;
+}
+
+/* 티타늄 슬레이트 · 차콜과 금속 느낌의 회색 */
+html[data-palette="titanium-slate"] {
+  --c-background: 20 23 27;
+  --c-sidebar: 24 29 34;
+  --c-panel: 29 34 40;
+  --c-panel-elevated: 39 46 53;
+  --c-border-subtle: 53 62 70;
+  --c-border-strong: 78 91 103;
+  --c-primary: 186 202 217;
+  --c-on-primary: 22 30 38;
+  --c-primary-soft: 48 58 69;
+  --c-on-primary-soft: 224 235 245;
+  --c-grid: 47 55 64;
+}
+
+html[data-palette="titanium-slate"][data-theme="light"] {
+  --c-background: 239 242 245;
+  --c-sidebar: 250 251 252;
+  --c-panel: 252 253 254;
+  --c-panel-elevated: 229 234 239;
+  --c-border-subtle: 208 216 223;
+  --c-border-strong: 181 193 204;
+  --c-primary: 62 82 102;
+  --c-on-primary: 255 255 255;
+  --c-primary-soft: 225 232 239;
+  --c-on-primary-soft: 51 69 88;
+  --c-grid: 216 224 231;
+}
+
+/* 배치도와 상세 그래프에서 공통 팔레트 사용 */
+html[data-palette]:not([data-palette="default"]) .equipment-heatmap {
+  --well: rgb(var(--c-background));
+  --text: rgb(var(--c-on-surface));
+  --muted: rgb(var(--c-on-surface-variant));
+  --blue: rgb(var(--c-primary));
+  --focus: rgb(var(--c-primary));
+  --floor-border: rgb(var(--c-border-subtle));
+  --tool-border: rgb(var(--c-border-strong));
+  --tool-name-text: rgb(var(--c-on-surface));
+  --module-border-base: rgb(var(--c-border-strong));
+  --module-bg: rgb(var(--c-panel-elevated));
+  --module-mix-base: rgb(var(--c-background));
+  --key-text: rgb(var(--c-on-surface-variant));
+  --badge-border-base: rgb(var(--c-border-subtle));
+  --chart-grid: rgb(var(--c-grid));
+  --trace: rgb(var(--c-primary));
+  --dialog-border: rgb(var(--c-border-strong));
+  --dialog-bg: rgb(var(--c-panel));
+  --btn-bg: rgb(var(--c-panel-elevated));
+  --btn-hover: rgb(var(--c-primary-soft));
+}
+
+[data-dashboard-palette="default"] {
+  --swatch-background: #161c26;
+  --swatch-accent: #22c5c7;
+}
+
+[data-dashboard-palette="chamber-blue"] {
+  --swatch-background: #152031;
+  --swatch-accent: #72b5fa;
+}
+
+[data-dashboard-palette="plasma-violet"] {
+  --swatch-background: #221d31;
+  --swatch-accent: #be9cff;
+}
+
+[data-dashboard-palette="titanium-slate"] {
+  --swatch-background: #1d2228;
+  --swatch-accent: #bacad9;
+}

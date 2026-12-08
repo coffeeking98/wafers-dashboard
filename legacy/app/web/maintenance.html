@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko" data-dashboard-language="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WAFERS — 설비·정비</title>
+  <script src="./assets/lab-preferences.js"></script>
+  <link rel="stylesheet" href="./assets/theme.css">
+  <link rel="stylesheet" href="./assets/theme-palettes.css">
+  <link rel="stylesheet" href="./assets/dashboard.css">
+  <link rel="stylesheet" href="./assets/material-symbols.css">
+  <link rel="stylesheet" href="./assets/maintenance.css">
+  <link rel="stylesheet" href="./assets/workspace.css">
+  <link rel="stylesheet" href="./assets/ops-mlops.css">
+  <style>
+    /* 한 페이지 구성: 좌측 메뉴 숨김 (로그아웃은 상단 헤더) */
+    .lab-sidebar, .maintenance-sidebar { display: none !important; }
+    .maintenance-shell { grid-template-columns: minmax(0, 1fr); }
+    .header-logout { display: inline-flex; }
+    .header-logout button { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+  </style>
+</head>
+<body class="maintenance" data-workspace-layout="maintenance">
+  <a class="skip-link" href="#maintenance-main" data-copy="skip">본문으로 이동</a>
+  <div class="maintenance-shell">
+    <aside class="maintenance-sidebar">
+      <a class="brand" href="/overview">
+        <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
+        <span><strong>WAFERS</strong><small data-copy="brand">설비·정비팀</small></span>
+      </a>
+      <nav class="work-navigation" aria-label="정비 화면" data-copy-aria="navigation" data-workspace-nav>
+        <a href="/overview" data-workspace-link="overview"><span class="material-symbols-outlined" aria-hidden="true">analytics</span><span data-workspace-label="overview">현황</span></a>
+        <a href="/equipment" data-workspace-link="equipment"><span class="material-symbols-outlined" aria-hidden="true">precision_manufacturing</span><span data-workspace-label="equipment">설비</span></a>
+        <a href="/maintenance-work" data-workspace-link="work"><span class="material-symbols-outlined" aria-hidden="true">monitoring</span><span data-workspace-label="work">정비 업무</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <div><strong data-copy="demoMaintainer">정비 담당자</strong><span>FAB-04</span></div>
+        <form method="post" action="/logout">
+          <button class="control" type="submit" data-copy="logout">로그아웃</button>
+        </form>
+      </div>
+    </aside>
+    <div class="maintenance-body">
+      <header class="workspace-header">
+        <div class="workspace-title">
+          <h1 data-workspace-title>오늘의 업무</h1>
+          <span class="demo-label" data-copy="demo">테스트 데이터</span>
+        </div>
+        <div class="workspace-controls">
+
+          <!-- <span class="time-window"><span class="material-symbols-outlined" aria-hidden="true">date_range</span>
+            <span data-copy="timeWindow">최근 24시간</span>
+          </span> -->
+          
+          <!-- <button type="button" id="maintenance-language" class="control" lang="en">English</button> -->
+          <details class="dashboard-settings" data-dashboard-settings>
+            <summary class="dashboard-settings-trigger">설정</summary>
+            <div class="dashboard-settings-panel" role="group" aria-label="대시보드 설정">
+              <p class="dashboard-settings-label">화면 테마</p>
+              <button type="button" data-dashboard-theme="light" aria-pressed="false">
+                <span class="material-symbols-outlined" aria-hidden="true">light_mode</span> 밝은 화면
+              </button>
+              <button type="button" data-dashboard-theme="dark" aria-pressed="false">
+                <span class="material-symbols-outlined" aria-hidden="true">dark_mode</span> 어두운 화면
+              </button>
+              <details class="dashboard-palette">
+                <summary>색상 팔레트</summary>
+                <div class="dashboard-palette-options" role="group" aria-label="색상 팔레트">
+                  <button type="button" data-dashboard-palette="default" aria-pressed="false">기본 청록</button>
+                  <button type="button" data-dashboard-palette="chamber-blue" aria-pressed="false">챔버 블루</button>
+                  <button type="button" data-dashboard-palette="plasma-violet" aria-pressed="false">플라즈마 바이올렛</button>
+                  <button type="button" data-dashboard-palette="titanium-slate" aria-pressed="false">티타늄 슬레이트</button>
+                </div>
+              </details>
+            </div>
+          </details>
+          <form method="post" action="/logout" class="header-logout">
+            <button class="control" type="submit" title="로그아웃" aria-label="로그아웃">
+              <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+            </button>
+          </form>
+        </div>
+      </header>
+      <main class="maintenance-main" id="maintenance-main">
+        <div id="workspace-content" data-workspace-panel="workflow"></div>
+        <p data-workspace-panel="equipment" class="feedback" id="data-feedback" role="status" data-copy="loading">정비 데이터를 불러오는 중입니다.</p>
+
+        <div class="work-grid" id="maintenance-workspace" data-workspace-panel="equipment" hidden>
+          <section class="work-panel workspace-panel" aria-label="점검 목록과 장비 배치도" data-copy-aria="workspace">
+            <div class="panel-heading">
+              <div class="view-tabs" role="tablist" aria-label="설비 보기" data-copy-aria="views">
+                <button type="button" role="tab" id="queue-tab" aria-controls="queue-panel" aria-selected="true" data-view="queue" data-copy="queue">설비 목록</button>
+                <button type="button" role="tab" id="layout-tab" aria-controls="layout-panel" aria-selected="false" tabindex="-1" data-view="layout" data-copy="layout">장비 배치도</button>
+              </div>
+              <strong class="bay-code">FAB-04</strong>
+            </div>
+            <div class="queue-panel" id="queue-panel" role="tabpanel" aria-labelledby="queue-tab">
+              <div class="queue-toolbar">
+                <input id="queue-search" type="search" aria-label="설비 또는 모듈 ID 검색" data-copy-aria="search" autocomplete="off" placeholder="설비 또는 모듈 ID 검색">
+                <div class="queue-filters" role="group" aria-label="점검 상태 필터" data-copy-aria="filters">
+                  <button type="button" class="control" data-filter="all" aria-pressed="true" data-copy="all">전체</button>
+                  <button type="button" class="control" data-filter="priority" aria-pressed="false" data-copy="priority">우선 점검</button>
+                  <button type="button" class="control" data-filter="watch" aria-pressed="false" data-copy="watch">관찰 강화</button>
+                  <button type="button" class="control" data-filter="normal" aria-pressed="false" data-copy="normal">정상</button>
+                  <button type="button" class="control" data-filter="hold" aria-pressed="false" data-copy="hold">판단 보류</button>
+                </div>
+              </div>
+              <p id="queue-count" class="secondary" role="status"></p>
+              <ul id="maintenance-queue" class="queue-list"></ul>
+            </div>
+            <div class="layout-panel" id="layout-panel" role="tabpanel" aria-labelledby="layout-tab" hidden>
+              <p id="map-summary" class="secondary"></p>
+              <div class="map-scroll" tabindex="0" role="region" aria-label="설비 배치도 스크롤 영역" data-copy-aria="mapScroll">
+                <div class="bay-map" id="maintenance-map"></div>
+              </div>
+              <ul class="map-key" aria-label="장비 상태 범례" data-copy-aria="legend">
+                <li data-tone="priority"><span class="status-dot" aria-hidden="true"></span><span data-copy="priority">우선 점검</span></li>
+                <li data-tone="watch"><span class="status-dot" aria-hidden="true"></span><span data-copy="watch">관찰 강화</span></li>
+                <li data-tone="normal"><span class="status-dot" aria-hidden="true"></span><span data-copy="normal">정상</span></li>
+                <li data-tone="hold"><span class="status-dot" aria-hidden="true"></span><span data-copy="hold">판단 보류</span></li>
+              </ul>
+            </div>
+          </section>
+
+          <article class="work-panel details-panel" id="module-details" aria-labelledby="module-heading">
+            <header class="detail-header" aria-live="polite" aria-atomic="true">
+              <div class="detail-title">
+                <h2 id="module-heading" tabindex="-1">04M02</h2>
+                <span id="severity-badge" class="status-badge" data-tone="priority">우선 점검</span>
+              </div>
+              <p id="module-issue" class="secondary"></p>
+            </header>
+            <section class="reading-panel" aria-label="냉각 압력" data-copy-aria="pressure">
+              <p class="secondary" data-copy="pressure">냉각 압력 편차</p>
+              <p class="module-reading" id="pressure-reading" data-tone="priority">
+                <strong id="pressure-value">–</strong><span id="pressure-unit" hidden>σ</span>
+              </p>
+            </section>
+            <div class="detail-graph" id="maintenance-graph" hidden>
+              <h3 data-copy="trend">최근 24시간 압력 추이</h3>
+              <svg viewBox="0 0 470 199" role="img" id="pressure-chart"></svg>
+              <ul class="chart-key">
+                <li><i class="key-range" aria-hidden="true"></i><span data-copy="normalRange">P1 임계 미만</span><span id="normal-value"></span></li>
+                <li><i class="key-watch" aria-hidden="true"></i><span data-copy="watchLimit">관찰 임계값</span><span id="watch-value"></span></li>
+                <li><i class="key-priority" aria-hidden="true"></i><span data-copy="priorityLimit">점검 임계값</span><span id="priority-value"></span></li>
+              </ul>
+            </div>
+            <p class="detail-note" id="module-note"></p>
+            <section class="component-card" id="inspection-component" aria-labelledby="component-heading" hidden>
+              <div>
+                <h3 id="component-heading" class="secondary" data-copy="component">점검 대상</h3>
+                <strong id="component-value"></strong>
+              </div>
+              <button type="button" class="control control-primary" id="open-cutaway" data-copy="openCutaway">절면도 열기</button>
+            </section>
+            <a class="equipment-work-link control" data-equipment-work hidden href="/maintenance-work">정비 업무 보기</a>
+          </article>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <dialog class="maintenance-dialog" id="maintenance-cutaway" aria-labelledby="cutaway-heading">
+    <header>
+      <div><h2 id="cutaway-heading" data-copy="cutaway">이온 밀 챔버 절면도</h2><p id="cutaway-description" class="secondary"></p></div>
+      <form method="dialog"><button type="submit" class="control" autofocus data-copy="close">닫기</button></form>
+    </header>
+    <div id="cutaway-frame"></div>
+  </dialog>
+  <script defer src="./assets/lab-fleet.js"></script>
+  <script defer src="./assets/replay.js"></script>
+  <script defer src="./assets/maintenance-log.js"></script>
+  <script defer src="./assets/maintenance.js"></script>
+  <script defer src="./assets/workspace.js"></script>
+  <script defer src="./assets/ops-mlops.js"></script>
+</body>
+</html>

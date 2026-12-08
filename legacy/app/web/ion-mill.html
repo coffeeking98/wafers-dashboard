@@ -1,0 +1,1269 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>이온 밀 챔버 절면도</title>
+  <script>
+    const embedQuery = new URLSearchParams(location.search);
+    if (embedQuery.has("embed")) {
+      document.documentElement.dataset.embedded = "true";
+      if (embedQuery.get("view") === "alarm") document.documentElement.dataset.alarmView = "true";
+    }
+    // 대시보드 톤 테마가 기본, 예전 남색 화면은 ?theme=classic
+    if (embedQuery.get("theme") !== "classic") document.documentElement.dataset.theme = "board";
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+      color: #e8edf5;
+      background: #07101f;
+      --muted: #a9bdd8;
+      --border: #2a4061;
+      --panel: #0d1a2e;
+      --focus: #7bb4ff;
+      --marker: #8cbeff;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    .viewer { max-width: 1160px; margin-inline: auto; padding: clamp(14px, 3vw, 42px); }
+    .heading { margin-bottom: 20px; }
+    .heading h1, .heading p { margin: 0; }
+    .heading h1 { font-size: clamp(1.45rem, 3.6vw, 2.15rem); letter-spacing: -.05em; }
+    .heading p { margin-top: 6px; color: var(--muted); font-size: .9rem; }
+    .drawing { margin: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+    .stage {
+      position: relative;
+      display: flow-root;
+      isolation: isolate;
+      background: radial-gradient(ellipse at 51% 94%, #17403d65, transparent 50%),
+        radial-gradient(ellipse at 50% 40%, #17243b, #0b1424 72%);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: clamp(358px, 57vw, 550px);
+    }
+    .diagram-key {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 16px;
+      margin: 0;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      color: #b8c9df;
+      font-size: .75rem;
+      list-style: none;
+    }
+    .diagram-key li { display: inline-flex; align-items: center; gap: 6px; }
+    .diagram-key li::before { width: 11px; height: 3px; border-radius: 1px; background: var(--zone-color); content: ""; }
+    .key-shell { --zone-color: #a1b4c7; }
+    .key-process { --zone-color: #cebbff; }
+    .key-cooling { --zone-color: #69d7c5; }
+    .key-pbn { --zone-color: #ffbf80; }
+    .key-argon { --zone-color: #a99cf0; }
+    .key-seal { --zone-color: #f5c84c; }
+    .key-flow { --zone-color: #7ff5e0; }
+    /* 센서 이름 줄 */
+    .callout-sensor { margin-top: 5px !important; color: #9fe6d8 !important; font: 600 .7rem Consolas, ui-monospace, monospace; overflow-wrap: anywhere; }
+    /* 고장 번호 배지 ①②③ */
+    .fault-badge {
+      position: absolute;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      width: 17px;
+      height: 17px;
+      margin: -8.5px 0 0 -8.5px;
+      border: 1px solid #ffd1a1;
+      border-radius: 50%;
+      color: #2a1606;
+      background: #e9a463;
+      font: 700 10px/1 system-ui, sans-serif;
+      pointer-events: none;
+    }
+    .fault-badge[data-active="true"] { background: #ffad57; box-shadow: 0 0 0 3px #24170d, 0 0 0 5px #ffad57; }
+    [data-locked-fault="true"] .fault-badge:not([data-active="true"]) { display: none; }
+    /* 누설 시 챔버 압력 게이지 보조 표시 */
+    .marker-secondary { z-index: 2; }
+    .stage[data-alert="true"] .marker-secondary { border-style: dashed; background: transparent; width: 30px; height: 30px; margin: -15px 0 0 -15px; }
+    .secondary-note {
+      position: absolute;
+      z-index: 3;
+      transform: translateX(-50%);
+      padding: 1px 6px;
+      border: 1px solid #ffad57;
+      border-radius: 4px;
+      color: #ffd9b0;
+      background: #201a16;
+      font-size: .68rem;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: #111d33;
+    }
+    .controls p { margin: 0; color: var(--muted); font-size: .77rem; line-height: 1.45; }
+    .fault-control { display: flex; align-items: center; gap: 8px; font-size: .78rem; font-weight: 700; }
+    .fault-control select {
+      min-height: 33px;
+      padding: 4px 8px;
+      border: 1px solid #40546a;
+      border-radius: 5px;
+      color: #e8edf5;
+      background: #0a172a;
+      cursor: pointer;
+      font: inherit;
+    }
+    .fault-control select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .target {
+      position: absolute;
+      inset: auto;
+      transform: translate(-50%,-50%);
+      appearance: none;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      cursor: pointer;
+    }
+    .target:focus-visible { outline: 1px dashed var(--focus); outline-offset: 2px; }
+    .target[data-active="true"] { border-color: color-mix(in srgb, var(--marker) 55%, transparent); }
+    .stage[data-alert="true"] { --marker: #ffad57; }
+    .stage[data-alert="true"] .target[data-active="true"] {
+      border: 2px solid var(--marker);
+      box-shadow: 0 0 0 1px #24170d, inset 0 0 12px #ffad5733;
+    }
+    .marker, .leader, .callout { position: absolute; pointer-events: none; }
+    .marker {
+      z-index: 2;
+      width: 7px;
+      height: 7px;
+      margin: -3.5px 0 0 -3.5px;
+      border: 1px solid #eef6ff;
+      border-radius: 50%;
+      background: var(--marker);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--marker) 23%, transparent);
+    }
+    .leader { z-index: 1; height: 1px; background: var(--marker); transform-origin: 0 50%; }
+    .stage[data-alert="true"] .marker {
+      width: 13px;
+      height: 13px;
+      margin: -6.5px 0 0 -6.5px;
+      border: 2px solid #fff1db;
+      box-shadow: 0 0 0 2px #24170d, 0 0 0 4px var(--marker), 0 0 0 8px #ffad5733;
+    }
+    .stage[data-alert="true"] .leader {
+      height: 2px;
+      margin-top: -1px;
+      box-shadow: 0 0 0 1px #24170d;
+    }
+    .callout {
+      z-index: 3;
+      width: min(192px, calc(100% - 20px));
+      padding: 9px 11px;
+      border: 1px solid var(--marker);
+      border-radius: 7px;
+      color: #ecf4ff;
+      background: #0e1d33;
+      box-shadow: 0 6px 18px #050b16a8;
+      font-size: .77rem;
+      line-height: 1.4;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .callout[data-placement="below"] {
+      position: relative;
+      width: min(320px, calc(100% - 24px));
+      margin-block: 4px 12px;
+    }
+    .stage[data-alert="true"] .callout { border-width: 2px; background: #201a16; }
+    .callout-label { display: none; }
+    .stage[data-alert="true"] .callout-label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--marker);
+      font-size: .7rem;
+      font-weight: 700;
+    }
+    .callout strong { display: block; margin-bottom: 3px; font-size: .86rem; }
+    .callout p { margin: 0; color: #bfd0e4; }
+    html[data-embedded="true"], html[data-embedded="true"] body { background: transparent; }
+    [data-embedded="true"] .viewer { max-width: none; padding: 0; }
+    [data-embedded="true"] .heading { display: none; }
+    [data-locked-fault="true"] .controls, [data-alarm-view="true"] .controls { display: none; }
+    [data-locked-fault="true"] .target { cursor: default; }
+    /* ===== 대시보드 톤 테마: 녹회색 바탕, 얇은 선, 작은 모서리, 고정폭 숫자 글꼴 ===== */
+    [data-theme="board"] {
+      color: #f4f1e7;
+      background: #141714;
+      --muted: #aab2a5;
+      --border: #343e34;
+      --panel: #191d19;
+      --focus: #9fc8fc;
+      --marker: #9fc8fc;
+      --mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+    }
+    [data-theme="board"] .drawing { border-radius: 4px; }
+    [data-theme="board"] .stage { background: #161a17; }
+    [data-theme="board"] .controls { background: #191d19; }
+    [data-theme="board"] .fault-control select { border-color: #343e34; border-radius: 3px; color: #f4f1e7; background: #141714; }
+    [data-theme="board"] .diagram-key { color: #aab2a5; }
+    [data-theme="board"] .key-shell { --zone-color: #aab2a5; }
+    [data-theme="board"] .key-process { --zone-color: #d7f68a; }
+    [data-theme="board"] .key-cooling, [data-theme="board"] .key-flow { --zone-color: #9fc8fc; }
+    [data-theme="board"] .key-pbn { --zone-color: #ffdb92; }
+    [data-theme="board"] .key-argon { --zone-color: #c8c8dc; }
+    [data-theme="board"] .key-seal { --zone-color: #e57585; }
+    [data-theme="board"] .callout { border-color: #343e34; border-radius: 3px; color: #f4f1e7; background: #191d19; box-shadow: 0 8px 22px rgb(0 0 0 / .45); }
+    [data-theme="board"] .callout p { color: #aab2a5; }
+    [data-theme="board"] .callout-sensor { color: #9fc8fc !important; font-family: var(--mono); }
+    [data-theme="board"] .stage[data-alert="true"] { --marker: #ffdb92; }
+    [data-theme="board"] .stage[data-alert="true"] .callout { border-color: #c48a40; background: #2a2116; }
+    [data-theme="board"] .stage[data-alert="true"] .target[data-active="true"] { box-shadow: 0 0 0 1px #141714, inset 0 0 12px #ffdb9233; }
+    [data-theme="board"] .stage[data-alert="true"] .marker { border-color: #503513; box-shadow: 0 0 0 2px #141714, 0 0 0 4px var(--marker), 0 0 0 8px #ffdb9233; }
+    [data-theme="board"] .stage[data-alert="true"] .leader { box-shadow: 0 0 0 1px #141714; }
+    [data-theme="board"] .fault-badge { border: 1px solid #c48a40; border-radius: 2px; color: #ffdb92; background: #503513; font-family: var(--mono); }
+    [data-theme="board"] .fault-badge[data-active="true"] { color: #141714; background: #ffdb92; box-shadow: 0 0 0 2px #141714, 0 0 0 3px #c48a40; }
+    [data-theme="board"] .secondary-note { border-color: #c48a40; border-radius: 2px; color: #ffdb92; background: #503513; }
+    /* ===== v2: 조작 막대, 부품 목록 ===== */
+    .viewer { max-width: 1320px; }
+    .control-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+    .seg, .layers { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; border: 0; font-size: .78rem; }
+    .seg legend, .layers legend { float: left; margin-right: 6px; padding: 0; font-weight: 700; }
+    .seg label { position: relative; }
+    .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+    .seg span { display: block; padding: 4px 9px; border: 1px solid var(--border); border-radius: 3px; color: var(--muted); font-family: var(--mono, Consolas, monospace); font-size: .74rem; }
+    .seg input:checked + span { border-color: #8aa35a; color: #141714; background: #d7f68a; font-weight: 700; }
+    .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+    .layers label { display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; cursor: pointer; color: var(--muted); }
+    .layers input { accent-color: #d7f68a; margin: 0; }
+    .workspace { display: grid; gap: 16px; }
+    @media (min-width: 1000px) { .workspace { grid-template-columns: minmax(0, 1fr) 250px; align-items: start; } }
+    .part-index { padding: 10px 0 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--panel); font-size: .8rem; }
+    .part-index h2 { margin: 0 12px 4px; font-size: .86rem; }
+    .part-index h3 { margin: 10px 12px 3px; color: var(--muted); font-size: .7rem; letter-spacing: .04em; }
+    .part-index ul { margin: 0; padding: 0; list-style: none; }
+    .part-index button {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 1px 6px;
+      width: 100%;
+      padding: 5px 12px;
+      border: 0;
+      border-left: 2px solid transparent;
+      color: inherit;
+      background: none;
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+    }
+    .part-index button:hover, .part-index button[aria-pressed="true"] { border-left-color: #d7f68a; background: #222822; }
+    .part-index button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+    .part-index code { grid-column: 1 / -1; color: #9fc8fc; font: 600 .66rem var(--mono, Consolas, monospace); overflow-wrap: anywhere; }
+    .part-index .index-badge { padding: 0 4px; border: 1px solid #c48a40; border-radius: 2px; color: #ffdb92; background: #503513; font: 700 .66rem var(--mono, Consolas, monospace); }
+    [data-embedded="true"] .part-index { display: none; }
+    [data-embedded="true"] .workspace { display: block; }
+    @media (min-width: 631px) {
+      [data-embedded="true"] canvas { height: 340px; }
+    }
+    @media (max-width: 630px) {
+      canvas { height: clamp(342px, 108vw, 454px); }
+      .callout { width: min(159px, calc(100% - 20px)); }
+    }
+    @media (max-width: 345px) {
+      .controls { padding-inline: 8px; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="viewer" id="viewer">
+    <header class="heading">
+      <h1>이온 밀 챔버 절면도</h1>
+      <p>이온 밀과 헬륨 냉각 회로 개념도</p>
+    </header>
+    <div class="workspace">
+    <section class="drawing" aria-label="이온 밀 챔버 뷰어">
+      <div class="controls">
+        <p id="chamber-instructions">부품을 가리키거나 선택해 설명을 확인하세요.</p>
+        <div class="control-row">
+          <fieldset class="seg" id="shutter-state">
+            <legend>셔터</legend>
+            <label><input type="radio" name="shutter" value="1" checked><span>열림 1</span></label>
+            <label><input type="radio" name="shutter" value="0"><span>닫힘 0</span></label>
+          </fieldset>
+          <fieldset class="layers" id="layers">
+            <legend>표시</legend>
+            <label><input type="checkbox" value="flow" checked>냉각 흐름</label>
+            <label><input type="checkbox" value="motion" checked>동작</label>
+            <label><input type="checkbox" value="sensor" checked>센서 이름</label>
+          </fieldset>
+          <label class="fault-control">고장 예시
+            <select id="fault">
+              <option value="">정상</option>
+              <option value="low-pressure">① 압력 저하</option>
+              <option value="high-pressure">② 압력 과다</option>
+              <option value="helium-leak">③ 헬륨 누설</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="stage" id="stage" aria-describedby="chamber-instructions">
+        <canvas id="chamber" width="800" height="540" role="img"
+          aria-label="앞이 열린 이온 밀 챔버와 외부 헬륨 냉각 회로">
+          이온 소스와 그리드 아래로 빔이 웨이퍼를 향합니다. 챔버 아래로 냉각 펌프, 압력 센서, 유량 조절기와 헬륨 가스통이 이어집니다.
+        </canvas>
+        <div id="chamber-parts" role="group" aria-label="절면도 구성 요소"></div>
+        <div class="leader" id="leader" aria-hidden="true" hidden></div>
+        <div class="marker" id="marker" aria-hidden="true" hidden></div>
+        <div class="callout" id="callout" role="status" aria-atomic="true" hidden>
+          <span class="callout-label" id="callout-label">점검 위치</span>
+          <strong id="callout-title"></strong>
+          <p id="callout-description"></p>
+          <p class="callout-sensor" id="callout-sensor" hidden></p>
+        </div>
+        <div class="marker marker-secondary" id="marker-secondary" aria-hidden="true" hidden></div>
+        <span class="secondary-note" id="secondary-note" hidden>챔버 압력 ↑</span>
+        <noscript><p>절면도를 보려면 브라우저에서 자바스크립트를 켜세요.</p></noscript>
+      </div>
+      <ul class="diagram-key" id="diagram-key" aria-label="절면도 색상 범례">
+        <li class="key-shell">챔버 외벽</li>
+        <li class="key-process">이온 빔·웨이퍼</li>
+        <li class="key-cooling">헬륨 냉각 회로</li>
+        <li class="key-pbn">PBN 중화기·전자</li>
+        <li class="key-argon">아르곤 공급</li>
+        <li class="key-seal">밀봉 링</li>
+        <li class="key-flow">냉각 흐름: 실선 들어감·점선 나감</li>
+      </ul>
+    </section>
+    <aside class="part-index" id="part-index" aria-label="부품과 센서 목록">
+      <h2>부품 · 센서</h2>
+    </aside>
+    </div>
+  </main>
+
+  <script>
+    const canvas = document.querySelector("#chamber");
+    const context = canvas.getContext("2d");
+    const yaw = .17;
+    const pitch = .34;
+    const angles = { cy: Math.cos(yaw), sy: Math.sin(yaw), cp: Math.cos(pitch), sp: Math.sin(pitch) };
+    const scene = [];
+    const TAU = Math.PI * 2;
+    const up = [0, 1, 0];
+
+    const metal = { side: [62, 91, 115], cap: [117, 151, 179] };
+    const chamberWall = { side: [96, 113, 136], cap: [130, 148, 169], opacity: .44 };
+    const chamberInterior = [72, 86, 112];
+    const lining = { side: [44, 62, 83], cap: [78, 106, 132] };
+    const steel = { side: [93, 116, 143], cap: [157, 182, 207] };
+    const source = { side: [53, 91, 153], cap: [112, 152, 216] };
+    const green = { side: [42, 111, 104], cap: [86, 177, 165] };
+    const purple = { side: [103, 83, 183], cap: [176, 151, 245] };
+    const coolingPipe = { side: [53, 156, 144], cap: [128, 237, 217] };
+    const coolingEquipment = { side: [42, 104, 98], cap: [92, 158, 148] };
+    const coolingControls = { side: [32, 72, 72], cap: [69, 128, 126] };
+    const instrument = { side: [31, 55, 89], cap: [69, 107, 157] };
+    // 보강 부품 재질
+    const pbnMaterial = { side: [150, 96, 52], cap: [222, 156, 96] };     // PBN 중화기(주황)
+    const argonMaterial = { side: [92, 84, 160], cap: [150, 140, 226] }; // 아르곤 공급 라인(보라)
+    const gridMaterials = [
+      { side: [64, 116, 178], cap: [132, 186, 240] }, // 빔 그리드(파랑)
+      { side: [118, 86, 168], cap: [190, 158, 240] }, // 억제 그리드(보라)
+      { side: [88, 98, 110], cap: [160, 170, 182] },  // 접지 그리드(회색)
+    ];
+    // 장면 위에 덧그릴 화살표·축·글자 (3D 좌표로 저장했다가 그릴 때 화면 좌표로 바꾼다)
+    const overlays = [];
+    // 셔터 상태: 1 = 열림(식각 중), 0 = 닫힘(빔 차단). 주소의 shutter=0 으로 닫힌 상태를 열 수 있다
+    let shutterOpen = new URLSearchParams(location.search).get("shutter") !== "0";
+    const shutterClosedCenter = [0, -40, 4];        // 닫힌 날개 중심 (웨이퍼 위 약 22 거리)
+    const shutterOpenCenter = [81, -41, 71];        // 열린 날개 중심 (기둥 앞쪽)
+    // 덧그림 묶음별 표시 여부 (조작 막대의 체크박스와 연결)
+    const layers = { flow: true, motion: true, sensor: true };
+    const light = unit([-0.46, 0.73, 0.66]);
+
+    function add(a, b) { return a.map((part, i) => part + b[i]); }
+    function subtract(a, b) { return a.map((part, i) => part - b[i]); }
+    function multiply(vector, number) { return vector.map((part) => part * number); }
+    function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function cross(a, b) {
+      return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    }
+    function unit(vector) { return multiply(vector, 1 / Math.hypot(...vector)); }
+
+    function face(points, normal, color, edge, opacity = 1) {
+      scene.push({ points, normal, color, edge, opacity });
+    }
+
+    function line(points, color, width = 1) {
+      scene.push({ points, color, width });
+    }
+
+    function roundBasis(axis) {
+      const reference = Math.abs(axis[2]) > .9 ? [1, 0, 0] : [0, 0, 1];
+      const right = unit(cross(reference, axis));
+      return [right, cross(axis, right)];
+    }
+
+    function circle(center, axis, radius, segments) {
+      const [right, forward] = roundBasis(axis);
+      return Array.from({ length: segments }, (_, i) => {
+        const angle = i / segments * TAU;
+        const radial = add(multiply(right, Math.cos(angle)), multiply(forward, Math.sin(angle)));
+        return { position: add(center, multiply(radial, radius)), radial };
+      });
+    }
+
+    function cylinder(start, end, radius, material, segments = 32, endRadius = radius) {
+      const direction = subtract(end, start);
+      const axis = unit(direction);
+      const first = circle(start, axis, radius, segments);
+      const second = circle(end, axis, endRadius, segments);
+      const slope = (radius - endRadius) / Math.hypot(...direction);
+      for (let i = 0; i < segments; i++) {
+        const next = (i + 1) % segments;
+        const radial = unit(add(first[i].radial, first[next].radial));
+        face([first[i].position, first[next].position, second[next].position, second[i].position],
+          unit(add(radial, multiply(axis, slope))), material.side);
+      }
+      face(first.map(({ position }) => position), multiply(axis, -1), material.side);
+      face(second.map(({ position }) => position), axis, material.cap);
+    }
+
+    function ring(y0, y1, inner, outer, start, end, material, inside = material.side) {
+      const segments = Math.ceil(72 * (end - start) / TAU);
+      const opacity = material.opacity;
+      const at = (angle, radius, y) => [Math.sin(angle) * radius, y, Math.cos(angle) * radius];
+      for (let i = 0; i < segments; i++) {
+        const a = start + i / segments * (end - start);
+        const b = start + (i + 1) / segments * (end - start);
+        const radial = at((a + b) / 2, 1, 0);
+        const outerBottom = [at(a, outer, y0), at(b, outer, y0)];
+        const outerTop = [at(a, outer, y1), at(b, outer, y1)];
+        const innerBottom = [at(a, inner, y0), at(b, inner, y0)];
+        const innerTop = [at(a, inner, y1), at(b, inner, y1)];
+        face([...outerBottom, ...outerTop.toReversed()], radial, material.side, undefined, opacity);
+        face([...innerBottom, ...innerTop.toReversed()], multiply(radial, -1), inside, undefined, opacity);
+        face([...outerTop, ...innerTop.toReversed()], up, material.cap, undefined, opacity);
+        face([...outerBottom, ...innerBottom.toReversed()], [0, -1, 0], material.side, undefined, opacity);
+      }
+      if (end - start < TAU) {
+        for (const [angle, sign] of [[start, -1], [end, 1]]) {
+          const normal = [Math.cos(angle) * sign, 0, -Math.sin(angle) * sign];
+          face([at(angle, inner, y0), at(angle, outer, y0), at(angle, outer, y1), at(angle, inner, y1)],
+            normal, material.cap, "rgba(191, 216, 239, .48)", opacity);
+        }
+      }
+    }
+
+    function addHousing() {
+      const opening = 1.16;
+      const sectorEnd = TAU - opening;
+      const bands = [-147, -102, -53, 0, 53, 98, 144];
+      for (let i = 0; i < bands.length - 1; i++) {
+        ring(bands[i], bands[i + 1], 132, 141, opening, sectorEnd, chamberWall, chamberInterior);
+      }
+      for (const angle of [opening, sectorEnd]) {
+        const x = Math.sin(angle) * 141;
+        const z = Math.cos(angle) * 141;
+        line([[x, -144, z], [x, 144, z]], "rgba(180, 198, 216, .77)", 1.25);
+      }
+      ring(143, 155, 128, 148, opening, sectorEnd, metal);
+      ring(-166, -146, 122, 151, 0, TAU, metal);
+      ring(-173, -166, 133, 145, 0, TAU, lining);
+      cylinder([0, -163, 0], [0, -154, 0], 121, lining, 56);
+
+      for (let i = 0; i < 12; i++) {
+        const angle = i / 12 * TAU;
+        const x = Math.sin(angle) * 137;
+        const z = Math.cos(angle) * 137;
+        cylinder([x, -146, z], [x, -143, z], 3.4, steel, 8);
+      }
+    }
+
+    function addSource() {
+      cylinder([0, 119, -7], [0, 130, -7], 62, steel);
+      cylinder([0, 130, -7], [0, 160, -7], 55, source);
+      cylinder([0, 160, -7], [0, 169, -7], 47, source);
+      cylinder([0, 169, -7], [0, 178, -7], 29, lining);
+      cylinder([0, 178, -7], [0, 185, -7], 21, steel);
+      ring(136, 140, 54.9, 56.5, 0, TAU, source);
+
+      // 그리드 3장: 위에서부터 빔 → 억제 → 접지, 간격을 벌리고 색을 달리해 구분
+      for (const [index, y] of [113, 97, 81].entries()) {
+        ring(y - 3, y, 49, 61, 0, TAU, gridMaterials[index]);
+        for (let offset = -36; offset <= 36; offset += 12) {
+          const half = Math.sqrt(49 ** 2 - offset ** 2);
+          line([[offset, y + .3, -half], [offset, y + .3, half]], "rgba(172, 200, 225, .62)", .75);
+          line([[-half, y + .3, offset], [half, y + .3, offset]], "rgba(172, 200, 225, .62)", .75);
+        }
+      }
+
+      // 아르곤 공급: 왼쪽 질량유량계에서 이온 소스 옆면으로 (etchgaschannel1readback)
+      pipe([[-45, 165, -7], [-150, 165, -7]], 4.2, argonMaterial);
+      box([-162, 165, -7], [26, 24, 24], argonMaterial);
+      overlays.push({ type: "arrow", points: [[-140, 180, -7], [-62, 180, -7]], color: "#c9bfff" });
+      overlays.push({ type: "text", at: [-150, 192, -7], text: "Ar 공급", en: "Ar feed", color: "#d8d0ff", align: "center" });
+      overlays.push({ type: "tag", at: [-150, 141, -7], text: "ETCHGASCHANNEL1READBACK", color: "#c9bfff", align: "center" });
+
+      // 그리드 이름표: 오른쪽 끝에 빔·억제·접지 표기
+      for (const [y, text, en] of [[113, "빔", "Beam"], [97, "억제", "Supp."], [81, "접지", "Gnd"]]) {
+        overlays.push({ type: "text", at: [70, y - 1, 0], text, en, color: "#c6d8f0", small: true });
+      }
+    }
+
+    const waferNormal = unit([-.28, .95, .17]);
+    const waferCenter = [0, -65, 13];
+
+    function addWaferAndShutter() {
+      const alongWafer = (distance) => add(waferCenter, multiply(waferNormal, distance));
+      cylinder(alongWafer(-48), alongWafer(-26), 48, lining);
+      cylinder(alongWafer(-26), alongWafer(-7), 68, metal);
+      cylinder(alongWafer(-7), alongWafer(-3), 64, steel);
+      cylinder(alongWafer(-3), alongWafer(1), 57, purple);
+      const surface = alongWafer(1.4);
+      for (const radius of [50, 53]) {
+        const rim = circle(surface, waferNormal, radius, 40).map(({ position }) => position);
+        line([...rim, rim[0]], "rgba(223, 212, 255, .58)", 1);
+      }
+      const sealRim = circle(alongWafer(-1), waferNormal, 60, 48).map(({ position }) => position);
+      for (let i = 0; i < sealRim.length; i++) {
+        const next = (i + 1) % sealRim.length;
+        line([sealRim[i], sealRim[next]], "#f5c84c", 2.8); // 밀봉 링은 노란색으로 강조
+      }
+
+      // 셔터: 기둥은 고정, 팔과 날개가 기둥 축을 중심으로 돌아 열리고 닫힌다 (fixtureshutterposition)
+      cylinder([78, -99, 30], [78, -39, 30], 8.5, green);
+      cylinder([78, -47, 30], [78, -34, 30], 12, green);
+      const bladeAxis = unit([.18, .89, .42]);
+      if (shutterOpen) {
+        cylinder([78, -41, 30], [81, -41, 67], 5, green, 16);                                  // 팔
+        cylinder(shutterOpenCenter, add(shutterOpenCenter, multiply(bladeAxis, 5)), 31, green); // 날개
+        const rim = circle(add(shutterOpenCenter, multiply(bladeAxis, 5.4)), bladeAxis, 27, 32).map(({ position }) => position);
+        line([...rim, rim[0]], "rgba(192, 248, 206, .74)");
+      } else {
+        cylinder([78, -41, 30], shutterClosedCenter, 5, green, 16);                              // 웨이퍼 쪽으로 돈 팔
+        cylinder(shutterClosedCenter, add(shutterClosedCenter, multiply(waferNormal, 4)), 52, green, 48); // 웨이퍼를 덮은 날개
+        const rim = circle(add(shutterClosedCenter, multiply(waferNormal, 4.4)), waferNormal, 47, 48).map(({ position }) => position);
+        line([...rim, rim[0]], "rgba(192, 248, 206, .74)");
+      }
+
+      // 셔터 회전축: 기둥 중심선을 위아래로 연장한 점선
+      overlays.push({ layer: "motion", type: "line", points: [[78, -118, 30], [78, -8, 30]], color: "#9ff0b4", dash: [3, 3], width: 1.2 });
+      // 반대 상태 위치는 점선으로 (열려 있으면 닫힘 자리, 닫혀 있으면 열림 자리)
+      const ghost = shutterOpen
+        ? circle(add(shutterClosedCenter, multiply(waferNormal, 2)), waferNormal, 52, 48)
+        : circle(add(shutterOpenCenter, multiply(bladeAxis, 2.5)), bladeAxis, 31, 32);
+      overlays.push({ layer: "motion", type: "loop", points: ghost.map(({ position }) => position), color: "#9ff0b4", dash: [4, 4], width: 1.2 });
+      // 열림 ↔ 닫힘: 기둥 축을 중심으로 도는 양방향 호 화살표
+      const swing = [];
+      for (let i = 0; i <= 18; i++) {
+        const angle = .07 - i / 18 * 1.55;               // 열린 위치(앞쪽)에서 웨이퍼 쪽으로 회전
+        swing.push([78 + Math.sin(angle) * 44, -30, 30 + Math.cos(angle) * 44]);
+      }
+      overlays.push({ layer: "motion", type: "arrow", points: swing, color: "#9ff0b4", both: true });
+      // 현재 상태는 굵은 글자, 반대 상태는 짧은 글자
+      overlays.push({ layer: "motion", type: "text", at: [108, -18, 86], text: shutterOpen ? "열림(1) = 식각 중" : "열림(1)",
+        en: shutterOpen ? "Open (1) = etching" : "Open (1)", color: "#b9f6c8" });
+      overlays.push({ layer: "motion", type: "text", at: [-8, -30, 62], text: shutterOpen ? "닫힘(0)" : "닫힘(0) = 빔 차단",
+        en: shutterOpen ? "Closed (0)" : "Closed (0) = beam blocked", color: "#b9f6c8", align: "right" });
+      overlays.push({ type: "tag", at: [108, -4, 86], text: "FIXTURESHUTTERPOSITION", color: "#9ff0b4" });
+
+      // 받침대 틸트 축: 웨이퍼 면과 나란한 수평축 (fixturetiltangle)
+      const tiltAxis = unit(cross(up, waferNormal));
+      const holderCenter = alongWafer(-30);
+      overlays.push({ layer: "motion", type: "line", points: [add(holderCenter, multiply(tiltAxis, -100)), add(holderCenter, multiply(tiltAxis, 112))],
+        color: "#ffd68a", dash: [6, 3, 1, 3], width: 1.3 });
+      // 틸트 방향: 축에 수직인 면에서 받침대 왼쪽 끝을 위아래로 젖히는 양방향 호
+      const tiltSide = multiply(unit(cross(waferNormal, tiltAxis)), -1);
+      const tiltArc = [];
+      for (let i = 0; i <= 14; i++) {
+        const t = -.42 + i / 14 * .84;
+        tiltArc.push(add(holderCenter, add(multiply(tiltSide, Math.cos(t) * 92), multiply(waferNormal, Math.sin(t) * 92))));
+      }
+      overlays.push({ layer: "motion", type: "arrow", points: tiltArc, color: "#ffd68a", both: true });
+      overlays.push({ layer: "motion", type: "text", at: add(tiltArc[14], [-8, 4, 0]), text: "틸트", en: "Tilt", color: "#ffe2a8", align: "right" });
+      overlays.push({ type: "tag", at: add(tiltArc[14], [-8, 17, 0]), text: "FIXTURETILTANGLE", color: "#ffd68a", align: "right" });
+      // 회전 방향: 받침대 둘레를 도는 호 화살표 (rotationspeed)
+      const [spinA, spinB] = roundBasis(waferNormal);
+      const spinCenter = alongWafer(-18);
+      const spin = [];
+      for (let i = 0; i <= 30; i++) {
+        const angle = 1.9 + Math.PI + i / 30 * 2.6; // 받침대 앞쪽 둘레
+        spin.push(add(spinCenter, add(multiply(spinA, Math.cos(angle) * 80), multiply(spinB, Math.sin(angle) * 80))));
+      }
+      overlays.push({ layer: "motion", type: "arrow", points: spin, color: "#ffd68a" });
+      overlays.push({ layer: "motion", type: "text", at: add(spin[30], [14, -4, 0]), text: "회전", en: "Rotation", color: "#ffe2a8" });
+      overlays.push({ type: "tag", at: add(spin[30], [14, -17, 0]), text: "ROTATIONSPEED", color: "#ffd68a" });
+    }
+
+    // PBN(플라스마 브리지 중화기): 오른쪽 벽에서 빔을 가로질러 전자를 뿌려 양전하를 중화
+    function addNeutralizer() {
+      const y = 32;
+      const z = 6;
+      box([113, y, z], [22, 22, 26], pbnMaterial);              // 중화기 본체(오른쪽 벽 부착)
+      cylinder([102, y, z], [88, y, z], 6.5, pbnMaterial, 16);  // 전자 방출구
+      cylinder([124, y, z], [132, y, z], 4, steel, 12);         // 벽 관통 가스 배관
+      // 전자 흐름: 방출구에서 빔을 가로질러 왼쪽으로
+      overlays.push({ type: "arrow", points: [[84, y, z], [-52, y, z]], color: "#ffbf80", dash: [6, 4], width: 1.8 });
+      overlays.push({ type: "text", at: [-56, y, z], text: "e⁻", color: "#ffcf9a", align: "right" });
+      overlays.push({ type: "tag", at: [113, y - 22, z], text: "ETCHPBNGASREADBACK", color: "#ffbf80", align: "center" });
+    }
+
+    function box(center, dimensions, material) {
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      for (let axis = 0; axis < 3; axis++) {
+        for (const side of [-1, 1]) {
+          const normal = [0, 0, 0];
+          normal[axis] = side;
+          const points = corners.map(([u, v]) => {
+            const offsets = [...normal];
+            offsets[(axis + 1) % 3] = u;
+            offsets[(axis + 2) % 3] = v;
+            return center.map((value, index) => value + offsets[index] * dimensions[index] / 2);
+          });
+          face(points, normal, axis === 1 && side === 1 ? material.cap : material.side);
+        }
+      }
+    }
+
+    function pipe(path, radius = 5.5, material = coolingPipe) {
+      for (let index = 1; index < path.length; index++) {
+        const start = path[index - 1];
+        const end = path[index];
+        const overlap = multiply(unit(subtract(end, start)), 1.5);
+        cylinder(subtract(start, overlap), add(end, overlap), radius, material, 12);
+      }
+    }
+
+    function addGauge() {
+      pipe([[121, 53, 19], [165, 53, 19], [176, 53, 34]], 6, steel);
+      cylinder([176, 53, 31], [176, 53, 47], 20, instrument);
+      cylinder([176, 53, 47], [176, 53, 50], 16.7, steel);
+      cylinder([176, 53, 50], [176, 53, 51], 14.3, lining);
+      for (let index = 0; index < 7; index++) {
+        const angle = index * Math.PI / 6;
+        const tick = (radius) => [176 + Math.cos(angle) * radius, 53 + Math.sin(angle) * radius, 51.6];
+        line([tick(9.3), tick(12.3)], "#d3e5fb", .8);
+      }
+      line([[175, 52, 52], [183, 58, 52]], "#ffb269", 1.1);
+      overlays.push({ type: "tag", at: [176, 80, 48], text: "IONGAUGEPRESSURE", color: "#a9c8f0", align: "center" });
+    }
+
+    function addCoolingCircuit() {
+      for (const x of [-31, 31]) {
+        pipe([[x, -103, 37], [x, -145, 48], [x, -163, 78]], 5.3);
+      }
+      pipe([[-31, -163, 78], [-107, -163, 78], [-142, -181, 102], [-173, -181, 114]]);
+      pipe([[-172, -195, 135], [-145, -195, 145], [-91, -195, 145], [-55, -195, 145]]);
+      pipe([[-43, -195, 145], [17, -195, 145], [48, -195, 145], [84, -195, 145]]);
+      pipe([[92, -195, 145], [146, -195, 145], [178, -187, 145], [205, -175, 125]]);
+      pipe([[31, -163, 78], [112, -163, 78], [164, -145, 79], [205, -130, 100]], 4.4);
+
+      box([-177, -204, 115], [64, 8, 48], instrument);
+      cylinder([-177, -182, 93], [-177, -182, 134], 21, coolingEquipment);
+      cylinder([-177, -182, 134], [-177, -182, 139], 15, steel);
+      cylinder([-177, -182, 139], [-177, -182, 141], 10, instrument);
+
+      box([-55, -195, 145], [52, 39, 40], coolingEquipment);
+      box([-58, -183, 166], [25, 11, 3], instrument);
+      line([[-66, -183, 168], [-51, -183, 168]], "#b3ede3", 1.2);
+
+      box([72, -195, 145], [65, 35, 41], coolingControls);
+      box([72, -175, 144], [42, 5, 28], coolingEquipment);
+      line([[57, -189, 166], [85, -189, 166]], "#8ce1d4", 1.2);
+
+      cylinder([205, -206, 123], [205, -139, 123], 21, steel);
+      cylinder([205, -139, 123], [205, -130, 123], 21, steel, 32, 17);
+      cylinder([205, -130, 123], [205, -124, 123], 17, steel, 32, 9);
+      cylinder([205, -124, 123], [205, -115, 123], 7, instrument);
+      cylinder([205, -115, 123], [205, -111, 123], 10, coolingEquipment);
+      ringBottleBand();
+
+      // 헬륨 냉각 흐름: 가스통 → 유량 조절기 → 압력 센서 → 펌프 → 받침대로 들어감, 반대편 배관으로 나감
+      const flowIn = "#7ff5e0";
+      for (const path of [
+        [[182, -176, 146], [116, -176, 146]],
+        [[34, -176, 146], [-18, -176, 146]],
+        [[-92, -176, 146], [-140, -176, 146]],
+        [[-104, -151, 78], [-48, -151, 78]],
+        [[-46, -146, 52], [-46, -108, 40]],
+      ]) overlays.push({ layer: "flow", type: "arrow", points: path, color: flowIn, width: 2 });
+      for (const path of [
+        [[46, -108, 40], [46, -146, 52]],
+        [[50, -151, 78], [120, -151, 78]],
+      ]) overlays.push({ layer: "flow", type: "arrow", points: path, color: flowIn, dash: [5, 3], width: 2 });
+      overlays.push({ layer: "flow", type: "text", at: [-76, -138, 78], text: "들어감", en: "In", color: flowIn, align: "center" });
+      overlays.push({ layer: "flow", type: "text", at: [86, -138, 78], text: "나감", en: "Out", color: flowIn, align: "center" });
+      // 냉각 계통 센서 이름표
+      overlays.push({ type: "tag", at: [-55, -222, 150], text: "FLOWCOOLPRESSURE", color: "#9fe6d8", align: "center" });
+      overlays.push({ type: "tag", at: [72, -222, 150], text: "FLOWCOOLFLOWRATE", color: "#9fe6d8", align: "center" });
+    }
+
+    function ringBottleBand() {
+      const band = circle([205, -159, 123], up, 21.6, 40).map(({ position }) => position);
+      for (let i = 0; i < band.length; i++) {
+        line([band[i], band[(i + 1) % band.length]], "#69d7c5", 1.5);
+      }
+    }
+
+    // 기울어진 면(웨이퍼·닫힌 셔터)이 (x, z) 위치에서 갖는 높이
+    function planeY(center, x, z) {
+      return center[1] - (waferNormal[0] * (x - center[0]) + waferNormal[2] * (z - center[2])) / waferNormal[1];
+    }
+
+    function addBeams() {
+      const stopCenter = shutterOpen ? waferCenter : add(shutterClosedCenter, multiply(waferNormal, 4));
+      for (let x = -36; x <= 36; x += 18) {
+        for (let z = -36; z <= 36; z += 18) {
+          if (x * x + z * z > 43 ** 2) continue;
+          const stopY = planeY(stopCenter, x, z);
+          for (let y = 74; y > stopY + 7; y -= 10) {
+            line([[x, y, z], [x, Math.max(y - 7, stopY + 5), z]], "rgba(214, 195, 255, .86)", 1.35);
+          }
+          // 열림: 웨이퍼에 닿는 화살촉, 닫힘: 날개 위에서 막힌 짧은 가로선
+          if (shutterOpen) line([[x - 2.5, stopY + 7, z], [x, stopY + 3, z], [x + 2.5, stopY + 7, z]], "#e8d9ff", 1.1);
+          else line([[x - 3, stopY + 5, z], [x + 3, stopY + 5, z]], "#e8d9ff", 1.4);
+        }
+      }
+    }
+
+    // 대시보드 톤 테마: 재질은 채도를 낮춘 녹회색, 강조는 라임(빔)·하늘색(냉각)·호박색(경보)
+    const boardTheme = document.documentElement.dataset.theme === "board";
+    if (boardTheme) {
+      const swap = (target, side, cap) => Object.assign(target, { side, cap });
+      swap(metal, [70, 78, 72], [118, 128, 118]);
+      swap(chamberWall, [92, 102, 94], [128, 138, 128]);
+      chamberInterior.splice(0, 3, 58, 66, 60);
+      swap(lining, [44, 50, 46], [78, 88, 80]);
+      swap(steel, [96, 106, 98], [160, 170, 158]);
+      swap(source, [62, 84, 112], [128, 160, 202]);
+      swap(green, [92, 112, 60], [184, 214, 120]);    // 셔터: 라임 계열
+      swap(purple, [88, 92, 112], [168, 174, 200]);   // 웨이퍼: 실리콘 회보라(셔터 라임과 구분)
+      swap(coolingPipe, [64, 108, 150], [159, 200, 252]);
+      swap(coolingEquipment, [52, 76, 98], [104, 140, 174]);
+      swap(coolingControls, [40, 56, 72], [82, 108, 132]);
+      swap(instrument, [44, 50, 46], [90, 100, 92]);
+      swap(pbnMaterial, [160, 118, 56], [255, 219, 146]);
+      swap(argonMaterial, [100, 100, 118], [180, 180, 200]);
+      swap(gridMaterials[0], [70, 100, 140], [159, 200, 252]); // 빔 그리드: 하늘색
+      swap(gridMaterials[1], [130, 66, 80], [229, 117, 133]);  // 억제 그리드: 분홍
+      swap(gridMaterials[2], [88, 96, 90], [170, 180, 168]);   // 접지 그리드: 회색
+    }
+    // 선·글자 색 대응표 (기본 색 → 대시보드 색)
+    const boardTones = {
+      "rgba(180, 198, 216, .77)": "rgba(170, 178, 165, .7)",
+      "rgba(191, 216, 239, .48)": "rgba(170, 178, 165, .45)",
+      "rgba(172, 200, 225, .62)": "rgba(200, 206, 190, .55)",
+      "rgba(223, 212, 255, .58)": "rgba(220, 236, 180, .55)",
+      "rgba(192, 248, 206, .74)": "rgba(215, 246, 138, .7)",
+      "rgba(214, 195, 255, .86)": "rgba(215, 246, 138, .82)",
+      "#e8d9ff": "#eefcc4",
+      "#f5c84c": "#e57585",
+      "#d3e5fb": "#d9dccf", "#ffb269": "#ffdb92",
+      "#b3ede3": "#cfe3fb", "#8ce1d4": "#9fc8fc", "#69d7c5": "#9fc8fc",
+      "#c9bfff": "#c8c8dc", "#d8d0ff": "#dcdce8", "#c6d8f0": "#d9dccf",
+      "#9ff0b4": "#d7f68a", "#b9f6c8": "#e6fab0",
+      "#ffd68a": "#e8dfc4", "#ffe2a8": "#f4f1e7",
+      "#ffbf80": "#ffdb92", "#ffcf9a": "#ffe7b8",
+      "#7ff5e0": "#9fc8fc", "#9fe6d8": "#9fc8fc", "#a9c8f0": "#9fc8fc",
+    };
+    const tone = (color) => (boardTheme ? boardTones[color] ?? color : color);
+
+    function cameraSpace(point) {
+      const [x, y, z] = point;
+      const axisX = angles.cy * x - angles.sy * z;
+      const axisZ = angles.sy * x + angles.cy * z;
+      return [axisX, angles.cp * y - angles.sp * axisZ, angles.sp * y + angles.cp * axisZ];
+    }
+
+    let ranked = [];
+    // 장면 쌓기: 부품을 모두 넣고, 보이는 면만 골라 먼 것부터 그리도록 깊이 순으로 정렬
+    function buildScene() {
+      scene.length = 0;
+      overlays.length = 0;
+      addHousing();
+      addSource();
+      addWaferAndShutter();
+      addNeutralizer();
+      addGauge();
+      addCoolingCircuit();
+      addBeams();
+      ranked = [];
+      for (const element of scene) {
+        const normal = element.normal && cameraSpace(element.normal);
+        if (normal && normal[2] < 0) continue;            // 뒤를 향한 면은 생략
+        const points = element.points.map(cameraSpace);
+        const depth = points.reduce((sum, point) => sum + point[2], 0) / points.length;
+        ranked.push({ element, points, normal, depth });
+      }
+      ranked.sort((a, b) => a.depth - b.depth);
+    }
+    buildScene();
+    // 화면 맞춤 범위는 첫 장면 기준으로 고정 (셔터를 바꿔도 그림이 흔들리지 않게)
+    const modelPoints = ranked.flatMap(({ points }) => points);
+    const modelBounds = {
+      left: Math.min(...modelPoints.map(([x]) => x)),
+      right: Math.max(...modelPoints.map(([x]) => x)),
+      top: Math.max(...modelPoints.map(([, y]) => y)),
+      bottom: Math.min(...modelPoints.map(([, y]) => y)),
+    };
+    let modelInset = 0;
+
+    function drawBackground(width, height) {
+      context.strokeStyle = boardTheme ? "rgba(52, 62, 52, .55)" : "rgba(129, 158, 192, .08)"; // 배경 격자(대시보드: 녹회색)
+      context.lineWidth = 1;
+      context.beginPath();
+      for (let x = width / 2 % 26; x < width; x += 26) {
+        context.moveTo(Math.round(x) + .5, 0);
+        context.lineTo(Math.round(x) + .5, height);
+      }
+      for (let y = height / 2 % 26; y < height; y += 26) {
+        context.moveTo(0, Math.round(y) + .5);
+        context.lineTo(width, Math.round(y) + .5);
+      }
+      context.stroke();
+    }
+
+    // 화살표 머리: 화면 좌표 from → to 방향의 삼각형
+    function arrowHead(from, to) {
+      const angle = Math.atan2(to[1] - from[1], to[0] - from[0]);
+      const size = 6.5;
+      context.beginPath();
+      context.moveTo(to[0], to[1]);
+      context.lineTo(to[0] - size * Math.cos(angle - .45), to[1] - size * Math.sin(angle - .45));
+      context.lineTo(to[0] - size * Math.cos(angle + .45), to[1] - size * Math.sin(angle + .45));
+      context.closePath();
+      context.fill();
+    }
+
+    // 글자 이름표: 어두운 바탕을 깔아 선 위에서도 읽히게 한다
+    function drawLabel([x, y], item) {
+      const tag = item.type === "tag";
+      context.font = tag ? `600 9px ${boardTheme ? '"Cascadia Mono", ' : ""}Consolas, ui-monospace, monospace`
+        : `700 ${item.small ? 9.5 : 11}px "Malgun Gothic", system-ui, sans-serif`;
+      context.textAlign = item.align ?? "left";
+      context.textBaseline = "middle";
+      const text = english && item.en ? item.en : item.text;
+      const textWidth = context.measureText(text).width;
+      const left = item.align === "center" ? x - textWidth / 2 : item.align === "right" ? x - textWidth : x;
+      context.setLineDash([]);
+      context.fillStyle = boardTheme ? "rgba(25, 29, 25, .9)" : "rgba(7, 16, 31, .78)";
+      context.fillRect(left - 3, y - 7, textWidth + 6, 14);
+      if (boardTheme) {
+        // 대시보드 라벨처럼 얇은 테두리
+        context.strokeStyle = "#343e34";
+        context.lineWidth = 1;
+        context.strokeRect(Math.round(left - 3) + .5, Math.round(y - 7) + .5, Math.round(textWidth + 6), 14);
+      }
+      context.fillStyle = tone(item.color);
+      context.fillText(text, x, y);
+    }
+
+    // 덧그림 전체: 좁은 화면에서는 센서 이름표(tag)를 빼고 화살표·짧은 글자만 그린다
+    function drawOverlays(project, width) {
+      const roomy = width >= 600;
+      for (const item of overlays) {
+        if (item.type === "tag" && (!roomy || !layers.sensor)) continue; // 센서 이름표
+        if (item.layer && !layers[item.layer]) continue;                  // 꺼 둔 묶음
+        const points = (item.points ?? [item.at]).map(project);
+        context.save();
+        context.strokeStyle = context.fillStyle = tone(item.color);
+        context.lineWidth = item.width ?? 1.6;
+        if (item.type === "text" || item.type === "tag") {
+          drawLabel(points[0], item);
+        } else {
+          context.setLineDash(item.dash ?? []);
+          context.beginPath();
+          points.forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)));
+          if (item.type === "loop") context.closePath();
+          context.stroke();
+          if (item.type === "arrow") {
+            arrowHead(points.at(-2), points.at(-1));    // 끝 방향 머리
+            if (item.both) arrowHead(points[1], points[0]); // 양방향이면 시작에도 머리
+          }
+        }
+        context.restore();
+      }
+    }
+
+    function draw() {
+      const { width, height } = canvas.getBoundingClientRect();
+      if (width === 0 || height === 0) return;
+      const density = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelWidth = Math.round(width * density);
+      const pixelHeight = Math.round(height * density);
+      if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+        canvas.width = pixelWidth;
+        canvas.height = pixelHeight;
+      }
+      context.setTransform(density, 0, 0, density, 0, 0);
+      context.clearRect(0, 0, width, height);
+      drawBackground(width, height);
+      const modelWidth = modelBounds.right - modelBounds.left;
+      const modelHeight = modelBounds.top - modelBounds.bottom;
+      const scale = Math.min((width - 24) / modelWidth, (height - 28) / modelHeight);
+      modelInset = (width - modelWidth * scale) / 2;
+      const offsetX = modelInset - modelBounds.left * scale;
+      const offsetY = (height - modelHeight * scale) / 2 + modelBounds.top * scale;
+      context.lineCap = "round";
+      context.lineJoin = "round";
+
+      for (const { element, points, normal } of ranked) {
+        context.beginPath();
+        for (const [index, point] of points.entries()) {
+          const x = offsetX + point[0] * scale;
+          const y = offsetY - point[1] * scale;
+          if (index === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        }
+        if (normal) {
+          const factor = .69 + Math.max(0, dot(normal, light)) * .40;
+          const color = element.color.map((channel) => Math.min(255, Math.round(channel * factor)));
+          context.closePath();
+          context.fillStyle = `rgba(${color.join(",")},${element.opacity})`;
+          context.fill();
+          if (element.edge) {
+            context.strokeStyle = element.edge;
+            context.lineWidth = .7;
+            context.stroke();
+          }
+        } else {
+          context.strokeStyle = tone(element.color);
+          context.lineWidth = element.width;
+          context.stroke();
+        }
+      }
+      // 3D 점 → 화면 좌표 변환으로 덧그림을 장면 위에 그린다
+      const project = (point) => {
+        const [x, y] = cameraSpace(point);
+        return [offsetX + x * scale, offsetY - y * scale];
+      };
+      drawOverlays(project, width);
+
+      for (const part of parts) {
+        const [x, y] = cameraSpace(part.point);
+        part.x = offsetX + x * scale;
+        part.y = offsetY - y * scale;
+        const hitWidth = Math.max(24, part.size[0] * scale);
+        const hitHeight = Math.max(24, part.size[1] * scale);
+        Object.assign(part.button.style, {
+          left: `${part.x}px`, top: `${part.y}px`,
+          width: `${hitWidth}px`, height: `${hitHeight}px`,
+        });
+      }
+      // 고장 번호 배지: 해당 부품의 오른쪽 위에 붙인다
+      for (const badge of faultBadges) {
+        const part = parts.find(({ key }) => key === badge.dataset.part);
+        Object.assign(badge.style, { left: `${part.x + 22}px`, top: `${part.y - 20}px` });
+      }
+      placeCallout();
+    }
+
+    // 부품 목록: key는 다른 화면(경보·정비)에서 부위를 가리키는 값이라 기존 key는 유지한다
+    const parts = [
+      { key: "source", name: "이온 소스", en: "Ion source", description: "아르곤 가스를 플라스마로 만들어 이온을 만듭니다.", point: [0, 151, 46], size: [96, 35] },
+      { key: "argon", name: "아르곤 공급", en: "Argon feed", sensor: "ETCHGASCHANNEL1READBACK", description: "질량유량계를 거쳐 이온 소스에 아르곤을 넣습니다.", point: [-162, 165, 6], size: [34, 28] },
+      { key: "grid-beam", name: "빔 그리드", en: "Beam grid", description: "맨 위 그리드로, 양전압을 걸어 플라스마에서 이온을 끌어냅니다.", point: [-26, 112, 55], size: [34, 14] },
+      { key: "grid-suppressor", name: "억제 그리드", en: "Suppressor grid", description: "가운데 그리드로, 음전압을 걸어 이온을 가속하고 전자가 소스로 거슬러 오르는 것을 막습니다.", point: [4, 96, 61], size: [34, 14] },
+      { key: "grid-ground", name: "접지 그리드", en: "Ground grid", description: "맨 아래 그리드로, 접지 전위에서 빔 모양을 안정시킵니다.", point: [32, 80, 52], size: [34, 14] },
+      { key: "beam", name: "이온 빔", en: "Ion beam", description: "아래쪽 웨이퍼 표면에 도달해 재료를 깎습니다.", point: [2, 10, 29], size: [74, 70] },
+      { key: "pbn", name: "PBN 중화기", en: "PBN neutralizer", sensor: "ETCHPBNGASREADBACK", description: "오른쪽 벽에서 빔을 가로질러 전자를 뿌려 빔의 양전하를 중화합니다.", point: [113, 32, 19], size: [30, 28] },
+      { key: "chamber", name: "진공 챔버", en: "Vacuum chamber", description: "웨이퍼를 가공하는 진공 공간입니다. 앞면을 잘라 내부를 표시했습니다.", point: [-128, 27, 57], size: [22, 156] },
+      { key: "gauge", name: "챔버 압력 게이지", en: "Chamber pressure gauge", sensor: "IONGAUGEPRESSURE", description: "진공 챔버 내부 압력을 읽습니다. 헬륨이 새면 값이 오릅니다.", point: [176, 53, 52], size: [39, 39] },
+      { key: "shutter", name: "셔터", en: "Shutter", sensor: "FIXTURESHUTTERPOSITION", description: "기둥 축을 중심으로 돌아 열리고 닫힙니다. 열림(1) = 식각 중, 닫힘(0) = 웨이퍼 위를 덮어 빔 차단.", point: [83, -35, 75], size: [47, 22] },
+      { key: "wafer", name: "웨이퍼", en: "Wafer", description: "기울어진 받침대 위에 놓인 식각 대상입니다.", point: [-18, -66, 31], size: [63, 30] },
+      { key: "holder", name: "웨이퍼 받침대", en: "Wafer holder", sensor: "ROTATIONSPEED · FIXTURETILTANGLE", description: "웨이퍼를 돌리고(회전) 기울입니다(틸트). 점선이 틸트 축입니다.", point: [8, -101, 52], size: [66, 20] },
+      { key: "seal", name: "밀봉 링", en: "Sealing ring", description: "웨이퍼 둘레의 노란 링으로, 냉각용 헬륨이 챔버로 새는 것을 막습니다.", point: [54, -60, 43], size: [24, 21] },
+      { key: "pump", name: "냉각 펌프", en: "Cooling pump", description: "냉각 회로의 순환을 돕습니다.", point: [-177, -181, 137], size: [58, 44] },
+      { key: "sensor", name: "압력 센서", en: "Pressure sensor", sensor: "FLOWCOOLPRESSURE", description: "냉각 회로의 압력을 측정합니다.", point: [-55, -193, 167], size: [49, 39] },
+      { key: "flow", name: "유량 조절기", en: "Flow regulator", sensor: "FLOWCOOLFLOWRATE", description: "냉각 회로로 들어가는 헬륨 유량을 조절합니다.", point: [72, -190, 164], size: [60, 36] },
+      { key: "helium", name: "헬륨 가스통", en: "Helium cylinder", description: "웨이퍼 냉각에 쓰이는 헬륨을 공급합니다.", point: [205, -163, 140], size: [42, 78] },
+    ];
+    // 부품 묶음 (목록 패널용)
+    const partGroups = [
+      ["공정", ["source", "argon", "grid-beam", "grid-suppressor", "grid-ground", "beam", "pbn", "shutter", "wafer", "holder"]],
+      ["진공", ["chamber", "gauge", "seal"]],
+      ["냉각", ["helium", "flow", "sensor", "pump"]],
+    ];
+    // 셔터 상태에 맞춰 셔터 부품의 위치와 설명을 바꾼다
+    function syncShutterPart() {
+      const shutter = parts.find(({ key }) => key === "shutter");
+      shutter.point = shutterOpen ? [83, -35, 75] : [-2, -36, 54];
+      shutter.size = shutterOpen ? [47, 22] : [80, 26];
+      shutter.description = "기둥 축을 중심으로 돌아 열리고 닫힙니다. "
+        + (shutterOpen ? "지금 열림(1): 빔이 웨이퍼에 닿아 식각 중입니다." : "지금 닫힘(0): 날개가 웨이퍼를 덮어 빔을 막습니다.");
+    }
+    syncShutterPart();
+    // 예전 key 호환: 그리드 한 덩어리였던 "grids"는 빔 그리드로 연결
+    const partAliases = { grids: "grid-beam" };
+    // 고장 3종: 번호 배지와 증상 문구, 누설이면 챔버 압력 게이지도 함께 표시
+    const faults = {
+      "low-pressure": { key: "sensor", number: "1", description: "① 냉각 압력 저하: FLOWCOOLPRESSURE가 기준보다 낮습니다. 웨이퍼 뒷면 냉각이 약해져 온도가 오를 수 있습니다." },
+      "high-pressure": { key: "pump", number: "2", description: "② 냉각 압력 과다: 펌프 쪽 압력이 높아 웨이퍼를 뒤에서 밀어 올리는 힘이 커집니다." },
+      "helium-leak": { key: "seal", number: "3", also: "gauge", description: "③ 헬륨 누설: 밀봉 링 틈으로 헬륨이 새어 챔버 압력(IONGAUGEPRESSURE)이 오르고 냉각 유량이 늘어납니다." },
+    };
+    const query = new URLSearchParams(location.search);
+    const faultKey = query.get("fault");
+    const embedded = document.documentElement.dataset.embedded === "true";
+    const english = query.get("lang") === "en";
+    if (english && embedded) {
+      const diagramKey = document.querySelector("#diagram-key");
+      diagramKey.lang = "en";
+      diagramKey.setAttribute("aria-label", "Cutaway color key");
+      const labels = ["Chamber shell", "Ion beam and wafer", "Helium cooling circuit", "PBN neutralizer · electrons",
+        "Argon feed", "Sealing ring", "Cooling flow: solid in, dashed out"];
+      Array.from(diagramKey.children).forEach((item, index) => { item.textContent = labels[index]; });
+    }
+    // 실데이터: 경보 원인 부위에서 정한 부품(part)과 설명(desc)으로 고정 표시
+    const partKey = partAliases[query.get("part")] ?? query.get("part");
+    const lockedPart = parts.some((part) => part.key === partKey)
+      ? { key: partKey, description: (query.get("desc") ?? "").slice(0, 80) || "추정 원인 부위" }
+      : null;
+    const lockedFault = embedded
+      ? (lockedPart ?? (Object.hasOwn(faults, faultKey) ? faults[faultKey] : null))
+      : null;
+    if (lockedPart?.key === "seal") lockedPart.also = "gauge";
+    if (lockedFault) {
+      document.documentElement.dataset.lockedFault = "true";
+      if (english) {
+        const faultDescriptions = {
+          "low-pressure": "① Low cooling pressure",
+          "high-pressure": "② High cooling pressure",
+          "helium-leak": "③ Suspected helium leak (chamber pressure rises)",
+        };
+        parts.forEach((part) => { part.name = part.en; }); // 영어 이름은 부품마다 en으로 보관
+        if (!lockedPart) lockedFault.description = faultDescriptions[faultKey];
+        document.documentElement.lang = "en";
+        document.title = "Ion Mill Chamber Cutaway";
+        document.querySelector(".drawing").setAttribute("aria-label", document.title);
+        canvas.setAttribute("aria-label", "Open ion mill chamber and external helium cooling circuit");
+        document.querySelector("#chamber-parts").setAttribute("aria-label", "Cutaway components");
+        document.querySelector("#stage").removeAttribute("aria-describedby");
+        document.querySelector("#callout-label").textContent = "Inspection point";
+      }
+    }
+    const stage = document.querySelector("#stage");
+    const targets = document.querySelector("#chamber-parts");
+    const faultSelect = document.querySelector("#fault");
+    const callout = document.querySelector("#callout");
+    const calloutTitle = document.querySelector("#callout-title");
+    const calloutDescription = document.querySelector("#callout-description");
+    const marker = document.querySelector("#marker");
+    const leader = document.querySelector("#leader");
+    const calloutSensor = document.querySelector("#callout-sensor");
+    const secondaryMarker = document.querySelector("#marker-secondary");
+    const secondaryNote = document.querySelector("#secondary-note");
+    // 고장 번호 배지 생성 (부품 옆 ①②③)
+    const faultBadges = Object.entries(faults).map(([value, fault]) => {
+      const badge = document.createElement("span");
+      badge.className = "fault-badge";
+      badge.dataset.part = fault.key;
+      badge.dataset.fault = value;
+      badge.textContent = fault.number;
+      badge.setAttribute("aria-hidden", "true");
+      stage.append(badge);
+      return badge;
+    });
+    let hovered = null;
+    let focused = null;
+    let pinned = null;
+    let active = null;
+
+    function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+    function placeCallout() {
+      if (!active?.x) return;
+      const { x, y } = active;
+      const width = stage.clientWidth;
+      const margin = 12;
+      const gap = 12;
+      const sideWidth = Math.floor(modelInset - gap - margin);
+      const below = sideWidth < 156;
+      callout.dataset.placement = below ? "below" : "side";
+      callout.style.maxWidth = below ? "" : `${sideWidth}px`;
+      const boxWidth = callout.offsetWidth;
+      const boxHeight = callout.offsetHeight;
+      const sideX = x < width / 2 ? modelInset - gap - boxWidth : width - modelInset + gap;
+      const boxX = below
+        ? clamp(x - boxWidth / 2, margin, width - margin - boxWidth)
+        : sideX;
+      callout.style.left = `${boxX}px`;
+      callout.style.top = below ? "" : `${clamp(y - boxHeight / 2, margin, canvas.clientHeight - margin - boxHeight)}px`;
+      const boxY = callout.offsetTop;
+      const endX = clamp(x, boxX, boxX + boxWidth);
+      const endY = clamp(y, boxY, boxY + boxHeight);
+      Object.assign(marker.style, { left: `${x}px`, top: `${y}px` });
+      Object.assign(leader.style, {
+        left: `${x}px`, top: `${y}px`,
+        width: `${Math.hypot(endX - x, endY - y)}px`,
+        transform: `rotate(${Math.atan2(endY - y, endX - x)}rad)`,
+      });
+      // 누설일 때 함께 보는 챔버 압력 게이지 표시
+      const also = secondaryMarker.hidden ? null : parts.find(({ key }) => key === secondaryMarker.dataset.part);
+      if (also?.x) {
+        Object.assign(secondaryMarker.style, { left: `${also.x}px`, top: `${also.y}px` });
+        Object.assign(secondaryNote.style, { left: `${also.x}px`, top: `${also.y + 18}px` });
+      }
+    }
+
+    function showActive() {
+      const fault = lockedFault ?? faults[faultSelect.value];
+      active = fault ? parts.find((part) => part.key === fault.key) : pinned || hovered || focused;
+      stage.dataset.alert = String(Boolean(fault));
+      for (const part of parts) {
+        part.button.dataset.active = String(active === part);
+        part.button.setAttribute("aria-pressed", String(pinned === part));
+        part.indexButton?.setAttribute("aria-pressed", String(active === part));
+      }
+      callout.hidden = marker.hidden = leader.hidden = !active;
+      // 선택된 고장의 배지만 강조
+      const faultValue = lockedFault ? faultKey : faultSelect.value;
+      for (const badge of faultBadges) badge.dataset.active = String(Boolean(fault) && badge.dataset.fault === faultValue);
+      // 보조 표시(누설 → 챔버 압력 게이지)
+      secondaryMarker.dataset.part = fault?.also ?? "";
+      secondaryMarker.hidden = secondaryNote.hidden = !fault?.also;
+      if (!active) return;
+      calloutTitle.textContent = active.name;
+      calloutDescription.textContent = fault?.description ?? active.description;
+      calloutSensor.textContent = active.sensor ? `${english ? "Sensor" : "센서"} · ${active.sensor}` : "";
+      calloutSensor.hidden = !active.sensor;
+      placeCallout();
+    }
+
+    function clearSelection() {
+      pinned = hovered = focused = null;
+      showActive();
+    }
+
+    for (const part of parts) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "target";
+      button.disabled = Boolean(lockedFault);
+      button.setAttribute("aria-label", part.name);
+      button.setAttribute("aria-pressed", "false");
+      button.addEventListener("pointerenter", (event) => {
+        if (event.pointerType === "touch") return;
+        hovered = part;
+        showActive();
+      });
+      button.addEventListener("pointerleave", () => {
+        if (hovered === part) hovered = null;
+        showActive();
+      });
+      button.addEventListener("focus", () => {
+        if (!button.matches(":focus-visible")) return;
+        focused = part;
+        showActive();
+      });
+      button.addEventListener("blur", () => {
+        if (focused === part) focused = null;
+        showActive();
+      });
+      button.addEventListener("click", () => {
+        pinned = pinned === part ? null : part;
+        showActive();
+      });
+      part.button = button;
+      targets.append(button);
+    }
+    // 부품·센서 목록 패널 만들기 (넓은 화면은 오른쪽, 좁은 화면은 그림 아래)
+    const partIndex = document.querySelector("#part-index");
+    for (const [groupName, keys] of partGroups) {
+      const heading = document.createElement("h3");
+      heading.textContent = groupName;
+      const list = document.createElement("ul");
+      for (const key of keys) {
+        const part = parts.find((item) => item.key === key);
+        const item = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.setAttribute("aria-pressed", "false");
+        const name = document.createElement("span");
+        name.textContent = part.name;
+        button.append(name);
+        const fault = Object.values(faults).find((entry) => entry.key === key);
+        if (fault) {
+          const badge = document.createElement("span");
+          badge.className = "index-badge";
+          badge.textContent = fault.number;
+          badge.title = "고장 예시 번호";
+          button.append(badge);
+        }
+        if (part.sensor) {
+          const code = document.createElement("code");
+          code.textContent = part.sensor;
+          button.append(code);
+        }
+        // 목록에서 가리키면 그림에서도 강조, 누르면 고정
+        button.addEventListener("pointerenter", () => { hovered = part; showActive(); });
+        button.addEventListener("pointerleave", () => { if (hovered === part) hovered = null; showActive(); });
+        button.addEventListener("click", () => { pinned = pinned === part ? null : part; showActive(); });
+        part.indexButton = button;
+        item.append(button);
+        list.append(item);
+      }
+      partIndex.append(heading, list);
+    }
+
+    // 셔터 열림/닫힘 전환: 장면을 다시 쌓고 다시 그린다
+    for (const input of document.querySelectorAll('#shutter-state input')) {
+      input.checked = (input.value === "1") === shutterOpen;
+      input.addEventListener("change", () => {
+        shutterOpen = input.value === "1";
+        buildScene();
+        syncShutterPart();
+        draw();
+        showActive();
+      });
+    }
+    // 표시 묶음 켜고 끄기
+    for (const input of document.querySelectorAll('#layers input')) {
+      input.addEventListener("change", () => {
+        layers[input.value] = input.checked;
+        draw();
+      });
+    }
+
+    stage.addEventListener("click", (event) => {
+      if (!event.target.closest(".target")) clearSelection();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      if ((lockedFault || document.documentElement.dataset.alarmView) && window.parent !== window) {
+        window.parent.postMessage({ type: "ion-mill:close" }, "*");
+      } else {
+        clearSelection();
+      }
+    });
+    faultSelect.addEventListener("change", () => {
+      if (!faultSelect.value) clearSelection();
+      else showActive();
+    });
+
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    draw();
+    if (lockedFault) showActive();
+
+    if (window.parent !== window && embedded) {
+      const viewer = document.querySelector("#viewer");
+      const measure = new ResizeObserver(() => {
+        window.parent.postMessage({ type: "ion-mill:resize", height: Math.ceil(viewer.getBoundingClientRect().height) }, "*");
+      });
+      measure.observe(viewer);
+    }
+  </script>
+</body>
+</html>

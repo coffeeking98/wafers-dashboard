@@ -1,0 +1,233 @@
+.material-symbols-outlined {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    line-height: 1 !important;
+    box-sizing: content-box;
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    vertical-align: middle;
+}
+
+.login-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100dvh;
+}
+
+.login-layout {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.login-auth,
+.login-brand {
+    padding: clamp(1rem, 4vh, 2rem) clamp(0.75rem, 3vw, 2rem);
+}
+
+.login-brand {
+    gap: clamp(1.5rem, 4vh, 2rem);
+    border-top-width: 1px;
+    justify-content: center;
+}
+
+.login-card {
+    padding: clamp(1rem, calc(4vw - 1rem), 2rem);
+    gap: 1.15rem;
+}
+
+.login-brand-intro {
+    margin-inline: auto;
+    gap: 1.4rem;
+}
+
+.lab-quick-login[hidden] {
+    display: none;
+}
+
+.lab-quick-login {
+    display: grid;
+    gap: .55rem;
+    padding-top: .75rem;
+    border-top: 1px solid #29384a;
+}
+
+.lab-quick-login h2 {
+    color: #aabbd0;
+    font-size: .8rem;
+    font-weight: 600;
+}
+
+.lab-quick-login-actions {
+    display: flex;
+    gap: .5rem;
+}
+
+.lab-quick-login-actions button {
+    flex: 1;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding: .4rem .45rem;
+    border: 1px solid #3a4e66;
+    border-radius: 5px;
+    background: #171f2b;
+    color: #d9f5f7;
+    font: inherit;
+    font-size: .82rem;
+    cursor: pointer;
+}
+
+.lab-quick-login-actions button:hover,
+.lab-quick-login-actions button:focus-visible {
+    border-color: #20c9d2;
+    background: #1d303a;
+}
+
+.lab-quick-login-actions button:focus-visible {
+    outline: 2px solid #20c9d2;
+    outline-offset: 2px;
+}
+
+.lab-login-hint {
+    margin: 0;
+    padding-top: .75rem;
+    border-top: 1px solid #29384a;
+    color: #8fa3b8;
+    font-size: .75rem;
+    line-height: 1.55;
+}
+
+.lab-login-error {
+    margin: 0;
+    padding: .45rem .55rem;
+    border: 1px solid #9d4558;
+    border-radius: 4px;
+    background: #301a22;
+    color: #ffcbd4;
+    font-size: .82rem;
+}
+
+.lab-login-status {
+    padding: .85rem 1rem;
+    border: 1px solid #3a4e66;
+    border-radius: 8px;
+    background: #171f2b;
+    text-align: left;
+}
+
+.lab-login-status header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .35rem .65rem;
+}
+
+.lab-login-status h4 {
+    font-weight: 650;
+    font-size: .85rem;
+}
+
+.lab-login-status button {
+    padding: .25rem .55rem;
+    border: 1px solid #3a4e66;
+    border-radius: 5px;
+    color: #64e3ea;
+    font: inherit;
+    font-size: .75rem;
+    cursor: pointer;
+}
+
+.lab-login-status button:hover,
+#login-language-toggle:hover {
+    border-color: #20c9d2;
+}
+
+.lab-login-status button:disabled {
+    opacity: .55;
+    cursor: wait;
+}
+
+.lab-login-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-block: .65rem .5rem;
+    gap: .65rem;
+}
+
+.lab-login-metrics dt {
+    color: #8fa3b8;
+    font-size: .72rem;
+}
+
+.lab-login-metrics dd {
+    margin: .08rem 0 0;
+    font-family: "Albert Sans", system-ui, sans-serif;
+    font-size: clamp(1.15rem, 3vw, 1.5rem);
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+}
+
+.lab-connection {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    color: #8fa3b8;
+    font-size: .72rem;
+}
+
+.lab-connection::before {
+    content: "";
+    width: .45rem;
+    height: .45rem;
+    border-radius: 50%;
+    background: #8fa3b8;
+}
+
+.lab-connection[data-state="online"]::before { background: #20c997; }
+.lab-connection[data-state="offline"]::before { background: #f15b6c; }
+
+.lab-db-connection {
+    align-self: flex-end;
+    padding: .4rem .65rem;
+    border: 1px solid #3a4e66;
+    border-radius: 5px;
+    background: #171f2b;
+    color: #c6d4e6;
+    font-size: .8rem;
+}
+
+.login-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    min-height: 3rem;
+    padding: 0.5rem clamp(0.75rem, 3vw, 1.5rem);
+}
+
+@media (min-width: 52rem) {
+    .login-layout {
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        grid-template-areas: "brand auth";
+    }
+
+    .login-auth {
+        grid-area: auth;
+    }
+
+    .login-brand {
+        grid-area: brand;
+        border-top-width: 0;
+        border-right-width: 1px;
+    }
+}
+
+
+
+
+
