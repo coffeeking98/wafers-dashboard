@@ -78,7 +78,7 @@
     const scope = panel.querySelector('[data-scope]');
     scope.textContent = isLive
       ? '버전별 성적: 80~100% 운영 재생 평가. 고정 오프라인 기준(70~100%)과 별도입니다.'
-      : '고정 오프라인 기준(70~100%): 재현율 70.3% · F2 0.629 · 주간 오경보 1.07/주. 운영 지표는 미연결입니다.';
+      : '오프라인 예시 · API 연결 시 실측 반영 — 3시간·12시간 기준(70~100%): 재현율 73.1% · F2 0.562 · 주간 오경보 1.68/주 (예산 2.0/주).';
     const modeNote = panel.querySelector('[data-mode]');
     modeNote.textContent = deployReadOnly
       ? '배포 화면은 조회 전용입니다 — 전환·롤백은 인증된 제어 서버에서 실행'
@@ -93,7 +93,7 @@
       const identity = node('td', model.version);
       identity.append(node('small', model.display_name || '최종 모델 (18피처)'));
       row.append(identity, node('td', model.is_active ? '활성' : model.can_rollback ? '직전 버전' : '후보'));
-      const metric = node('td', isLive ? `${percent(model.recall)} / ${fixed(model.f2, 3)}` : '70.3% / 0.629');
+      const metric = node('td', isLive ? `${percent(model.recall)} / ${fixed(model.f2, 3)}` : '73.1% / 0.562 (오프라인 예시)');
       row.append(metric, node('td', fixed(model.fa_per_tool_week, 3)));
       const verdict = model.gate_verdict === 'promote' ? '통과' : ['hold', 'reject'].includes(model.gate_verdict) ? '거절' : model.is_active ? '기준' : '미검증';
       row.append(node('td', verdict));
@@ -121,7 +121,7 @@
     } catch {
       workflowToken = null;
       render({ models: [{ version: 'v1.0', display_name: '최종 모델 (18피처)',
-        is_active: true, fa_per_tool_week: 1.07, recall: .703, f2: .629 }] }, false);
+        is_active: true, fa_per_tool_week: 1.68, recall: .731, f2: .562 }] }, false);   // 오프라인 예시 (3시간·12시간 기준)
     }
   }
 

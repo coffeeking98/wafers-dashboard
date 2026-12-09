@@ -28,7 +28,7 @@
   const DEFAULT_API_BASE = servedByDeploy ? location.origin : LOCAL_PROXY_BASE;
   const HEALTH_TIMEOUT_MS = 4000;   // 서버 살아 있는지 확인 대기 시간
   const REQUEST_TIMEOUT_MS = 8000;  // 그 밖의 조회 대기 시간
-  const TREND_HOURS = 12;           // 추이 그래프 구간 (화면은 최근 12시간)
+  const TREND_HOURS = 12;           // 추이 그래프 구간 (화면은 최근 12시간, 서버 (as_of-12h, as_of] 10분 칸 72개)
   const TREND_STEP_MINUTES = 10;    // 모델 예측 간격(10분)으로 받아 연속 초과 횟수를 세고, 그래프에는 1시간 간격만 쓴다
 
   const params = new URLSearchParams(location.search);
@@ -122,6 +122,14 @@
     return point?.fresh === false ? null : toPercent(point?.[key]);
   }
 
+  // 같은 규칙의 원래 정밀도 0~1 확률 (연속 초과 판정용). % 반올림을 하지 않는다.
+  function rawPointValue(point, key) {
+    if (point?.fresh === false) return null;
+    const value = point?.[key];
+    const number = value === null || value === undefined || value === '' ? NaN : Number(value);
+    return Number.isFinite(number) ? number : null;
+  }
+
   // 예측 추이 응답 → 퍼센트 배열 (응답 간격 그대로). 빈 값(null)·fresh=false 행은 null 로 둔다.
   function toSeries(prediction, key) {
     const points = Array.isArray(prediction?.points) ? prediction.points : [];
@@ -131,10 +139,11 @@
   // 예측 추이 응답 → 기준 시각(as_of)에 맞춘 고정 간격 칸 배열 (오래된 칸 → 최신 칸, 마지막 칸 = as_of).
   // 서버는 설비가 쉬던(대기) 구간을 행 누락 또는 fresh=false 행(값 이어 쓰기)으로 보낸다. 받은 순서대로 늘어놓으면
   // 선이 대기 구간을 건너 이어지고 시각도 밀린다. 그래서 시각으로 칸을 맞추고, 행이 없거나 값이 없거나 fresh=false 인 칸은 null 로 둔다.
-  function toGrid(prediction, key, stepMinutes) {
+  // valueOf: 칸 값 계산 함수 (기본 = 화면용 %, rawPointValue = 판정용 원래 확률)
+  function toGrid(prediction, key, stepMinutes, valueOf = pointValue) {
     const points = Array.isArray(prediction?.points) ? prediction.points : [];
     const asOf = Date.parse(prediction?.as_of ?? '');
-    if (!Number.isFinite(asOf)) return toSeries(prediction, key);    // 기준 시각을 모르면 예전처럼 받은 순서대로
+    if (!Number.isFinite(asOf)) return points.map(point => valueOf(point, key));    // 기준 시각을 모르면 예전처럼 받은 순서대로
     const hours = prediction?.hours ?? TREND_HOURS;
     // 서버 구간은 (as_of-24h, as_of] 라 시작 시각 칸은 오지 않는다 → 끝만 포함한 칸 수 (24시간 · 10분 → 144칸).
     // 첫 칸 = as_of-23h50m. 차트는 칸 간격(seriesStepMinutes)으로 x 위치를 계산하므로 왼쪽 끝 10분은 비워 둔다.
@@ -142,7 +151,7 @@
     const byMinute = new Map();                                      // 분 단위 시각 → 값
     points.forEach(point => {
       const time = Date.parse(point.ts ?? '');
-      if (Number.isFinite(time)) byMinute.set(Math.round(time / 60000), pointValue(point, key));
+      if (Number.isFinite(time)) byMinute.set(Math.round(time / 60000), valueOf(point, key));
     });
     return Array.from({ length: count }, (_, index) => {
       const minute = Math.round((asOf - (count - 1 - index) * stepMinutes * 60000) / 60000);
@@ -159,6 +168,7 @@
   }
 
   // 마지막부터 연속으로 기준 이상인 횟수 (최대 limit). 화면의 '기준 초과 n/2회' 표시에 쓴다.
+  // 원래 정밀도 확률과 정확한 임계값(thr_p1·thr_p2)으로 비교한다 (소수 1자리 % 반올림은 표시 전용).
   function trailingOver(values, threshold, limit) {
     let count = 0;
     for (let index = values.length - 1; index >= 0 && count < limit; index -= 1) {
@@ -355,6 +365,11 @@
     module.hourlyDay = toHourly(module.seriesDay, step);
     module.alarmMarkers = prediction.alarms ?? [];
     module.limits = { six: toPercent(prediction.thr_p1), day: toPercent(prediction.thr_p2) };
+    module.rawSix = toGrid(prediction, 'p1', step, rawPointValue);   // 같은 칸의 원래 확률 (연속 초과 판정용, 대기 = null)
+    module.rawDay = toGrid(prediction, 'p2', step, rawPointValue);
+    const rawP1 = prediction.thr_p1 == null ? NaN : Number(prediction.thr_p1);
+    const rawP2 = prediction.thr_p2 == null ? NaN : Number(prediction.thr_p2);
+    module.rawLimits = Number.isFinite(rawP1) && Number.isFinite(rawP2) ? { six: rawP1, day: rawP2 } : null;
   }
 
   // 조치 기록 줄: 추이 구간의 경보 + 활성 경보 + 정비 기록
@@ -390,12 +405,16 @@
   }
 
   // 연속 초과 횟수: 서버가 직접 주지 않으므로 10분 간격 추이의 마지막 점들로 센다
+  // 원래 확률 vs 정확한 임계값으로 비교 (예: 0.08130 은 화면에 8.1% 로 보여도 0.081336 미만이라 초과가 아님)
   function applyConsec(module) {
     if (!module.seriesSix) return;
     const steps = ctx.demo.model.debounceSteps ?? 2;
+    const limits = module.rawLimits ?? { six: ctx.demo.limits.six / 100, day: ctx.demo.limits.day / 100 };
+    const six = module.rawSix ?? module.seriesSix.map(value => (Number.isFinite(value) ? value / 100 : null));
+    const day = module.rawDay ?? module.seriesDay.map(value => (Number.isFinite(value) ? value / 100 : null));
     module.alarmState = {
-      p1Consec: trailingOver(module.seriesSix, ctx.demo.limits.six, steps),
-      p2Consec: trailingOver(module.seriesDay, ctx.demo.limits.day, steps),
+      p1Consec: trailingOver(six, limits.six, steps),
+      p2Consec: trailingOver(day, limits.day, steps),
       ...module.activeState
     };
   }
@@ -667,5 +686,5 @@
     alarmAdvice: id => toAdvice(alarmCache.get(id)),   // 활성 경보가 아닌 경보의 점검 내용 (받아 둔 경우만)
     get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
     get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)
-    transforms: { toPercent, toKst, toModule, toSeries, toGrid, toHourly, trailingOver, toHistory, toFactors, tierInfo } };
+    transforms: { toPercent, toKst, toModule, toSeries, toGrid, rawPointValue, toHourly, trailingOver, toHistory, toFactors, tierInfo } };
 })();
