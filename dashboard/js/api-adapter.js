@@ -117,10 +117,37 @@
     return module;
   }
 
-  // 예측 추이 응답 → 퍼센트 배열 (응답 간격 그대로). 빈 값(null)은 null 로 둔다.
+  // 한 행의 값: fresh=false 행은 서버가 대기 중에 직전 값을 이어 쓴 것이라 실제 예측이 아니다 → 값 없음(null, 대기)으로 본다
+  function pointValue(point, key) {
+    return point?.fresh === false ? null : toPercent(point?.[key]);
+  }
+
+  // 예측 추이 응답 → 퍼센트 배열 (응답 간격 그대로). 빈 값(null)·fresh=false 행은 null 로 둔다.
   function toSeries(prediction, key) {
     const points = Array.isArray(prediction?.points) ? prediction.points : [];
-    return points.map(point => toPercent(point[key]));
+    return points.map(point => pointValue(point, key));
+  }
+
+  // 예측 추이 응답 → 기준 시각(as_of)에 맞춘 고정 간격 칸 배열 (오래된 칸 → 최신 칸, 마지막 칸 = as_of).
+  // 서버는 설비가 쉬던(대기) 구간을 행 누락 또는 fresh=false 행(값 이어 쓰기)으로 보낸다. 받은 순서대로 늘어놓으면
+  // 선이 대기 구간을 건너 이어지고 시각도 밀린다. 그래서 시각으로 칸을 맞추고, 행이 없거나 값이 없거나 fresh=false 인 칸은 null 로 둔다.
+  function toGrid(prediction, key, stepMinutes) {
+    const points = Array.isArray(prediction?.points) ? prediction.points : [];
+    const asOf = Date.parse(prediction?.as_of ?? '');
+    if (!Number.isFinite(asOf)) return toSeries(prediction, key);    // 기준 시각을 모르면 예전처럼 받은 순서대로
+    const hours = prediction?.hours ?? TREND_HOURS;
+    // 서버 구간은 (as_of-24h, as_of] 라 시작 시각 칸은 오지 않는다 → 끝만 포함한 칸 수 (24시간 · 10분 → 144칸).
+    // 첫 칸 = as_of-23h50m. 차트는 칸 간격(seriesStepMinutes)으로 x 위치를 계산하므로 왼쪽 끝 10분은 비워 둔다.
+    const count = Math.round(hours * 60 / stepMinutes);
+    const byMinute = new Map();                                      // 분 단위 시각 → 값
+    points.forEach(point => {
+      const time = Date.parse(point.ts ?? '');
+      if (Number.isFinite(time)) byMinute.set(Math.round(time / 60000), pointValue(point, key));
+    });
+    return Array.from({ length: count }, (_, index) => {
+      const minute = Math.round((asOf - (count - 1 - index) * stepMinutes * 60000) / 60000);
+      return byMinute.get(minute) ?? null;                           // 행이 없으면(대기) null
+    });
   }
 
   // 그래프용: 마지막 점부터 거꾸로 1시간마다 한 점씩 골라 시간 순으로 돌려준다 (화면은 25점, 1시간 간격 가정)
@@ -128,7 +155,7 @@
     const every = Math.max(1, Math.round(60 / (stepMinutes || 60)));
     const picked = [];
     for (let index = values.length - 1; index >= 0; index -= every) picked.unshift(values[index]);
-    return picked;   // null 이 섞이면 화면이 선 대신 현재값만 그린다
+    return picked;   // null 칸(대기·값 없음)은 그대로 둔다
   }
 
   // 마지막부터 연속으로 기준 이상인 횟수 (최대 limit). 화면의 '기준 초과 n/2회' 표시에 쓴다.
@@ -321,9 +348,10 @@
   // 추이 응답을 모듈에 넣는다 (그래프·연속 초과 계산용 배열)
   function applyPrediction(module, prediction) {
     const step = prediction.step_minutes ?? TREND_STEP_MINUTES;
-    module.seriesSix = toSeries(prediction, 'p1');          // 10분 간격 원본 (연속 초과 계산용)
-    module.seriesDay = toSeries(prediction, 'p2');
-    module.hourlySix = toHourly(module.seriesSix, step);    // 그래프용 1시간 간격
+    module.seriesSix = toGrid(prediction, 'p1', step);      // 10분 간격, 시각에 맞춘 칸 (대기 = null). 연속 초과 계산·그래프용
+    module.seriesDay = toGrid(prediction, 'p2', step);
+    module.seriesStepMinutes = step;                         // 칸 간격 (차트가 칸 → 시각 위치를 계산할 때 씀)
+    module.hourlySix = toHourly(module.seriesSix, step);    // 1시간 간격 (위험도 변화 카드용)
     module.hourlyDay = toHourly(module.seriesDay, step);
     module.alarmMarkers = prediction.alarms ?? [];
     module.limits = { six: toPercent(prediction.thr_p1), day: toPercent(prediction.thr_p2) };
@@ -374,12 +402,11 @@
 
   // 모듈 1대의 추이·경보 상세를 현재 시점으로 받는다 (실패해도 나머지 화면은 유지)
   async function fetchModuleDetail(module, warnings) {
-    if (module.status !== 'idle') {
-      try {
-        applyPrediction(module, await getJson(`/api/tools/${encodeURIComponent(module.id)}/predictions`, predictionQuery(minutes)));
-      } catch (error) {
-        warnings.push(`${module.id} 추이: ${error.message}`);
-      }
+    // 대기(idle) 설비도 추이를 받는다: 대기 전까지 쌓인 선은 그대로 보여 주고 대기 구간만 비운다
+    try {
+      applyPrediction(module, await getJson(`/api/tools/${encodeURIComponent(module.id)}/predictions`, predictionQuery(minutes)));
+    } catch (error) {
+      warnings.push(`${module.id} 추이: ${error.message}`);
     }
     module.seriesMinutes = minutes;   // 이 시점으로 받았다는 표시 (다시 받지 않게)
     if (module.alarm && !alarmCache.has(module.alarm.id)) {
@@ -640,5 +667,5 @@
     alarmAdvice: id => toAdvice(alarmCache.get(id)),   // 활성 경보가 아닌 경보의 점검 내용 (받아 둔 경우만)
     get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
     get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)
-    transforms: { toPercent, toKst, toModule, toSeries, toHourly, trailingOver, toHistory, toFactors, tierInfo } };
+    transforms: { toPercent, toKst, toModule, toSeries, toGrid, toHourly, trailingOver, toHistory, toFactors, tierInfo } };
 })();
