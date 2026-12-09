@@ -11,9 +11,12 @@
 
 - **왼쪽:** 설비 상태판(상태 필터 포함), 위험도 변화(현재 3시간 위험도, 증감, 권장 조치)
 - **오른쪽:** 냉각 고장 위험 추이(3시간·12시간 위험도, 최근 12시간 그래프, 경보 확인), 최근 조치 기록
-- **헤더:** 로그아웃·현재 계정, 데이터 기준 시각과 재생 막대(시험 구간 재생), 모델 정보 창(개요·판정 규칙·성능·학습 구성, 모델 버전·롤백 표), 해/달 테마 단추
+- **헤더:** 로그아웃·현재 계정, 데이터 기준 시각과 재생 막대(시험 구간 재생), 모델 정보 창(지금 쓰는 모델·경보 기준·성능 4개, 판정 규칙·학습 구성·모델 버전·롤백 표는 접힌 '상세 보기' 안), 화면 안내 다시 보기 **?** 단추, 해/달 테마 단추
 - **테마:** 기본은 크림 올리브 밝은 화면입니다. 헤더(로그인 화면 포함)의 해/달 단추로 어둡게 바꿀 수 있고, 선택은 `localStorage`(`wafers.theme`)에 남아 새로고침·로그아웃 뒤에도 유지됩니다.
 - **근거 보기:** 위험도를 누르면 산출 근거 창이 열립니다. 부위별 비중 막대 1줄, 위험을 높인 요인 상위 4개·낮춘 요인 상위 2개를 보여 주고 나머지는 접어 둡니다. 옆에 절면도가 추정 점검 부품을 강조합니다.
+- **화면 안내 오버레이:** 로그인 뒤 처음 한 번 3단계 클릭형 안내가 뜹니다(현황 파악 → 원인과 대응 → 모델 정보와 화면 도구). 헤더의 **?** 단추로 언제든 다시 열 수 있고, '다시 보지 않기'는 `localStorage`(`wafers.guide.hide`)에 남습니다.
+- **ⓘ 설명:** 카드 제목 옆 ⓘ 에 마우스를 올리거나 누르면 "이 숫자·색을 어떻게 읽나" 말풍선이 뜹니다.
+- **설비 대기 구간:** 대기 중인 시간은 위험 추이 선을 끊어 빈칸으로 두고, 옅은 바탕·점선과 '대기 중' 문구로 표시합니다(범례 '설비 대기'는 대기 구간이 있을 때만).
 - 로그인 직후에는 항상 상태 필터 **전체 설비·펼침**, 재생 막대 **맨 왼쪽(처음 시점)·정지**로 시작합니다.
 
 ## 실행 방법
@@ -40,8 +43,8 @@ wafers-dashboard-live-data/
 ├── dashboard/            # 2안 화면 (최종)
 │   ├── login.html        # 로그인 (시작 화면)
 │   ├── index.html        # 현황 화면 (마크업만)
-│   ├── css/              # 화면 스타일 (layout → board → detail → evidence-panel → responsive, 그 뒤 절면도·모델 버전 표)
-│   ├── js/               # 화면 스크립트 (theme, api-adapter, replay-bar, evidence, history, bootstrap 등)
+│   ├── css/              # 화면 스타일 (layout → board → detail → evidence-panel → responsive, 그 뒤 절면도 → 모델 버전 표 → 모델 정보 창 → 안내 오버레이 → ⓘ 말풍선)
+│   ├── js/               # 화면 스크립트 (theme, api-adapter, replay-bar, board-data, model-catalog, model-info, evidence, history, chart, bootstrap, mlops-panel, guide-overlay, help-texts·help-tips 등)
 │   └── assets/           # 근거 창에서 쓰는 절면도 v3 (ion-mill-v3.html)
 ├── proxy/                # 읽기 전용 중계와 실행 파일 (start_board.bat, start_local_board.bat, run_proxy.bat)
 ├── deploy/               # EC2 배포용 Nginx 설정 (nginx.conf)
@@ -54,11 +57,13 @@ wafers-dashboard-live-data/
 ├── mockups/              # 화면 시안·안내 자료
 │   ├── login-guide/      # 기능 안내 캡처와 생성 스크립트
 │   ├── overlay/          # 화면 위 안내(오버레이) 시안, 단계별 캡처(steps/)와 생성 스크립트
-│   └── quickguide/       # 퀵가이드 팝업 시안과 알람 확인 장면(gif·mp4)
+│   ├── quickguide/       # 퀵가이드 팝업 시안과 알람 확인 장면(gif·mp4)
+│   ├── tooltips/         # ⓘ 설명 말풍선 시안, 문구 후보(기능별_설명_문구_후보.md), 캡처 스크립트
+│   └── model-popup/      # 모델 정보 창 간소화 시안과 점검 캡처(check/)·스크립트
 └── standby-gap-mockup.png  # 설비 대기 구간 그래프 공백 처리 시안 이미지
 ```
 
-`_backup/`(수정 전 백업), `legacy/removed-cards/`(화면에서 뺀 카드 보관), `team-workspace/`(작업용 백업·캐시만 들어 있음)는 `.gitignore` 대상이라 로컬에만 있습니다.
+`_backup/`·`dashboard/_backup/`(수정 전 백업), `legacy/removed-cards/`(화면에서 뺀 카드 보관), `team-workspace/`(작업용 백업·캐시만 들어 있음)는 `.gitignore` 대상이라 로컬에만 있습니다.
 
 ## 주요 설정
 
@@ -67,7 +72,10 @@ wafers-dashboard-live-data/
 | 화면이 읽는 API 주소 (기본: 이 PC의 중계 `http://127.0.0.1:8001`), 대기 시간 | `dashboard/js/api-adapter.js`의 `DEFAULT_API_BASE` |
 | 중계 포트·메인 서버·허용 경로 | `proxy/readonly_proxy.py`의 `DEFAULT_PORT`, `DEFAULT_UPSTREAM`, `ALLOWED_PREFIXES` |
 | 재생 속도 단계 | `dashboard/js/replay-bar.js`의 `SPEEDS`, `DEFAULT_SPEED` |
-| 예시 데이터·모델 정보 창 고정 값 | `dashboard/js/board-data.js` |
+| 예시 데이터 | `dashboard/js/board-data.js` |
+| 모델 정보 창의 버전별 성능·구성 고정값 | `dashboard/js/model-catalog.js`의 `MODEL_CATALOG` |
+| ⓘ 말풍선 문구 / 붙일 위치 | `dashboard/js/help-texts.js` / `dashboard/js/help-tips.js`의 `PLACES` |
+| 화면 안내 오버레이 단계·문구 | `dashboard/js/guide-overlay.js` |
 | 테마 기본값·저장 키 / 밝은 테마 색 | `dashboard/js/theme.js` / `dashboard/css/layout.css`의 `html[data-theme="light"]` |
 
 ## 읽기 전용 안전 원칙
@@ -83,7 +91,9 @@ wafers-dashboard-live-data/
 - **로그인:** 예시 로그인입니다. 인증 API가 필요합니다.
 - **저장:** 경보 확인·조치 기록은 이 브라우저에만 남습니다. 저장 API가 필요합니다.
 - **작업지시·결재, 센서 추이:** 서버 API가 없어 화면에서 뺐습니다(다음 조치 카드 숨김, 센서 카드 보류).
-- **모델 정보 창:** 개요·판정 규칙·성능·학습 구성은 발표 자료 기준 **고정 문구**입니다(모델 버전·기준값만 서버 값). 새 모델이 확정되면 `board-data.js`를 고칠 예정이며, 장기적으로는 모델·평가 조회 API가 필요합니다.
+- **모델 정보 창:** 버전·기준값은 서버(`/api/models/active`, 없으면 `/api/tools` 기준값으로 판별) 값을 쓰고, 성능은 DB 성능 기록이 있으면 그 값을, 없으면 `model-catalog.js`의 버전별 고정값을 씁니다. 등록된 버전은 `cooling_3h12h_v1.0`(3시간·12시간)과 `d0_unweighted_v1.0`(6시간·24시간)이며, 목록에 없는 버전이면 성능 칸을 비웁니다.
+- **예측 구간 문구:** 화면 문구는 3시간·12시간 기준입니다. 서버가 6시간·24시간 모델을 주면 모델 정보 창에 "예측 구간이 화면 문구와 다르다"는 안내가 뜹니다.
+- **성능 수치 출처:** 3시간·12시간 모델의 정밀도(165/564건, 29.3%)와 평균 선행 시간(5.65시간)은 wafers-core에서 출처를 아직 찾지 못한 값입니다(`model-catalog.js` 주석 참고).
 - **CORS:** 메인 서버가 CORS를 허용하지 않아 이 PC의 중계로 우회합니다.
 
 위 항목은 DB팀 작업이 필요합니다. 필요한 필드와 API는 [대시보드·DB CRUD 명세](docs/대시보드·DB%20CRUD%20명세.md)를 보세요.

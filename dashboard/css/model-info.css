@@ -1,0 +1,50 @@
+/*
+ * 예측 모델 정보 창(#model-dialog) 간소화판 스타일. js/model-info.js 와 짝이다.
+ * 기존 테마 변수(--line, --muted, --priority-* 등)만 써서 밝은·어두운 화면을 함께 따른다.
+ * 창 크기·머리글은 layout.css(.chart-dialog.model-dialog, .model-section h3)를 그대로 쓴다.
+ */
+/* 지금 쓰는 모델 카드 */
+.model-card { display: grid; gap: 6px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--page); }
+.model-card-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.model-name { font-size: 17px; font-weight: 700; }
+.model-version { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.model-desc { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; word-break: keep-all; }
+.model-desc b { color: var(--text); }
+.model-notice { margin: 2px 0 0; padding: 6px 10px; border: 1px solid var(--banner-warn-line, var(--watch-border)); border-radius: 3px;
+  color: var(--banner-warn-text, var(--text)); background: var(--banner-warn-bg, var(--watch-tile)); font-size: 12px; line-height: 1.5; }
+
+/* 경보 기준: 꼬리표 + 문장 */
+.model-rule-list { display: grid; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.model-rule-list li { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--line); line-height: 1.6; word-break: keep-all; }
+.model-rule-list li:last-child { border-bottom: 0; }
+.model-rule-list b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.model-tag { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 3px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.model-tag-priority { border-color: var(--priority-border); color: var(--priority-signal); background: var(--priority-tile); }
+.model-tag-watch { border-color: var(--watch-border); color: var(--watch-signal); background: var(--watch-tile); }
+.model-tag-etc { color: var(--muted); background: var(--raised); }
+
+/* 성능 카드 4개 */
+.model-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.model-kpi { display: grid; gap: 4px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 4px; }
+.model-kpi span { color: var(--muted); font-size: 12px; }
+.model-kpi strong { font-family: var(--mono); font-size: 22px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.model-kpi small { color: var(--muted); font-size: 12px; line-height: 1.45; word-break: keep-all; }
+.model-perf-scope { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; word-break: keep-all; }
+.model-empty { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; }
+
+/* 상세 보기 (모델 관리자용): 처음엔 접힘 */
+.model-detail { border: 1px solid var(--line); border-radius: 4px; }
+.model-detail > summary { padding: 11px 14px; color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer; }
+.model-detail > summary:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.model-detail[open] > summary { border-bottom: 1px solid var(--line); }
+.model-detail-body { display: grid; gap: 16px; padding: 14px; }
+.model-detail h4 { margin: 0 0 6px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.model-detail .model-facts { font-size: 13px; }
+.model-detail .mlops-panel { padding-bottom: 0; border-bottom: 0; }
+
+@media (max-width: 580px) {
+  .model-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .model-rule-list li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .model-kpi strong { font-size: 20px; }
+}
+.model-detail .mlops-message:empty { display: none; }   /* 알림이 없을 때 빈 줄 여백 없앰 */

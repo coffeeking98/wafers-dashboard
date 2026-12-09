@@ -6,21 +6,7 @@
 const alarm03M02 = { id: 30302, firedAt: '2026-12-03T02:00:00+09:00', six: 20.1, title: '우선 조치 발령' };
 // 예시 사용자 (ERD users.name). 실제 화면에서는 로그인 세션의 사용자 이름을 쓴다.
 const demoUsers = { operations: '운영 책임자', maintenance: '설비 책임자' };
-// 모델 성능 (ERD evaluation_metrics). 서버 API에 없어서 발표 자료(최종 모델) 값을 고정으로 넣는다.
-// 발표에는 3시간·12시간을 나눈 시험 값과 신뢰구간이 없어 통합 값 하나만 보여준다. (예전 예시 값은 로컬 백업 team-workspace/BOARD_EX/_backup/option-2-split.before-ppt-20261207.html)
-const demoMetrics = {
-  evalSuite: '시험 구간 70~100% · 20대 · 약 4.5개월',
-  counting: '관측 고장 171건 · 사건·출동 단위 집계',
-  source: '발표 자료 기준 · 같은 시험 구간을 모델 비교에도 쓴 관찰값이며 신뢰구간은 없습니다'
-};
-// 지표 표시 정의: [키, 이름, 쉬운 설명, 형식, 값, 근거]. rate 는 0~1 비율 (화면에서 % 표시 + 막대)
-const metricDefs = [
-  ['recall', '고장 포착률', '관측된 냉각 고장 중 미리 경보한 비율', 'rate', 0.731, '125 / 171건'],
-  ['precision', '출동 적중률', '경보 출동 중 실제 고장으로 이어진 비율', 'rate', 0.293, '165 / 564건'],
-  ['falseAlarm', '오경보', '장비 1대가 한 주에 받는 오경보 수', 'perWeek', 1.68, '목표 주 2.0회 이하'],
-  ['leadHours', '선행 시간', '경보부터 고장까지 걸린 시간 (중앙값)', 'hours', 5.65, ''],
-  ['f2', 'F2 점수', '포착률에 무게를 둔 종합 점수 (0~1)', 'score', 0.562, 'R=20 비용절감 61.4% · F3 0.636']
-];
+// 모델 성능·구성 설명값은 모델 버전별로 js/model-catalog.js 에 있다 (모델 정보 창 전용).
 
 const demo = {
   snapshot: '2026-12-03T09:00:00+09:00',
@@ -30,19 +16,12 @@ const demo = {
   // 활성 모델 (ERD models). 기준값 thr_p1·thr_p2는 위 limits와 같은 값이다.
   // 아래 구성·규칙 값은 발표 자료(최종 모델) 기준. 배포 시각·설정 식별값은 발표에 없어 뺐다.
   model: {
-    version: 'v1.0', name: '냉각 손실 조기경보', isActive: true,
-    debounceSteps: 2, cooldownHours: 12, p1Escalation: true, stepMinutes: 10,
-    structure: 'LightGBM·XGBoost·CatBoost × 확장창 3폴드 = 경보당 9모델 (3시간·12시간 합계 18모델)',
-    blending: '폴드 가중 0.25·0.35·0.40 평균 → 3종 로짓 가중 결합 (스태킹 아님)',
-    footprint: '약 3.7MB (순수 18모델 3.5MB) · 서버 시작 때 한 번 읽음',
-    thresholdExact: { six: '0.081336', day: '0.127950' },
-    falseAlarmBudget: '3시간 주 1.07회 · 12시간 주 2.0회 (장비당)',
-    freshness: '최근 30분 이내 기록이 있을 때만 판단',
-    operatingPoint: '재현율 우선 (R=20 · F3 기준) · 오경보 예산 안에서 미탐 최소화',
-    training: '무가중 학습 · 조기 종료',
-    featureGroups: '고장 이력 8 · 센서·정비 10',
-    dataSplit: '학습 0~40% · 튜닝 40~55% · 보정 55~70% · 시험 70~100% (경계 72시간 버퍼)',
-    stage2Status: '비활성', featureCount: 18,
+    // version: 예시 모드 값. 서버 모드에서는 /api/tools 의 model_version(DB models.model_version)으로 바뀐다.
+    // 이름은 새 3시간·12시간 모델을 DB 로 내보낼 때 기본 이름(wafers-core ml/scripts/04_export_for_db.py)과 맞췄다.
+    version: 'cooling_3h12h_v1.0', name: '냉각 손실 조기경보', isActive: true,
+    // 판정 설정: DB models.debounce_steps·cooldown_hours 와 같은 값 (API 가 주지 않아 고정)
+    debounceSteps: 2, cooldownHours: 12, p1Escalation: true, stepMinutes: 10, freshMinutes: 30,
+    thresholdExact: { six: '0.081336', day: '0.127950' },   // 서버 원값(thr_p1·thr_p2)이 없을 때만 씀
     pressureRules: ['R2: 12시간 이상 정지 후 재가동 2시간 이내', 'R4: R2 또는 최근 24시간 고압 재발']
   },
   modules: [
