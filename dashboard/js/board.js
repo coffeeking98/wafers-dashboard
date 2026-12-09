@@ -140,8 +140,12 @@ function renderSnapshot() {
   const snapshot = byId('snapshot');
   snapshot.dateTime = kstDate.format(snapshotAt);
   snapshot.textContent = snapshot.dateTime.replaceAll('-', '.');
-  byId('limit-six').textContent = `3시간 기준 ${riskText(demo.limits.six)}`;
-  byId('limit-day').textContent = `12시간 기준 ${riskText(demo.limits.day)}`;
+  byId('limit-six').textContent = `${HORIZON_HOURS.six}시간 기준 ${riskText(demo.limits.six)}`;
+  byId('limit-day').textContent = `${HORIZON_HOURS.day}시간 기준 ${riskText(demo.limits.day)}`;
+  // 그래프 구간 글자는 CHART_HOURS 한 곳을 따른다 (index.html 의 '12시간'은 처음 그리기 전 자리 글자)
+  byId('trend-chart-title').textContent = `최근 ${CHART_HOURS}시간 위험 추이`;
+  byId('chart-history-empty').textContent = `최근 ${CHART_HOURS}시간에 표시할 조치 기록이 없습니다.`;
+  if (!chartDialog.open) byId('chart-dialog-title').textContent = `최근 ${CHART_HOURS}시간 위험 추이`;
   byId('chart-period').textContent = `최근 ${CHART_HOURS}시간 · ${kstDay.format(from)} ${kstTime.format(from)} – ${kstDay.format(snapshotAt)} ${kstTime.format(snapshotAt)} KST`;
 }
 // ===== 다시 그리기 입구: 재생 막대가 시점을 바꾸면 서버 연결 층이 부른다 (예시 모드에서는 쓰이지 않음) =====
@@ -150,6 +154,7 @@ function refreshBoard() {
   const filter = [...filterButtons].find(([, button]) => button.getAttribute('aria-pressed') === 'true')?.[0] ?? 'attention';
   const keepId = selected?.id;
   renderSnapshot();
+  renderModelInfo();   // 뒤늦게 받은 서버 기준값(thr_p1·thr_p2)이 모델 정보 창의 경보 기준 문장에도 반영되게
   // 상태판을 새 상태로 다시 만든다
   byId('summary').replaceChildren();
   byId('module-grid').replaceChildren();

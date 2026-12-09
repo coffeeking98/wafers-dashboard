@@ -48,3 +48,6 @@
   .model-kpi strong { font-size: 20px; }
 }
 .model-detail .mlops-message:empty { display: none; }   /* 알림이 없을 때 빈 줄 여백 없앰 */
+
+/* 출처를 확인 중인 성능 값 표시 (model-catalog.js 의 unverified) */
+.model-kpi-check { display: inline-block; margin-left: 2px; padding: 0 5px; border: 1px solid var(--watch-border, currentColor); border-radius: 3px; color: var(--text); font-size: 10.5px; font-style: normal; line-height: 16px; vertical-align: 1px; }

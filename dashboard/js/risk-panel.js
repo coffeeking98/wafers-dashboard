@@ -9,6 +9,14 @@ function setReading(id, value) {
   if (available) reading.append(element('span', 'risk-unit', '%'));
 }
 
+// 판정 상태 줄의 내용만 바꾼다. 줄 안의 ⓘ 단추(help-tips.js 가 붙임)는 지우지 않고 맨 끝에 둔다
+// → 재생 틱마다 다시 그려도 열어 둔 설명 말풍선이 닫히거나 키보드 초점이 빠지지 않는다
+function setStateLine(line, ...parts) {
+  const icon = line.querySelector(':scope > .help-i');
+  [...line.childNodes].forEach(node => { if (node !== icon) node.remove(); });
+  parts.forEach(part => line.insertBefore(typeof part === 'string' ? document.createTextNode(part) : part, icon));
+}
+
 // ===== 판정 진행 상태 (alarm_states) =====
 // 각 예측 구간: 경보 유지 중 → 유지 종료 시각 / 연속 초과 중 → n/기준회 / 그 외 → 기준 미만
 function renderReadingState(horizon, module) {
@@ -21,12 +29,15 @@ function renderReadingState(horizon, module) {
   const until = horizon === 'six' ? state.p1ActiveUntil : state.p2ActiveUntil;
   const consec = (horizon === 'six' ? state.p1Consec : state.p2Consec) ?? 0;
   line.className = 'reading-state';
-  line.replaceChildren();
   if (until) {
     // 경보가 유지 중이면 종료 시각을 먼저 보여준다.
     line.classList.add('is-active', module.status === 'priority' ? 'status-priority' : 'status-watch');
-    line.append(`경보 유지 · ${kstTime.format(Date.parse(until))}까지`);
-    line.title = `발령 후 ${demo.model.cooldownHours}시간 동안 경보를 유지합니다.`;
+    setStateLine(line, `경보 유지 · ${kstTime.format(Date.parse(until))}까지`);
+    line.title = '이 시각까지 같은 경보를 다시 울리지 않습니다.';   // 유지 시간은 서버 경보 값(active_until)을 그대로 쓴다
+  } else if (!Number.isFinite(demo.limits?.[horizon])) {
+    // 서버가 경보 기준값을 주지 않았다 → 초과 여부를 판단할 수 없다 (예시 기준값으로 판정하지 않음)
+    setStateLine(line, '기준값 없음');
+    line.title = '서버에서 경보 기준값을 받지 못했습니다.';
   } else if (consec > 0) {
     // 기준을 넘은 횟수를 점으로 보여주고, 발령까지 남은 횟수를 적는다.
     line.classList.add('is-counting');
@@ -35,11 +46,11 @@ function renderReadingState(horizon, module) {
     for (let step = 0; step < steps; step += 1) dots.append(element('i', step < consec ? 'on' : ''));
     const left = steps - consec;
     // 발령 조건을 채웠지만 3시간 경보가 이미 유지 중이면 그 경보로 함께 관리한다.
-    const note = left > 0 ? ` · ${left}회 더 넘으면 발령` : state.p1ActiveUntil ? ' · 3시간 경보로 관리' : '';
-    line.append(dots, `기준 초과 ${consec}/${steps}회${note}`);
+    const note = left > 0 ? ` · ${left}회 더 넘으면 발령` : state.p1ActiveUntil ? ` · ${HORIZON_HOURS.six}시간 경보로 관리` : '';
+    setStateLine(line, dots, `기준 초과 ${consec}/${steps}회${note}`);
     line.title = `${steps}회 연속으로 기준을 넘으면 경보가 발령됩니다.`;
   } else {
-    line.append('기준 미만');
+    setStateLine(line, '기준 미만');
     line.title = '';
   }
 }
@@ -78,7 +89,7 @@ function updateReading(horizon, value) {
 // ===== 위험도 변화 · 권장 조치 카드 (예전 다음 조치 카드 자리) =====
 // 읽기 데이터만 쓴다: 3시간 위험도 시계열(hourlySix, 1시간 고정 칸 · 마지막 칸 = 화면 기준 시각 · 빈 칸 null), 활성 경보, 경보 상세 권장 조치.
 // 재생 막대로 시점을 바꾸면 refreshBoard → showModule 로 다시 불려 그 시점 기준으로 계산된다.
-const RISK_DELTA_HOURS = 3;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~12, 단기 예측 구간 3시간에 맞춤). 바꾸면 문구도 함께 바뀐다
+const RISK_DELTA_HOURS = 3;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~11: 서버 1시간 칸이 12개라 12시간 전 칸은 없음. 단기 예측 구간 3시간에 맞춤). 바꾸면 문구도 함께 바뀐다
 const RISK_FLAT = 0.05;       // 이보다 작은 변화(%p)는 '변화 없음'
 
 // 순수 계산: { now, base, delta } (없는 값은 null)
@@ -125,8 +136,10 @@ function renderRiskBrief(module) {
     change.append(arrow, `${Math.abs(delta).toFixed(1)}%p ${up ? '증가' : '감소'}`);
   }
   const baseLine = byId('risk-brief-base');
-  baseLine.textContent = base != null ? `${kstTime.format(snapshotAt - RISK_DELTA_HOURS * hourMs)} 기준 ${riskText(base)}` : '';
-  baseLine.hidden = base == null;
+  // 지금 값이 없으면(대기·판단 보류) 비교하지 않으므로 이전 값 줄도 숨긴다 ('비교 불가' 옆에 숫자만 남지 않게)
+  const showBase = base != null && now != null;
+  baseLine.textContent = showBase ? `${kstTime.format(snapshotAt - RISK_DELTA_HOURS * hourMs)} 기준 ${riskText(base)}` : '';
+  baseLine.hidden = !showBase;
 
   const alarm = module?.alarm;
   const alarmText = byId('risk-brief-alarm');
@@ -134,7 +147,7 @@ function renderRiskBrief(module) {
   const firedAt = Date.parse(alarm?.firedAt ?? '');
   if (alarm && Number.isFinite(firedAt)) {
     alarmText.append(element('strong', null, `발령 후 ${elapsedText(snapshotAt - firedAt)} 경과`),
-      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${Number.isFinite(alarm.six) ? ` · 당시 ${riskText(alarm.six)}` : ''}`));
+      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${Number.isFinite(alarm.six) ? ` · 당시 ${alarmHorizonText(alarm)} ${riskText(alarm.six)}` : ''}`));   // P2 경보면 '당시 12시간'
   } else if (module?.status === 'idle') {
     alarmText.append(element('span', 'muted', serverMode ? '30분 이상 비가동 · 경보 판단 보류' : '비가동 · 경보 판단 보류'));
   } else {

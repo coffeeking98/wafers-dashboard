@@ -117,20 +117,32 @@ function renderModelPerf() {
     return;
   }
   const pct = value => `${(value * 100).toFixed(1)}%`;
+  // 고정값 중 출처를 아직 확인하지 못한 항목 (model-catalog.js 의 unverified). DB 값을 쓸 때는 표시하지 않는다
+  const unverified = new Set(m.source === 'fixed' ? entry?.unverified ?? [] : []);
   const cards = [
-    ['고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${m.recallCounts[0]}건을 미리 경보` : '실제 고장 중 미리 경보한 비율'],
-    ['출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
-    ['오경보', `주 ${m.faPerWeek.toFixed(2)}회`, Number.isFinite(m.faTarget) ? `장비 1대 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '장비 1대 기준'],
-    ['미리 알린 시간', `${m.leadHours.toFixed(1)}시간`, '경보부터 고장까지 (중앙값)']
+    ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${m.recallCounts[0]}건을 미리 경보` : '실제 고장 중 미리 경보한 비율'],
+    ['precision', '출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
+    ['faPerWeek', '오경보', `주 ${m.faPerWeek.toFixed(2)}회`, Number.isFinite(m.faTarget) ? `장비 1대 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '장비 1대 기준'],
+    ['leadHours', '미리 알린 시간', `${m.leadHours.toFixed(1)}시간`, '경보부터 고장까지 (중앙값)']
   ];
-  box.replaceChildren(...cards.map(([name, value, note]) => {
+  box.replaceChildren(...cards.map(([key, name, value, note]) => {
     const card = element('div', 'model-kpi');
-    card.append(element('span', null, name), element('strong', null, value), element('small', null, note));
+    const title = element('span', null, name);
+    if (unverified.has(key)) {
+      // 값은 그대로 두고 '확인 중' 표시만 붙인다 (값을 지어내지 않음)
+      const badge = element('em', 'model-kpi-check', '확인 중');
+      badge.title = '출처(wafers-core 평가 결과)를 확인하고 있는 값입니다';
+      title.append(' ', badge);
+    }
+    card.append(title, element('strong', null, value), element('small', null, note));
     return card;
   }));
   // 출처: DB 성능 기록이면 그렇다고 적고, 고정값이면 평가 범위만 적는다
   const basis = m.source === 'db' ? 'DB 성능 기록(시험 구간 70~100% · 장비 20대)' : (entry?.evalScope.split(' · ').slice(0, 3).join(' · ') ?? '');
-  scope.textContent = `${basis} 기준 · 고장을 놓치지 않는 쪽(포착률)을 우선해 기준을 정했습니다.`;
+  scope.textContent = `${basis} 기준 · 고장을 놓치지 않는 쪽(포착률)을 우선해 기준을 정했습니다.${unverified.size ? ' ‘확인 중’ 표시 값은 출처를 확인하고 있습니다.' : ''}`;
+  // 창 맨 아래 출처 문구: 성능을 DB 에서 받았는지 고정값인지에 맞춘다
+  const footnote = document.querySelector('#model-dialog .model-footnote');
+  if (footnote) footnote.textContent = m.source === 'db' ? '버전·경보 기준값과 성능은 서버(DB) 값, 구성은 버전별 고정 값입니다.' : '버전·경보 기준값은 서버(DB) 값, 성능·구성은 버전별 고정 값입니다.';
 }
 
 // ===== 지금 쓰는 모델 · 경보 기준 · 상세 =====
