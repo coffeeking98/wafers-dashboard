@@ -11,12 +11,13 @@
 (() => {
   // ===== ⓘ 를 붙일 자리 =====
   // 이름: [붙일 요소 선택자, 'in'(요소 안 맨 끝) | 'after'(요소 바로 뒤), 크기(''=18px | 'sm'=15px), 먼저 열 방향('down'|'up'), 말풍선 너비]
+  // 선택자를 배열로 주면 앞에서부터 보이는 요소를 찾는다 (좁은 화면에서 자리가 바뀌는 경우)
   const PLACES = {
     equipment: ['#equipment-title', 'in', '', 'up', 400],
     filter:    ['.priority-count', 'after', 'sm', 'down', 380],
     brief:     ['#risk-brief-title', 'in', '', 'up', 420],
     advice:    ['.risk-brief-advice h3', 'in', 'sm', 'down', 380],
-    trend:     ['#trend-title', 'in', '', 'down', 410],
+    trend:     [['#trend-chart-title', '#trend-title'], 'in', '', 'down', 410],   // 좁은 화면: 그래프 카드 제목('최근 12시간 위험 추이') / 넓은 화면: 카드 제목
     six:       ['.series-six dt', 'in', 'sm', 'down', 360],
     day:       ['.series-day dt', 'in', 'sm', 'down', 360],
     state:     ['#state-six', 'in', 'sm', 'down', 400],
@@ -71,7 +72,37 @@
 
   // ===== 아이콘 붙이기 =====
   function findHost(selector) {
+    if (Array.isArray(selector)) {
+      // 후보 중 지금 보이는 첫 요소 (없으면 마지막 후보의 요소)
+      const candidates = selector.map(one => findHost(one)).filter(Boolean);
+      return candidates.find(node => !node.closest('[hidden]')) || candidates.at(-1) || null;
+    }
     return [...document.querySelectorAll(selector)].find(node => !inGuide(node)) || null;
+  }
+
+  // 접근성: 제목 안에 ⓘ 단추가 들어가면 aria-labelledby 로 이름을 받는 구역 이름에 '… 설명'이 섞인다
+  // (예: '설비 상태판 설비 상태판 설명'). 그런 구역은 단추를 뺀 제목 글자를 aria-label 로 쓴다.
+  function labelText(node) {
+    if (!node) return '';
+    const copy = node.cloneNode(true);
+    copy.querySelectorAll('.help-i').forEach(icon => icon.remove());
+    return copy.textContent.replace(/\s+/g, ' ').trim();
+  }
+  function fixLabels() {
+    document.querySelectorAll('[aria-labelledby], [data-help-labelledby]').forEach(el => {
+      if (inGuide(el)) return;
+      // 다른 코드가 aria-labelledby 를 새로 정하면(좁은 화면 전환 등) 그 값을 기준으로 다시 계산한다
+      const ids = (el.getAttribute('aria-labelledby') || el.dataset.helpLabelledby || '').split(/\s+/).filter(Boolean);
+      const hosts = ids.map(id => document.getElementById(id));
+      if (!hosts.some(host => host?.querySelector(':scope > .help-i'))) {
+        if (el.dataset.helpLabelledby && !el.hasAttribute('aria-labelledby')) el.setAttribute('aria-label', hosts.map(labelText).join(' ').trim());
+        return;
+      }
+      el.dataset.helpLabelledby = ids.join(' ');
+      el.removeAttribute('aria-labelledby');
+      const text = hosts.map(labelText).join(' ').trim();
+      if (el.getAttribute('aria-label') !== text) el.setAttribute('aria-label', text);
+    });
   }
   function hasIcon(host, where, name) {
     const node = where === 'after' ? host.nextElementSibling : host.lastElementChild;
@@ -98,6 +129,7 @@
       const icon = makeIcon(name, size);
       if (where === 'after') host.after(icon); else host.append(icon);
     }
+    fixLabels();
     // 열린 말풍선의 아이콘이 사라졌거나 숨겨졌거나 안내 오버레이가 열렸으면 닫는다
     if (current && (!visible(current) || guideOpen())) close({ restoreFocus: false });
   }
@@ -253,9 +285,10 @@
 
   // ===== 시작 =====
   function start() {
+    if (!tip) buildTip();   // 단추의 aria-controls="help-tip" 이 처음부터 있는 요소를 가리키게 미리 만든다 (숨김 상태)
     ensureIcons();
     // 다른 화면 코드가 다시 그리면 빠진 아이콘을 붙이고, 창이 닫히거나 숨겨지면 말풍선을 닫는다
-    new MutationObserver(scheduleEnsure).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open'] });
+    new MutationObserver(scheduleEnsure).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'open', 'aria-labelledby'] });
     window.wafersHelp = { close, open: name => { const icon = document.querySelector(`.help-i[data-help="${name}"]`); if (icon) open(icon, true); } };   // 시험용
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

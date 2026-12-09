@@ -23,6 +23,8 @@ const MODEL_CATALOG = {
       leadHours: 5.65,                               // 출처 못 찾음 (대시보드 커밋 ebbedb3 값)
       f2: 0.562                                      // policy.py
     },
+    // 출처를 아직 찾지 못한 값 (wafers-core 에서 확인 전). 화면 카드에 '확인 중' 표시를 붙인다. 출처를 확인하면 이 목록에서 뺀다
+    unverified: ['precision', 'leadHours'],
     evalScope: '시험 구간 70~100% · 장비 20대 · 약 4.5개월 · 12시간 관측 창 고장 171건 · 사건·출동 단위 집계',
     structure: 'LightGBM·XGBoost·CatBoost 앙상블 · 3시간·12시간 합계 18모델 (약 3.7MB)',
     features: '18개 (고장 이력 8 · 센서·정비 10)'
