@@ -17,7 +17,7 @@ function toggleMarker(button, buttons, time, title, alarm) {
   marker = { timestamp: Date.parse(time), button, buttons, issuedRisk };
   buttons.forEach(trigger => trigger.setAttribute('aria-pressed', 'true'));
   const note = byId('chart-marker');
-  note.textContent = `${dateText(time)} KST · ${title}${issuedRisk ? ` · 당시 6시간 ${issuedRisk}` : ''}`;
+  note.textContent = `${dateText(time)} KST · ${title}${issuedRisk ? ` · 당시 3시간 ${issuedRisk}` : ''}`;
   note.hidden = false;
   canvas.setAttribute('aria-describedby', 'chart-period chart-marker');
   drawChart();
@@ -59,7 +59,7 @@ function getChartTrends(module) {
       limit: demo.limits.six, limitTone: color('--limit-six'), dash: [6, 5]
     }
   ].map(trend => {
-    const values = trend.values;
+    const values = trend.values?.slice(-(Math.floor(CHART_HOURS * 60 / slotMinutes) + 1));   // 그래프 구간(최근 CHART_HOURS시간)의 칸만 그린다 (서버 10분 칸 · 예시 1시간 칸)
     const finite = values?.filter(Number.isFinite).length ?? 0;              // 실제 값이 있는 점 수
     return { ...trend, slotMinutes, values: values?.length >= 2 && finite >= 1 ? values : [] };   // 빈 값이 섞여도 버리지 않음
   }).filter(trend => Number.isFinite(trend.latest) || trend.values.length);   // 현재값도 추이도 없으면 뺌
@@ -127,13 +127,14 @@ function drawChart() {
     context.fillText(`${value}%`, plot.left - 8, y);
   });
 
-  const ticks = width < 320 ? [0, 12, 24] : width < 550 ? [0, 8, 16, 24] : [0, 4, 8, 12, 16, 20, 24];
+  const tickEvery = width < 320 ? CHART_HOURS / 2 : width < 550 ? CHART_HOURS / 3 : CHART_HOURS / 6;   // 12시간 → 6·4·2시간 간격
+  const ticks = Array.from({ length: Math.round(CHART_HOURS / tickEvery) + 1 }, (_, index) => index * tickEvery);
   ticks.forEach(step => {
-    const x = xAt(step / 24);
+    const x = xAt(step / CHART_HOURS);
     line(x, plot.top, x, plot.bottom, grid);
-    context.textAlign = step === 0 ? 'left' : step === 24 ? 'right' : 'center';
+    context.textAlign = step === 0 ? 'left' : step === CHART_HOURS ? 'right' : 'center';
     const time = from + step * hourMs;
-    const label = step === 0 || step === 24 ? `${kstDay.format(time)} ${kstTime.format(time)}` : kstTime.format(time);
+    const label = step === 0 || step === CHART_HOURS ? `${kstDay.format(time)} ${kstTime.format(time)}` : kstTime.format(time);
     context.fillText(label, x, height - 8);
   });
 

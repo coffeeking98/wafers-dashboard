@@ -1,4 +1,4 @@
-// 위험 수치(6시간·24시간), 판정 진행 상태, 위험도 변화·권장 조치 카드.
+// 위험 수치(3시간·12시간), 판정 진행 상태, 위험도 변화·권장 조치 카드.
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
 'use strict';
 
@@ -34,8 +34,8 @@ function renderReadingState(horizon, module) {
     dots.setAttribute('aria-hidden', 'true');
     for (let step = 0; step < steps; step += 1) dots.append(element('i', step < consec ? 'on' : ''));
     const left = steps - consec;
-    // 발령 조건을 채웠지만 6시간 경보가 이미 유지 중이면 그 경보로 함께 관리한다.
-    const note = left > 0 ? ` · ${left}회 더 넘으면 발령` : state.p1ActiveUntil ? ' · 6시간 경보로 관리' : '';
+    // 발령 조건을 채웠지만 3시간 경보가 이미 유지 중이면 그 경보로 함께 관리한다.
+    const note = left > 0 ? ` · ${left}회 더 넘으면 발령` : state.p1ActiveUntil ? ' · 3시간 경보로 관리' : '';
     line.append(dots, `기준 초과 ${consec}/${steps}회${note}`);
     line.title = `${steps}회 연속으로 기준을 넘으면 경보가 발령됩니다.`;
   } else {
@@ -76,9 +76,9 @@ function updateReading(horizon, value) {
 }
 
 // ===== 위험도 변화 · 권장 조치 카드 (예전 다음 조치 카드 자리) =====
-// 읽기 데이터만 쓴다: 6시간 위험도 시계열(hourlySix, 1시간 간격 · 마지막 점 = 화면 기준 시각), 활성 경보, 경보 상세 권장 조치.
+// 읽기 데이터만 쓴다: 3시간 위험도 시계열(hourlySix, 1시간 고정 칸 · 마지막 칸 = 화면 기준 시각 · 빈 칸 null), 활성 경보, 경보 상세 권장 조치.
 // 재생 막대로 시점을 바꾸면 refreshBoard → showModule 로 다시 불려 그 시점 기준으로 계산된다.
-const RISK_DELTA_HOURS = 6;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~24). 바꾸면 문구도 함께 바뀐다
+const RISK_DELTA_HOURS = 3;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~12, 단기 예측 구간 3시간에 맞춤). 바꾸면 문구도 함께 바뀐다
 const RISK_FLAT = 0.05;       // 이보다 작은 변화(%p)는 '변화 없음'
 
 // 순수 계산: { now, base, delta } (없는 값은 null)
@@ -86,6 +86,7 @@ function riskChange(module, hours = RISK_DELTA_HOURS) {
   const values = Array.isArray(module?.hourlySix) ? module.hourlySix : [];
   const last = values.length ? values[values.length - 1] : null;
   const now = Number.isFinite(module?.six) ? module.six : Number.isFinite(last) ? last : null;
+  // 고정 시간 칸이므로 뒤에서 hours 번째 칸 = 정확히 기준 시각 - hours시간. 그 칸이 비어 있으면(null) 비교하지 않는다
   const baseValue = values.length > hours ? values[values.length - 1 - hours] : null;
   const base = Number.isFinite(baseValue) ? baseValue : null;
   return { now, base, delta: now != null && base != null ? now - base : null };

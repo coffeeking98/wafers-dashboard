@@ -32,7 +32,7 @@ const historyDrafts = new Map();
 // 기준 시각: 재생 막대로 시점이 바뀌면 renderSnapshot()에서 다시 계산한다
 let snapshotAt = Date.parse(demo.snapshot);
 
-let from = snapshotAt - 24 * hourMs;
+let from = snapshotAt - CHART_HOURS * hourMs;
 const filterButtons = new Map();
 const equipmentGroups = new Map();
 const moduleButtons = new Map();

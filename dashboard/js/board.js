@@ -129,7 +129,7 @@ function setFilter(status, announce = true, keepId = null) {
 // 기준 시각 표시 (헤더 · 추이 제목 · 기준일 · 차트 기간). 재생 시점이 바뀌면 다시 부른다.
 function renderSnapshot() {
   snapshotAt = Date.parse(demo.snapshot);
-  from = snapshotAt - 24 * hourMs;
+  from = snapshotAt - CHART_HOURS * hourMs;
   const snapshotTime = kstTime.format(snapshotAt);
   const headerSnapshotTime = byId('header-snapshot-time');
   headerSnapshotTime.dateTime = demo.snapshot;
@@ -140,9 +140,9 @@ function renderSnapshot() {
   const snapshot = byId('snapshot');
   snapshot.dateTime = kstDate.format(snapshotAt);
   snapshot.textContent = snapshot.dateTime.replaceAll('-', '.');
-  byId('limit-six').textContent = `6시간 기준 ${riskText(demo.limits.six)}`;
-  byId('limit-day').textContent = `24시간 기준 ${riskText(demo.limits.day)}`;
-  byId('chart-period').textContent = `최근 24시간 · ${kstDay.format(from)} ${kstTime.format(from)} – ${kstDay.format(snapshotAt)} ${kstTime.format(snapshotAt)} KST`;
+  byId('limit-six').textContent = `3시간 기준 ${riskText(demo.limits.six)}`;
+  byId('limit-day').textContent = `12시간 기준 ${riskText(demo.limits.day)}`;
+  byId('chart-period').textContent = `최근 ${CHART_HOURS}시간 · ${kstDay.format(from)} ${kstTime.format(from)} – ${kstDay.format(snapshotAt)} ${kstTime.format(snapshotAt)} KST`;
 }
 // ===== 다시 그리기 입구: 재생 막대가 시점을 바꾸면 서버 연결 층이 부른다 (예시 모드에서는 쓰이지 않음) =====
 function refreshBoard() {
