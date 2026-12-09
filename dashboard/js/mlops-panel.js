@@ -157,16 +157,22 @@
 
   function mount() {
     // 이미 패널이 있으면 중복 삽입하지 않는다. 기존 모델 대화상자와 화면 테마를 재사용한다.
+    // 간소화된 모델 정보 창에서는 '상세 보기' 안 자리(#model-registry-slot)에 넣는다. 자리가 없으면 예전처럼 본문 맨 앞.
     const body = document.querySelector('#model-dialog .model-dialog-body');
+    const slot = document.getElementById('model-registry-slot');
     if (!body || document.getElementById('mlops-models')) return;
     panel = node('section', undefined, 'mlops-panel'); panel.id = 'mlops-models';
-    panel.innerHTML = '<h3>모델 버전 · 승격 게이트 · 롤백</h3><p class="mlops-source" data-scope></p>' +
+    // 레지스트리 이름(v1.0 등)은 MLOps 파일 레지스트리 시연용 이름이라, 화면 경보를 계산하는 DB 모델 버전과 따로 표시한다
+    panel.innerHTML = '<h3>레지스트리 버전 · 전환/롤백 (MLOps)</h3>' +
+      '<p>화면 경보는 위의 DB 모델 버전으로 계산합니다. 아래 v1.0 등은 MLOps 파일 레지스트리에 등록된 시연용 이름입니다.</p>' +
+      '<p class="mlops-source" data-scope></p>' +
       '<p data-mode></p><div class="mlops-table-wrap"><table class="mlops-table">' +
-      '<caption class="sr-only">등록 버전 및 승격 게이트</caption><thead><tr><th>버전</th><th>상태</th>' +
+      '<caption class="sr-only">레지스트리 등록 버전 및 승격 게이트</caption><thead><tr><th>레지스트리 버전</th><th>상태</th>' +
       '<th>재현율 / F2</th><th>FA/주</th><th>게이트</th><th>제어</th></tr></thead><tbody></tbody></table></div>' +
       '<p>교육용 경량 프로토타입 · 파일 레지스트리 구현 완료 · PostgreSQL 실쓰기·상시 워커는 추후 확장</p>';
     notice = node('p', '', 'mlops-message'); notice.setAttribute('role', 'status');
-    panel.append(notice); body.prepend(panel);
+    panel.append(notice);
+    if (slot) slot.replaceWith(panel); else body.prepend(panel);
     refresh();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });

@@ -15,8 +15,10 @@
   <link rel="stylesheet" href="./css/evidence-panel.css?v=20261208t">
   <link rel="stylesheet" href="./css/responsive.css?v=20261208a">   <!-- 너비별 조정은 맨 뒤에 -->
   <link rel="stylesheet" href="./css/evidence-cutaway.css?v=20261208t">
-  <link rel="stylesheet" href="./css/mlops-panel.css?v=20261208t">
+  <link rel="stylesheet" href="./css/mlops-panel.css?v=20261209m">
+  <link rel="stylesheet" href="./css/model-info.css?v=20261209m">   <!-- 모델 정보 창 간소화판 -->
   <link rel="stylesheet" href="./css/guide-overlay.css?v=20261209a">   <!-- 화면 안내 오버레이 (3단계). 이 줄과 아래 guide-overlay.js 줄을 지우면 안내만 빠진다 -->
+  <link rel="stylesheet" href="./css/help-tips.css?v=20261209b">   <!-- 기능별 ⓘ 설명 말풍선. 이 줄과 아래 help-texts.js·help-tips.js 두 줄을 지우면 ⓘ 만 빠진다 -->
 </head>
 <body id="overview">
   <a class="skip-link" href="#dashboard">본문 바로가기</a>
@@ -248,35 +250,46 @@
         <button class="history-control chart-dialog-close" id="model-close" type="button" autofocus>닫기</button>
       </div>
     </header>
+    <!-- 간소화판 (2026-12-09): 운영자용 3덩어리 + 접힌 상세 보기. 채우는 코드는 js/model-info.js, 버전별 고정값은 js/model-catalog.js
+         이전 본문(개요·판정 규칙 표·성능 표·학습 구성)은 _backup/model-popup-20261209/index.html -->
     <div class="model-dialog-body">
-      <section class="model-section" aria-labelledby="model-overview-title">
-        <h3 id="model-overview-title">개요</h3>
-        <dl class="model-facts" id="model-overview"></dl>
+      <section class="model-section" aria-labelledby="model-now-title">
+        <h3 id="model-now-title">지금 쓰는 모델</h3>
+        <div class="model-card">
+          <div class="model-card-row">
+            <span class="model-name" id="model-name"></span>
+            <span class="model-version mono" id="model-version"></span>
+            <span class="model-active" id="model-state"></span>
+          </div>
+          <p class="model-desc" id="model-desc"></p>
+          <p class="model-notice" id="model-notice" role="note" hidden></p>
+        </div>
       </section>
       <section class="model-section" aria-labelledby="model-rules-title">
-        <h3 id="model-rules-title">경보 판정 규칙</h3>
-        <table class="model-rules">
-          <thead><tr><th scope="col">항목</th><th scope="col">값</th><th scope="col">화면에서 쓰는 곳</th></tr></thead>
-          <tbody id="model-rules"></tbody>
-        </table>
+        <h3 id="model-rules-title">경보는 언제 울리나요</h3>
+        <ul class="model-rule-list" id="model-rules"></ul>
       </section>
-      <!-- 모델 성능 (ERD evaluation_metrics: subset, track_or_rule, metric_name, metric_value, ci_lo, ci_hi) -->
+      <!-- 성능: DB·API에 화면용 값이 없어 버전별 고정값(model-catalog.js) -->
       <section class="model-section" aria-labelledby="model-perf-title">
-        <h3 id="model-perf-title">모델 성능</h3>
-        <!-- 평가 범위 버튼(전체·최근 30일)은 발표 자료에 해당 값이 없어 뺐다 -->
-        <p class="model-perf-lead" id="model-perf-lead"></p>
-        <table class="model-perf">
-          <caption class="sr-only">시험 구간 모델 성능 지표 (3시간·12시간 통합)</caption>
-          <thead><tr><th scope="col">지표</th><th scope="col">값 (통합)</th><th scope="col">근거</th></tr></thead>
-          <tbody id="model-perf-rows"></tbody>
-        </table>
-        <p class="model-perf-meta" id="model-perf-meta"></p>
+        <h3 id="model-perf-title">얼마나 잘 맞나요</h3>
+        <div class="model-kpis" id="model-kpis"></div>
+        <p class="model-perf-scope" id="model-perf-scope"></p>
       </section>
-      <section class="model-section" aria-labelledby="model-config-title">
-        <h3 id="model-config-title">학습 구성</h3>
-        <dl class="model-facts" id="model-config"></dl>
-      </section>
-      <p class="model-footnote">모델 구성·판정 규칙·성능은 발표 자료(최종 모델) 기준 고정 값입니다. 기준값 퍼센트와 모델 버전은 서버 값을 씁니다. 연동 시 models·evaluation_metrics 테이블 값으로 바꿉니다.</p>
+      <details class="model-detail" id="model-detail">
+        <summary>상세 보기 (모델 관리자용)</summary>
+        <div class="model-detail-body">
+          <div id="model-registry-slot"></div>   <!-- mlops-panel.js 가 레지스트리 버전 표로 바꿔 넣는다 -->
+          <div>
+            <h4>판정 세부</h4>
+            <dl class="model-facts" id="model-detail-rules"></dl>
+          </div>
+          <div>
+            <h4>모델 구성 · 평가</h4>
+            <dl class="model-facts" id="model-detail-config"></dl>
+          </div>
+        </div>
+      </details>
+      <p class="model-footnote">버전·경보 기준값은 서버(DB) 값, 성능·구성은 버전별 고정 값입니다.</p>
     </div>
   </dialog>
 
@@ -346,7 +359,7 @@
 
   <script src="./js/evidence-cutaway.js?v=20261208t"></script>
   <!-- 서버 조회 연결 층 (GET 전용). 이 줄과 api-adapter.js 를 지우면 예시 데이터 화면으로 돌아간다 -->
-  <script src="./js/api-adapter.js?v=20261209b"></script>
+  <script src="./js/api-adapter.js?v=20261209m"></script>
   <!-- 재생 막대 (서버 데이터일 때만 헤더에 나타남). 이 줄과 replay-bar.js 를 지우면 재생 막대만 빠진다.
        ?v= 는 브라우저가 예전 파일을 쓰지 않게 하는 표시: 파일을 고치면 값을 바꾼다 -->
   <script src="./js/replay-bar.js?v=20261208c"></script>
@@ -354,10 +367,11 @@
        순서 규칙: board-utils → board-data → board-state 는 먼저(읽는 즉시 서로의 값을 씀), bootstrap 은 맨 마지막.
        나머지는 함수 정의만 있어 순서가 자유롭지만 이 순서를 유지한다. 모든 파일이 같은 전역 범위를 쓰므로 최상위 이름이 겹치면 안 된다. -->
   <script src="./js/board-utils.js?v=20261209a"></script>
-  <script src="./js/board-data.js?v=20261209b"></script>
+  <script src="./js/board-data.js?v=20261209m"></script>
   <script src="./js/board-state.js?v=20261209a"></script>
   <script src="./js/board.js?v=20261209a"></script>
-  <script src="./js/model-info.js?v=20261209a"></script>
+  <script src="./js/model-catalog.js?v=20261209m"></script>   <!-- 모델 버전별 고정 설명값 (model-info.js 가 읽음) -->
+  <script src="./js/model-info.js?v=20261209m"></script>
   <script src="./js/risk-panel.js?v=20261209b"></script>
   <script src="./js/evidence.js?v=20261208c"></script>
   <script src="./js/show-module.js?v=20261209a"></script>
@@ -365,8 +379,11 @@
   <script src="./js/alarm-ack.js?v=20261208a"></script>
   <script src="./js/chart.js?v=20261209a"></script>
   <script src="./js/bootstrap.js?v=20261209a"></script>
-  <script src="./js/mlops-panel.js?v=20261209b"></script>
+  <script src="./js/mlops-panel.js?v=20261209m"></script>
   <!-- 화면 안내 오버레이: 로그인 후 첫 접속에 1회 자동 표시, 헤더 ? 버튼으로 다시 열기. 화면 파일을 읽기만 한다 -->
-  <script src="./js/guide-overlay.js?v=20261209a"></script>
+  <script src="./js/guide-overlay.js?v=20261209m"></script>
+  <!-- 기능별 ⓘ 설명 말풍선: 문구는 help-texts.js 한 곳에서 고친다 (문구 파일을 먼저 읽는다). 화면 파일을 읽기만 한다 -->
+  <script src="./js/help-texts.js?v=20261209c"></script>
+  <script src="./js/help-tips.js?v=20261209b"></script>
 </body>
 </html>

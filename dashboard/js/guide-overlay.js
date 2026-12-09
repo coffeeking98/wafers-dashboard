@@ -93,10 +93,10 @@
           text: () => '누르면 ⑥-1 모델 정보 창이 열립니다.' },
         { no: '6-1', title: '모델 정보 창', preview: 'model', sub: '‘모델 정보’를 누르면 가운데에 열립니다',
           points: () => [
-            ['가', '버전 · 승격 게이트', '운영 중인 모델 버전과 재현율·F2·주간 오경보 수'],
-            ['나', '개요', `모델 구성, 예측 간격(${stepMinutes()}분마다 3시간·12시간 위험도 계산)`],
+            ['가', '지금 쓰는 모델', `운영 중인 모델 버전과 예측 간격(${stepMinutes()}분마다 3시간·12시간 위험도 계산)`],
+            ['나', '경보 기준', '우선 점검·관찰이 언제 울리는지 기준값과 함께 보여줍니다'],
           ],
-          note: '창을 내리면 경보 판정 규칙과 성능 지표가 이어집니다.' },
+          note: '창을 내리면 성능 지표 4개와 접힌 상세 보기(레지스트리 버전·판정 세부)가 이어집니다.' },
         { no: '7', title: '재생 막대 · 화면 밝기',
           targets: [['.replay-bar', '.replay-fold'], ['[data-theme-toggle]', '#guide-open']],
           text: () => '지난 시점을 재생해 위험 변화를 다시 봅니다. 오른쪽 해/달 버튼은 밝은·어두운 화면 전환, ? 버튼은 이 안내 다시 보기입니다.' },
@@ -433,8 +433,8 @@
     const wrap = make('div', dialog.className);
     Object.assign(wrap.style, { width: '720px', maxHeight: 'none', margin: '0', overflow: 'hidden' });
     [...dialog.children].forEach(child => wrap.append(stripClone(child.cloneNode(true))));
-    markBadge(wrap.querySelector('.mlops-panel'), '가');
-    markBadge(wrap.querySelector('[aria-labelledby="model-overview-title"]'), '나');
+    markBadge(wrap.querySelector('[aria-labelledby="model-now-title"]'), '가');
+    markBadge(wrap.querySelector('[aria-labelledby="model-rules-title"]'), '나');
     return { node: wrap, width: 720 };
   }
 

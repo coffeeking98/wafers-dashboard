@@ -258,6 +258,25 @@
     }
   }
 
+  // ===== 모델 정보 창용 조회 (DB models · evaluation_metrics) =====
+  // 로컬 시험 API(wafers-core api/app/routers/models.py)에만 있는 경로라, 실패해도 알림 줄에 올리지 않고 null 을 돌려준다.
+  // 성능은 시험 구간 전체 20대 · 경보 통합(P1_OR_P2) 행만 쓴다 (화면 카드 4개와 같은 기준).
+  async function loadModel() {
+    if (!enabled) return null;
+    try {
+      const active = await getJson('/api/models/active');
+      let metrics = [];
+      try {
+        const body = await getJson(`/api/models/${encodeURIComponent(active.model_version)}/metrics`,
+          { eval_suite: 'test_70_100', subset: 'all_20', track: 'P1_OR_P2' });
+        metrics = Array.isArray(body.metrics) ? body.metrics : [];
+      } catch { /* 지표 경로가 없으면 성능은 고정값 */ }
+      return { active, metrics };
+    } catch {
+      return null;   // 모델 경로가 없는 서버 (develop API·운영 중계 등)
+    }
+  }
+
   // ===== 화면 알림 줄 (불러오는 중 · 실패 · 일부 누락) =====
   let banner;
   function showBanner(tone, text) {
@@ -682,7 +701,7 @@
 
   // 화면에서 쓰는 입구. 변환 함수는 확인·테스트용으로 함께 내보낸다.
   window.wafersApi = {
-    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, loadReplayState, loginStamp, canWrite, createMaintenanceLog,
+    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, loadModel, loadReplayState, loginStamp, canWrite, createMaintenanceLog,
     alarmAdvice: id => toAdvice(alarmCache.get(id)),   // 활성 경보가 아닌 경보의 점검 내용 (받아 둔 경우만)
     get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
     get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)
