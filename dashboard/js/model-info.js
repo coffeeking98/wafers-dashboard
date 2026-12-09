@@ -119,11 +119,15 @@ function renderModelPerf() {
   const pct = value => `${(value * 100).toFixed(1)}%`;
   // 고정값 중 출처를 아직 확인하지 못한 항목 (model-catalog.js 의 unverified). DB 값을 쓸 때는 표시하지 않는다
   const unverified = new Set(m.source === 'fixed' ? entry?.unverified ?? [] : []);
+  // 비율로 계산한 건수 (model-catalog.js 의 estimatedCounts). DB 값이어도 건수는 고정값을 붙이므로 출처와 무관하게 표시한다
+  const estimated = new Set(entry?.estimatedCounts ?? []);
+  const about = key => (estimated.has(key) ? '약 ' : '');   // 계산값이면 '약 ' 을 붙여 확정 건수처럼 보이지 않게
   const cards = [
-    ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${m.recallCounts[0]}건을 미리 경보` : '실제 고장 중 미리 경보한 비율'],
-    ['precision', '출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
+    ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${about('recall')}${m.recallCounts[0]}건을 미리 경보${estimated.has('recall') ? ' (비율로 계산)' : ''}` : '실제 고장 중 미리 경보한 비율'],
+    ['precision', '출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${about('precision')}${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
     ['faPerWeek', '오경보', `주 ${m.faPerWeek.toFixed(2)}회`, Number.isFinite(m.faTarget) ? `장비 1대 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '장비 1대 기준'],
-    ['leadHours', '미리 알린 시간', `${m.leadHours.toFixed(1)}시간`, '경보부터 고장까지 (중앙값)']
+    // 용어는 '중앙값'으로 통일 (DB 지표 이름 lead_median_hours). 출처 확인 전이면 같은 줄에 '출처 확인 중'을 함께 적는다
+    ['leadHours', '미리 알린 시간', `${m.leadHours.toFixed(1)}시간`, `경보부터 고장까지 중앙값${unverified.has('leadHours') ? ' · 출처 확인 중' : ''}`]
   ];
   box.replaceChildren(...cards.map(([key, name, value, note]) => {
     const card = element('div', 'model-kpi');
@@ -139,7 +143,8 @@ function renderModelPerf() {
   }));
   // 출처: DB 성능 기록이면 그렇다고 적고, 고정값이면 평가 범위만 적는다
   const basis = m.source === 'db' ? 'DB 성능 기록(시험 구간 70~100% · 장비 20대)' : (entry?.evalScope.split(' · ').slice(0, 3).join(' · ') ?? '');
-  scope.textContent = `${basis} 기준 · 고장을 놓치지 않는 쪽(포착률)을 우선해 기준을 정했습니다.${unverified.size ? ' ‘확인 중’ 표시 값은 출처를 확인하고 있습니다.' : ''}`;
+  const estimatedShown = [...estimated].some(key => m[`${key}Counts`]);   // '약 n건' 이 실제로 화면에 나왔는지
+  scope.textContent = `${basis} 기준 · 고장을 놓치지 않는 쪽(포착률)을 우선해 기준을 정했습니다.${unverified.size ? ' ‘확인 중’ 표시 값은 출처를 확인하고 있습니다.' : ''}${estimatedShown ? ' ‘약’ 건수는 비율로 계산한 값입니다.' : ''}`;
   // 창 맨 아래 출처 문구: 성능을 DB 에서 받았는지 고정값인지에 맞춘다
   const footnote = document.querySelector('#model-dialog .model-footnote');
   if (footnote) footnote.textContent = m.source === 'db' ? '버전·경보 기준값과 성능은 서버(DB) 값, 구성은 버전별 고정 값입니다.' : '버전·경보 기준값은 서버(DB) 값, 성능·구성은 버전별 고정 값입니다.';

@@ -85,8 +85,12 @@
   }
 
   // 경보 등급(P1_new 등) → 화면 제목과 예측 구간
+  // 고압 재가동 규칙 경보(PRESSURE_HIGH_R2·R4)는 3시간·12시간 확률 예측 경보가 아니다 → horizon 'rule' 로 따로 둔다
+  // (wafers-core api/app/fleet_state.py RULE_TIERS). 이 경보에는 '당시 n시간 위험도(%)'를 붙이지 않는다
   function tierInfo(tier) {
     const text = String(tier ?? '');
+    const rule = /^PRESSURE_HIGH_(R\d+)$/.exec(text)?.[1];   // 'PRESSURE_HIGH_R2' → 'R2'
+    if (rule) return { horizon: 'rule', rule, title: `고압 규칙 경보 ${rule} 발령` };
     if (text.startsWith('P2')) return { horizon: 'day', title: '12시간 위험 경보 발령' };
     return { horizon: 'six', title: '3시간 위험 경보 발령' };   // P1 또는 알 수 없으면 3시간으로
   }
@@ -104,18 +108,23 @@
     const active = tool.active_alarm;
     if (active?.alarm_id != null) {
       const info = tierInfo(active.alarm_tier);
+      const isRule = info.horizon === 'rule';
       module.alarm = {
         id: active.alarm_id,
         firedAt: toKst(active.fired_ts),
-        six: toPercent(active.alarm_prob),                 // 화면 표기: 발령 당시 위험도 (P2 경보면 12시간 값)
-        horizon: info.horizon,                              // 이 경보의 예측 구간 (six = 3시간, day = 12시간). 문구가 이 값을 따른다
+        // 화면 표기: 발령 당시 위험도 (P2 경보면 12시간 값). 고압 규칙 경보는 확률 경보가 아니므로 비운다 → '당시 n시간 %' 가 붙지 않음
+        six: isRule ? null : toPercent(active.alarm_prob),
+        horizon: info.horizon,                              // 이 경보의 예측 구간 (six = 3시간, day = 12시간, rule = 고압 규칙). 문구가 이 값을 따른다
         title: info.title,
         tier: active.alarm_tier
       };
-      // 경보 유지 종료 시각: P1 → 3시간 줄, P2 → 12시간 줄
-      module.alarmState = info.horizon === 'six'
-        ? { p1ActiveUntil: toKst(active.active_until) }
-        : { p2ActiveUntil: toKst(active.active_until) };
+      if (isRule) module.alarm.rule = info.rule;            // 'R2' / 'R4'
+      // 경보 유지 종료 시각: P1 → 3시간 줄, P2 → 12시간 줄, 고압 규칙 → 규칙 줄(R2·R4 관찰)
+      module.alarmState = isRule
+        ? { [`${info.rule.toLowerCase()}ActiveUntil`]: toKst(active.active_until) }   // r2ActiveUntil / r4ActiveUntil
+        : info.horizon === 'six'
+          ? { p1ActiveUntil: toKst(active.active_until) }
+          : { p2ActiveUntil: toKst(active.active_until) };
     }
     return module;
   }
@@ -196,7 +205,9 @@
   function toAlarmHistory(marker, module) {
     const isActive = module.alarm?.id === marker.alarm_id;
     const info = tierInfo(marker.alarm_tier);
-    const detail = isActive && Number.isFinite(module.alarm.six) ? `발령 당시 ${alarmHorizonText(module.alarm)} 위험도 ${module.alarm.six.toFixed(1)}%` : `경보 #${marker.alarm_id}`;
+    // 고압 규칙 경보: 확률(%) 대신 규칙 이름만 적는다
+    const detail = info.horizon === 'rule' ? `고압 재가동 규칙 ${info.rule} · 경보 #${marker.alarm_id}`
+      : isActive && Number.isFinite(module.alarm.six) ? `발령 당시 ${alarmHorizonText(module.alarm)} 위험도 ${module.alarm.six.toFixed(1)}%` : `경보 #${marker.alarm_id}`;
     return [toKst(marker.fired_ts), info.title, detail, isActive ? module.alarm : null, { operator: '시스템', kind: 'alarm', alarmId: marker.alarm_id }];
   }
 
@@ -410,7 +421,9 @@
     const detail = module.alarm ? alarmCache.get(module.alarm.id) : null;
     if (!detail) return;
     const factors = toFactors(detail);
-    if (factors.length) ctx.demoFactors[module.id] = { [tierInfo(module.alarm.tier).horizon]: factors };
+    const horizon = tierInfo(module.alarm.tier).horizon;
+    // 근거 창은 3시간·12시간 위험도 칸에만 있다. 고압 규칙 경보(rule)의 요인은 어느 칸에도 넣지 않는다
+    if (factors.length && horizon !== 'rule') ctx.demoFactors[module.id] = { [horizon]: factors };
     const top = [...(detail.subsystems ?? [])].sort((a, b) => (b.risk_share_pct ?? 0) - (a.risk_share_pct ?? 0))[0];
     if (top) module.action = `${top.subsystem} · ${top.top_action ?? '점검'}`;
     module.apiSubsystems = detail.subsystems ?? [];   // 부위별 집계 원본 (추후 화면용)

@@ -13,7 +13,8 @@ function toggleMarker(button, buttons, time, title, alarm) {
     return;
   }
   clearMarker(false);
-  const issuedRisk = alarm ? riskText(alarm.six) : '';
+  // 고압 규칙 경보(R2·R4)는 확률 경보가 아니므로 '당시 n시간 %' 를 붙이지 않는다 (riskText(null) 이 '—' 를 돌려주므로 따로 막음)
+  const issuedRisk = alarm && !isRuleAlarm(alarm) ? riskText(alarm.six) : '';
   marker = { timestamp: Date.parse(time), button, buttons, issuedRisk };
   buttons.forEach(trigger => trigger.setAttribute('aria-pressed', 'true'));
   const note = byId('chart-marker');

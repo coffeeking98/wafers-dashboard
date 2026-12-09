@@ -39,6 +39,8 @@ const CHART_HOURS = 12;   // 추이 그래프 구간(시간). api-adapter.js 는
 const HORIZON_HOURS = { six: 3, day: 12 };
 // 경보가 어느 예측 구간에서 났는지 → '3시간' / '12시간' (서버 경보 등급 P1 → six, P2 → day. 모르면 3시간)
 const alarmHorizonText = alarm => `${HORIZON_HOURS[alarm?.horizon === 'day' ? 'day' : 'six']}시간`;
+// 고압 재가동 규칙 경보(서버 PRESSURE_HIGH_R2·R4 → horizon 'rule')인지. 확률 예측 경보가 아니라서 '당시 n시간 %' 를 붙이지 않는다
+const isRuleAlarm = alarm => alarm?.horizon === 'rule';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
