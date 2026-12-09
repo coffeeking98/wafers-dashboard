@@ -13,11 +13,12 @@ function toggleMarker(button, buttons, time, title, alarm) {
     return;
   }
   clearMarker(false);
-  const issuedRisk = alarm ? riskText(alarm.six) : '';
+  // 고압 규칙 경보(R2·R4)는 확률 경보가 아니므로 '당시 n시간 %' 를 붙이지 않는다 (riskText(null) 이 '—' 를 돌려주므로 따로 막음)
+  const issuedRisk = alarm && !isRuleAlarm(alarm) ? riskText(alarm.six) : '';
   marker = { timestamp: Date.parse(time), button, buttons, issuedRisk };
   buttons.forEach(trigger => trigger.setAttribute('aria-pressed', 'true'));
   const note = byId('chart-marker');
-  note.textContent = `${dateText(time)} KST · ${title}${issuedRisk ? ` · 당시 6시간 ${issuedRisk}` : ''}`;
+  note.textContent = `${dateText(time)} KST · ${title}${issuedRisk ? ` · 당시 ${alarmHorizonText(alarm)} ${issuedRisk}` : ''}`;   // P2 경보면 12시간
   note.hidden = false;
   canvas.setAttribute('aria-describedby', 'chart-period chart-marker');
   drawChart();
@@ -45,7 +46,7 @@ function getChartTrends(module) {
   // 서버 모드는 시각에 맞춘 10분 칸(seriesSix·seriesDay, 대기 = null)을 그대로 그려 대기 시작·끝이 정확히 보이게 한다.
   // 예시 데이터에는 10분 칸이 없으므로 1시간 칸(hourlySix·hourlyDay)을 쓴다.
   // slotMinutes: 칸 간격. 마지막 칸 = 기준 시각이고, 칸 i 의 시각은 기준 시각 - (끝까지 남은 칸 수 × 간격).
-  // (서버 144칸은 as_of-23h50m 부터라 왼쪽 끝 10분이 비고, 예시 25칸은 정확히 24시간을 채운다)
+  // (서버 72칸은 as_of-11h50m 부터라 왼쪽 끝 10분이 비고, 예시 13칸은 정확히 12시간을 채운다)
   const slotMinutes = module.seriesSix ? (module.seriesStepMinutes ?? 10) : 60;
   return [
     {
@@ -59,7 +60,7 @@ function getChartTrends(module) {
       limit: demo.limits.six, limitTone: color('--limit-six'), dash: [6, 5]
     }
   ].map(trend => {
-    const values = trend.values;
+    const values = trend.values?.slice(-(Math.floor(CHART_HOURS * 60 / slotMinutes) + 1));   // 그래프 구간(최근 CHART_HOURS시간)의 칸만 그린다 (서버 10분 칸 · 예시 1시간 칸)
     const finite = values?.filter(Number.isFinite).length ?? 0;              // 실제 값이 있는 점 수
     return { ...trend, slotMinutes, values: values?.length >= 2 && finite >= 1 ? values : [] };   // 빈 값이 섞여도 버리지 않음
   }).filter(trend => Number.isFinite(trend.latest) || trend.values.length);   // 현재값도 추이도 없으면 뺌
@@ -127,13 +128,14 @@ function drawChart() {
     context.fillText(`${value}%`, plot.left - 8, y);
   });
 
-  const ticks = width < 320 ? [0, 12, 24] : width < 550 ? [0, 8, 16, 24] : [0, 4, 8, 12, 16, 20, 24];
+  const tickEvery = width < 320 ? CHART_HOURS / 2 : width < 550 ? CHART_HOURS / 3 : CHART_HOURS / 6;   // 12시간 → 6·4·2시간 간격
+  const ticks = Array.from({ length: Math.round(CHART_HOURS / tickEvery) + 1 }, (_, index) => index * tickEvery);
   ticks.forEach(step => {
-    const x = xAt(step / 24);
+    const x = xAt(step / CHART_HOURS);
     line(x, plot.top, x, plot.bottom, grid);
-    context.textAlign = step === 0 ? 'left' : step === 24 ? 'right' : 'center';
+    context.textAlign = step === 0 ? 'left' : step === CHART_HOURS ? 'right' : 'center';
     const time = from + step * hourMs;
-    const label = step === 0 || step === 24 ? `${kstDay.format(time)} ${kstTime.format(time)}` : kstTime.format(time);
+    const label = step === 0 || step === CHART_HOURS ? `${kstDay.format(time)} ${kstTime.format(time)}` : kstTime.format(time);
     context.fillText(label, x, height - 8);
   });
 
@@ -224,9 +226,10 @@ function drawChart() {
   function standbyBand({ start, end, open }) {
     const x1 = slotX(start - .5);                  // 마지막 값과 첫 빈 칸 사이부터
     const x2 = open ? plot.right : slotX(end + .5);
-    context.fillStyle = color('--standby-fill');
+    // CSS 변수가 없으면(예전 CSS 가 캐시에 남은 경우) 빈 값이 되어 앞 채움색(진한 글자색)으로 칠해진다 → 옅은 기본색으로 대신한다
+    context.fillStyle = color('--standby-fill') || 'rgba(140, 145, 130, .1)';
     context.fillRect(x1, plot.top, x2 - x1, plot.bottom - plot.top);
-    const edge = color('--standby-line');
+    const edge = color('--standby-line') || 'rgba(140, 145, 130, .45)';
     line(x1, plot.top, x1, plot.bottom, edge, 1, [3, 3]);
     if (!open) line(x2, plot.top, x2, plot.bottom, edge, 1, [3, 3]);
   }
@@ -251,7 +254,8 @@ function drawChart() {
     });
     // 바탕을 깔아 선·눈금 위에서도 읽히게 한다
     kept.forEach(box => label(box.lines, box.center, plot.top + 3, box.width, 'center'));
-    if (runs.some(run => run.open)) label([`${kstTime.format(snapshotAt)} 현재 · 값 없음`], plot.right - 4, plot.bottom - 21, null, 'right');   // 지금 시점에는 값이 없음
+    // 지금 시점에는 값이 없음: 선이 지나는 아래쪽 대신 '대기 중' 문구 바로 아래(위쪽)에 둔다 (위험도 선과 겹치지 않게)
+    if (runs.some(run => run.open)) label([`${kstTime.format(snapshotAt)} 현재 · 값 없음`], plot.right - 4, plot.top + 3 + 2 * 16 + 6, null, 'right');
   }
 
   // 옅은 바탕 위 회색 글자 여러 줄 (align: center = x 가 가운데, right = x 가 오른쪽 끝)
@@ -287,7 +291,7 @@ function drawChart() {
 
   runs.forEach(standbyBand);
   trendsWithHistory.forEach(({ values, fill }) => shade(values, fill));
-  trends.forEach(({ limit, limitTone, dash }) => line(plot.left, yAt(limit), plot.right, yAt(limit), limitTone, 1.3, dash));
+  trends.filter(({ limit }) => Number.isFinite(limit)).forEach(({ limit, limitTone, dash }) => line(plot.left, yAt(limit), plot.right, yAt(limit), limitTone, 1.3, dash));   // 서버가 기준값을 안 주면 기준선을 그리지 않음
   trendsWithHistory.forEach(({ values, tone }) => series(values, tone));
   trendsWithHistory.forEach(({ values, tone }) => gapEnds(values, tone));
   standbyLabels();

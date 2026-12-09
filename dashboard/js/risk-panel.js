@@ -1,4 +1,4 @@
-// 위험 수치(6시간·24시간), 판정 진행 상태, 위험도 변화·권장 조치 카드.
+// 위험 수치(3시간·12시간), 판정 진행 상태, 위험도 변화·권장 조치 카드.
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
 'use strict';
 
@@ -7,6 +7,14 @@ function setReading(id, value) {
   const available = Number.isFinite(value);
   reading.textContent = available ? value.toFixed(1) : '—';
   if (available) reading.append(element('span', 'risk-unit', '%'));
+}
+
+// 판정 상태 줄의 내용만 바꾼다. 줄 안의 ⓘ 단추(help-tips.js 가 붙임)는 지우지 않고 맨 끝에 둔다
+// → 재생 틱마다 다시 그려도 열어 둔 설명 말풍선이 닫히거나 키보드 초점이 빠지지 않는다
+function setStateLine(line, ...parts) {
+  const icon = line.querySelector(':scope > .help-i');
+  [...line.childNodes].forEach(node => { if (node !== icon) node.remove(); });
+  parts.forEach(part => line.insertBefore(typeof part === 'string' ? document.createTextNode(part) : part, icon));
 }
 
 // ===== 판정 진행 상태 (alarm_states) =====
@@ -21,12 +29,15 @@ function renderReadingState(horizon, module) {
   const until = horizon === 'six' ? state.p1ActiveUntil : state.p2ActiveUntil;
   const consec = (horizon === 'six' ? state.p1Consec : state.p2Consec) ?? 0;
   line.className = 'reading-state';
-  line.replaceChildren();
   if (until) {
     // 경보가 유지 중이면 종료 시각을 먼저 보여준다.
     line.classList.add('is-active', module.status === 'priority' ? 'status-priority' : 'status-watch');
-    line.append(`경보 유지 · ${kstTime.format(Date.parse(until))}까지`);
-    line.title = `발령 후 ${demo.model.cooldownHours}시간 동안 경보를 유지합니다.`;
+    setStateLine(line, `경보 유지 · ${kstTime.format(Date.parse(until))}까지`);
+    line.title = '이 시각까지 같은 경보를 다시 울리지 않습니다.';   // 유지 시간은 서버 경보 값(active_until)을 그대로 쓴다
+  } else if (!Number.isFinite(demo.limits?.[horizon])) {
+    // 서버가 경보 기준값을 주지 않았다 → 초과 여부를 판단할 수 없다 (예시 기준값으로 판정하지 않음)
+    setStateLine(line, '기준값 없음');
+    line.title = '서버에서 경보 기준값을 받지 못했습니다.';
   } else if (consec > 0) {
     // 기준을 넘은 횟수를 점으로 보여주고, 발령까지 남은 횟수를 적는다.
     line.classList.add('is-counting');
@@ -34,12 +45,12 @@ function renderReadingState(horizon, module) {
     dots.setAttribute('aria-hidden', 'true');
     for (let step = 0; step < steps; step += 1) dots.append(element('i', step < consec ? 'on' : ''));
     const left = steps - consec;
-    // 발령 조건을 채웠지만 6시간 경보가 이미 유지 중이면 그 경보로 함께 관리한다.
-    const note = left > 0 ? ` · ${left}회 더 넘으면 발령` : state.p1ActiveUntil ? ' · 6시간 경보로 관리' : '';
-    line.append(dots, `기준 초과 ${consec}/${steps}회${note}`);
+    // 발령 조건을 채웠지만 3시간 경보가 이미 유지 중이면 그 경보로 함께 관리한다.
+    const note = left > 0 ? ` · ${left}회 더 넘으면 발령` : state.p1ActiveUntil ? ` · ${HORIZON_HOURS.six}시간 경보로 관리` : '';
+    setStateLine(line, dots, `기준 초과 ${consec}/${steps}회${note}`);
     line.title = `${steps}회 연속으로 기준을 넘으면 경보가 발령됩니다.`;
   } else {
-    line.append('기준 미만');
+    setStateLine(line, '기준 미만');
     line.title = '';
   }
 }
@@ -76,9 +87,9 @@ function updateReading(horizon, value) {
 }
 
 // ===== 위험도 변화 · 권장 조치 카드 (예전 다음 조치 카드 자리) =====
-// 읽기 데이터만 쓴다: 6시간 위험도 시계열(hourlySix, 1시간 간격 · 마지막 점 = 화면 기준 시각), 활성 경보, 경보 상세 권장 조치.
+// 읽기 데이터만 쓴다: 3시간 위험도 시계열(hourlySix, 1시간 고정 칸 · 마지막 칸 = 화면 기준 시각 · 빈 칸 null), 활성 경보, 경보 상세 권장 조치.
 // 재생 막대로 시점을 바꾸면 refreshBoard → showModule 로 다시 불려 그 시점 기준으로 계산된다.
-const RISK_DELTA_HOURS = 6;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~24). 바꾸면 문구도 함께 바뀐다
+const RISK_DELTA_HOURS = 3;   // 증감 비교 기준: 몇 시간 전과 비교할지 (1~11: 서버 1시간 칸이 12개라 12시간 전 칸은 없음. 단기 예측 구간 3시간에 맞춤). 바꾸면 문구도 함께 바뀐다
 const RISK_FLAT = 0.05;       // 이보다 작은 변화(%p)는 '변화 없음'
 
 // 순수 계산: { now, base, delta } (없는 값은 null)
@@ -86,6 +97,7 @@ function riskChange(module, hours = RISK_DELTA_HOURS) {
   const values = Array.isArray(module?.hourlySix) ? module.hourlySix : [];
   const last = values.length ? values[values.length - 1] : null;
   const now = Number.isFinite(module?.six) ? module.six : Number.isFinite(last) ? last : null;
+  // 고정 시간 칸이므로 뒤에서 hours 번째 칸 = 정확히 기준 시각 - hours시간. 그 칸이 비어 있으면(null) 비교하지 않는다
   const baseValue = values.length > hours ? values[values.length - 1 - hours] : null;
   const base = Number.isFinite(baseValue) ? baseValue : null;
   return { now, base, delta: now != null && base != null ? now - base : null };
@@ -124,8 +136,10 @@ function renderRiskBrief(module) {
     change.append(arrow, `${Math.abs(delta).toFixed(1)}%p ${up ? '증가' : '감소'}`);
   }
   const baseLine = byId('risk-brief-base');
-  baseLine.textContent = base != null ? `${kstTime.format(snapshotAt - RISK_DELTA_HOURS * hourMs)} 기준 ${riskText(base)}` : '';
-  baseLine.hidden = base == null;
+  // 지금 값이 없으면(대기·판단 보류) 비교하지 않으므로 이전 값 줄도 숨긴다 ('비교 불가' 옆에 숫자만 남지 않게)
+  const showBase = base != null && now != null;
+  baseLine.textContent = showBase ? `${kstTime.format(snapshotAt - RISK_DELTA_HOURS * hourMs)} 기준 ${riskText(base)}` : '';
+  baseLine.hidden = !showBase;
 
   const alarm = module?.alarm;
   const alarmText = byId('risk-brief-alarm');
@@ -133,7 +147,9 @@ function renderRiskBrief(module) {
   const firedAt = Date.parse(alarm?.firedAt ?? '');
   if (alarm && Number.isFinite(firedAt)) {
     alarmText.append(element('strong', null, `발령 후 ${elapsedText(snapshotAt - firedAt)} 경과`),
-      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${Number.isFinite(alarm.six) ? ` · 당시 ${riskText(alarm.six)}` : ''}`));
+      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${isRuleAlarm(alarm)
+        ? ` · 고압 재가동 규칙${alarm.rule ? ` ${alarm.rule}` : ''}`                                           // 고압 규칙 경보: 확률(%) 없이 규칙 이름만
+        : Number.isFinite(alarm.six) ? ` · 당시 ${alarmHorizonText(alarm)} ${riskText(alarm.six)}` : ''}`));   // P2 경보면 '당시 12시간'
   } else if (module?.status === 'idle') {
     alarmText.append(element('span', 'muted', serverMode ? '30분 이상 비가동 · 경보 판단 보류' : '비가동 · 경보 판단 보류'));
   } else {
@@ -156,6 +172,7 @@ function renderRiskBrief(module) {
   empty.textContent = !module ? '선택할 수 있는 모듈이 없습니다.'
     : module.status === 'idle' && !alarm ? '비가동이라 위험도 판단을 보류한 모듈입니다. 권장 조치가 없습니다.'
     : !alarm ? '활성 경보가 없어 권장 조치가 없습니다. 경보가 발령되면 경보 상세의 원인 부위와 권장 조치를 보여 줍니다.'
+    : isRuleAlarm(alarm) && !items.length ? '고압 재가동 규칙 경보는 위험도(%) 예측 경보가 아니어서 원인 부위별 권장 조치가 없습니다.'
     : !Array.isArray(advice) ? '경보 상세를 아직 받지 못해 권장 조치를 표시할 수 없습니다.'
     : '경보 상세에 위험을 올린 원인 부위(요인)가 없어 권장 조치를 정할 수 없습니다.';
 }

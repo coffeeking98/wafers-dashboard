@@ -42,6 +42,14 @@
     return found ? found[0] : '최근';
   };
   const compact = () => window.matchMedia('(max-width: 960px)').matches;   // board-state.js 의 좁은 화면 배치 기준과 같음
+  // 예측 구간 글자 '3시간·12시간'
+  // model = true: 모델 정보 창 설명용(모델 버전의 실제 예측 구간). false: 화면 카드·그래프 글자와 같은 구간
+  const horizonText = (model = false) => {
+    try {
+      const [short, long] = model && typeof modelHorizons === 'function' ? modelHorizons() : [HORIZON_HOURS.six, HORIZON_HOURS.day];
+      return `${short}시간·${long}시간`;
+    } catch { return '3시간·12시간'; }
+  };
   const stepMinutes = () => {                           // 모델 예측 간격 (board-data.js 의 demo.model.stepMinutes)
     try { return Number(demo?.model?.stepMinutes) || 10; } catch { return 10; }   // demo 가 없으면 기본 10분
   };
@@ -56,14 +64,14 @@
       items: [
         { no: '1', title: '설비 상태판 · 상태 필터', anchor: 1,
           targets: [['.masthead-controls'], ['#equipment', '#module-picker > summary']],
-          text: () => '칸 색이 모듈 상태(정상·관찰·우선·대기)입니다. 칸을 누르면 오른쪽 내용이 그 모듈로 바뀌고, 상태 필터로 원하는 상태만 골라 봅니다.'
+          text: () => `칸 색이 모듈 상태(정상·관찰·우선·대기)입니다. 칸을 누르면 ${compact() ? '위험도·그래프·조치 기록' : '오른쪽 내용'}이 그 모듈로 바뀌고, 상태 필터로 원하는 상태만 골라 봅니다.`
             + (compact() ? ' 좁은 화면에서는 ‘모듈 선택’을 펼치면 상태판이 보입니다.' : '') },
         { no: '2', title: '위험도 변화',
           targets: [['#risk-brief .section-heading', '#risk-brief-summary']],
           text: () => `고른 모듈의 현재 3시간 위험도, ${deltaLabel()} 증감, 경보 경과 시간과 먼저 볼 부위(권장 조치)를 보여 줍니다.` },
         { no: '3', title: '위험 추이',
           targets: [['#chart-slot']],
-          text: () => `${chartWindow()} 위험도 그래프입니다. 점선이 3시간·12시간 경보 기준선이며, ‘확대 보기’로 크게 봅니다.` },
+          text: () => `${chartWindow()} 위험도 그래프입니다. 점선이 ${horizonText()} 경보 기준선이며, ‘확대 보기’로 크게 봅니다.` },
       ],
     },
     {
@@ -72,7 +80,7 @@
       items: [
         { no: '4', title: '근거 보기',
           targets: [['.readings']],
-          text: () => '향후 3시간·12시간 위험도 아래 ‘근거 보기’를 누르면 ④-1 근거 창이 열립니다.' },
+          text: () => `향후 ${horizonText()} 위험도 아래 ‘근거 보기’를 누르면 ④-1 근거 창이 열립니다.` },
         { no: '4-1', title: '근거 창', preview: 'evidence', sub: '‘근거 보기’를 누르면 오른쪽에서 열립니다',
           points: () => [
             ['가', '부위별 위험 비중', '어느 부위가 위험을 얼마나 차지하는지와 권장 조치'],
@@ -93,10 +101,10 @@
           text: () => '누르면 ⑥-1 모델 정보 창이 열립니다.' },
         { no: '6-1', title: '모델 정보 창', preview: 'model', sub: '‘모델 정보’를 누르면 가운데에 열립니다',
           points: () => [
-            ['가', '버전 · 승격 게이트', '운영 중인 모델 버전과 재현율·F2·주간 오경보 수'],
-            ['나', '개요', `모델 구성, 예측 간격(${stepMinutes()}분마다 3시간·12시간 위험도 계산)`],
+            ['가', '지금 쓰는 모델', `운영 중인 모델 버전과 예측 간격(${stepMinutes()}분마다 ${horizonText(true)} 위험도 계산)`],
+            ['나', '경보 기준', '우선 점검·관찰이 언제 울리는지 기준값과 함께 보여줍니다'],
           ],
-          note: '창을 내리면 경보 판정 규칙과 성능 지표가 이어집니다.' },
+          note: '창을 내리면 성능 지표 4개와 접힌 상세 보기(레지스트리 버전·판정 세부)가 이어집니다.' },
         { no: '7', title: '재생 막대 · 화면 밝기',
           targets: [['.replay-bar', '.replay-fold'], ['[data-theme-toggle]', '#guide-open']],
           text: () => '지난 시점을 재생해 위험 변화를 다시 봅니다. 오른쪽 해/달 버튼은 밝은·어두운 화면 전환, ? 버튼은 이 안내 다시 보기입니다.' },
@@ -116,6 +124,7 @@
   let savedScroll = 0;        // 열기 전 스크롤 위치 (닫으면 돌려줌)
   let frame = 0;              // 위치 다시 계산 예약 (requestAnimationFrame)
   let resizeWatch = null;
+  const seqSteps = new Set();   // 한꺼번에 놓으면 말풍선끼리 겹치는 단계 → 하나씩 보여 준다 (창 크기가 바뀌면 다시 판단)
 
   // ===== 요소 찾기·영역 계산 =====
   const visible = node => {
@@ -280,7 +289,7 @@
 
   // ===== 단계 그리기 (요소 만들기). 위치는 layout() 이 정한다 =====
   function chooseMode() {
-    if (window.innerWidth < WIDE_MIN_W || window.innerHeight < WIDE_MIN_H) return 'seq';
+    if (window.innerWidth < WIDE_MIN_W || window.innerHeight < WIDE_MIN_H || seqSteps.has(stepIndex)) return 'seq';
     // 넓은 화면이라도 단계 대상이 한 화면 높이에 다 안 들어가면 하나씩
     const nodes = itemsOf(stepIndex).flatMap(item => (item.targets ?? []).flatMap(groupNodes)).filter(node => !isFixed(node));
     if (!nodes.length) return 'all';
@@ -433,8 +442,8 @@
     const wrap = make('div', dialog.className);
     Object.assign(wrap.style, { width: '720px', maxHeight: 'none', margin: '0', overflow: 'hidden' });
     [...dialog.children].forEach(child => wrap.append(stripClone(child.cloneNode(true))));
-    markBadge(wrap.querySelector('.mlops-panel'), '가');
-    markBadge(wrap.querySelector('[aria-labelledby="model-overview-title"]'), '나');
+    markBadge(wrap.querySelector('[aria-labelledby="model-now-title"]'), '가');
+    markBadge(wrap.querySelector('[aria-labelledby="model-rules-title"]'), '나');
     return { node: wrap, width: 720 };
   }
 
@@ -500,6 +509,7 @@
     frame = requestAnimationFrame(layout);
   }
   function onResize() {
+    seqSteps.clear();   // 창 크기가 바뀌면 겹침을 다시 판단
     // 한꺼번에/하나씩이 바뀌어야 하면 다시 그리고, 아니면 위치만
     if (chooseMode() !== mode) render();
     else schedule();
@@ -519,11 +529,14 @@
     shown.forEach(entry => {
       entry.anchorRect = null;
       entry.rings.forEach(({ ring, selectors }, index) => {
-        const nodes = groupNodes(selectors);
+        let nodes = groupNodes(selectors);
+        // 스크롤로 고정 헤더 밑에 완전히 들어간 대상은 빼고(헤더 위에 테두리가 비치지 않게), 걸친 대상은 헤더 아래부터 그린다
+        nodes = nodes.filter(node => isFixed(node) || node.getBoundingClientRect().bottom > headerBottom);
         const badge = entry.badges[index];
         ring.hidden = badge.hidden = !nodes.length;
         if (!nodes.length) return;
-        const rect = pad(unionRect(nodes), RING_PAD);
+        let rect = pad(unionRect(nodes), RING_PAD);
+        if (!nodes.some(isFixed) && rect.top < headerBottom) rect = box(rect.left, headerBottom + 2, rect.width, rect.bottom - headerBottom - 2);
         Object.assign(ring.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
         // 번호: 대상 왼쪽 위. 헤더 요소는 화면 맨 위라 왼쪽 아래에 붙인다
         const badgeTop = nodes.every(isFixed) ? rect.bottom - 15 : rect.top - 13;
@@ -557,6 +570,12 @@
       if (entry.preview) placePreview(entry, { vw, vh, view, headerBottom, panelRect, ringRects, blocks, narrow });
       else placeBubble(entry, { vw, vh, view, headerBottom, ringRects, blocks, narrow });
     });
+    // 4) 한꺼번에 모드에서 말풍선·미리보기끼리 겹치면(글이 가려짐) 이 단계는 하나씩 모드로 다시 그린다
+    if (mode === 'all') {
+      const placed = blocks.filter(b => b.bubble || b.preview).map(b => b.rect);
+      const clash = placed.some((a, i) => placed.slice(i + 1).some(b => overlap(a, b) > 0));
+      if (clash) { seqSteps.add(stepIndex); render(); }
+    }
   }
 
   function placePreview(entry, { vw, vh, view, headerBottom, panelRect, ringRects, blocks, narrow }) {
@@ -569,7 +588,7 @@
       const height = card.offsetHeight;
       const rect = box((vw - width) / 2, top0 + Math.max(0, (room - height) / 2), width, height);
       Object.assign(card.style, { left: `${rect.left}px`, top: `${rect.top}px` });
-      blocks.push({ rect, weight: 4 });
+      blocks.push({ rect, weight: 4, preview: true });
       return;
     }
     const width = clamp(vw * 0.4, 600, 780);
@@ -594,7 +613,7 @@
     sizePreview(card, width, best.maxHeight);
     const rect = box(best.left, best.top, width, card.offsetHeight);
     Object.assign(card.style, { left: `${rect.left}px`, top: `${rect.top}px` });
-    blocks.push({ rect, weight: 4 });
+    blocks.push({ rect, weight: 4, preview: true });
   }
 
   function placeBubble(entry, { vw, vh, view, headerBottom, ringRects, blocks, narrow }) {

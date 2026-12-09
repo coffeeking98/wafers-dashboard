@@ -34,6 +34,13 @@ function actorName() {
 const byId = id => document.getElementById(id);
 
 const hourMs = 3600000;
+const CHART_HOURS = 12;   // 추이 그래프 구간(시간). api-adapter.js 는 이 값을 읽어 서버에 같은 구간을 요청한다
+// 화면 문구의 예측 구간(시간): six = 짧은 구간(3시간), day = 긴 구간(12시간)
+const HORIZON_HOURS = { six: 3, day: 12 };
+// 경보가 어느 예측 구간에서 났는지 → '3시간' / '12시간' (서버 경보 등급 P1 → six, P2 → day. 모르면 3시간)
+const alarmHorizonText = alarm => `${HORIZON_HOURS[alarm?.horizon === 'day' ? 'day' : 'six']}시간`;
+// 고압 재가동 규칙 경보(서버 PRESSURE_HIGH_R2·R4 → horizon 'rule')인지. 확률 예측 경보가 아니라서 '당시 n시간 %' 를 붙이지 않는다
+const isRuleAlarm = alarm => alarm?.horizon === 'rule';
 
 function element(tag, className, text) {
   const node = document.createElement(tag);

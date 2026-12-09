@@ -114,7 +114,7 @@ function init() {
     if (canvas.hidden || chartDialog.open) return;
     lockPageScroll();
     chartSlot.style.minHeight = `${chartSlot.getBoundingClientRect().height}px`;
-    byId('chart-dialog-title').textContent = `${selected.id} · 최근 24시간 위험 추이`;
+    byId('chart-dialog-title').textContent = `${selected.id} · 최근 ${CHART_HOURS}시간 위험 추이`;
     chartDialog.insertBefore(chartFigure, chartHistory);
     chartDialog.showModal();
     drawChart();

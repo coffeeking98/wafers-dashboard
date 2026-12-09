@@ -1,8 +1,8 @@
 /*
  * 2안 서버 조회 연결 층 (읽기 전용)
  * ------------------------------------------------------------
- * - 서버에서 GET으로 읽기만 한다. 쓰기는 정비 기록 추가(POST /api/maintenance-logs) 하나뿐이고,
- *   이 PC의 로컬 시험 API(http://127.0.0.1:8100, wafers-core run_local.bat)일 때만 켜진다 (canWrite).
+ * - 서버에서 GET으로 읽기만 한다. 정비 기록 추가 함수(createMaintenanceLog, POST)는 남아 있지만 지금 화면은 부르지 않는다
+ *   (조치 기록은 브라우저에만 저장). 부르더라도 이 PC의 로컬 시험 API(http://127.0.0.1:8100)일 때만 동작한다 (canWrite).
  *   운영 서버·읽기 전용 중계(8001)·그 밖의 주소에는 쓰기 요청을 보내지 않는다. PUT·DELETE 함수는 없다.
  * - 정비 기록 수정·삭제, 경보 확인, 결재 처리는 계속 예시 모드(브라우저 저장)로 동작한다.
  * - 화면 파일(dashboard/index.html)은 이 파일이 없어도 그대로 예시 데이터로 동작한다.
@@ -28,7 +28,9 @@
   const DEFAULT_API_BASE = servedByDeploy ? location.origin : LOCAL_PROXY_BASE;
   const HEALTH_TIMEOUT_MS = 4000;   // 서버 살아 있는지 확인 대기 시간
   const REQUEST_TIMEOUT_MS = 8000;  // 그 밖의 조회 대기 시간
-  const TREND_HOURS = 24;           // 추이 그래프 구간 (화면은 최근 24시간)
+  const TREND_HOURS_DEFAULT = 12;   // 추이 그래프 구간 기본값. 실제 값은 board-utils.js 의 CHART_HOURS (서버 (as_of-12h, as_of] 10분 칸 72개)
+  // 화면 파일(board-utils.js)이 이 파일보다 늦게 읽히므로 부를 때마다 CHART_HOURS 를 읽는다
+  const trendHours = () => (typeof CHART_HOURS === 'number' ? CHART_HOURS : TREND_HOURS_DEFAULT);
   const TREND_STEP_MINUTES = 10;    // 모델 예측 간격(10분)으로 받아 연속 초과 횟수를 세고, 그래프에는 1시간 간격만 쓴다
 
   const params = new URLSearchParams(location.search);
@@ -83,10 +85,14 @@
   }
 
   // 경보 등급(P1_new 등) → 화면 제목과 예측 구간
+  // 고압 재가동 규칙 경보(PRESSURE_HIGH_R2·R4)는 3시간·12시간 확률 예측 경보가 아니다 → horizon 'rule' 로 따로 둔다
+  // (wafers-core api/app/fleet_state.py RULE_TIERS). 이 경보에는 '당시 n시간 위험도(%)'를 붙이지 않는다
   function tierInfo(tier) {
     const text = String(tier ?? '');
-    if (text.startsWith('P2')) return { horizon: 'day', title: '24시간 위험 경보 발령' };
-    return { horizon: 'six', title: '6시간 위험 경보 발령' };   // P1 또는 알 수 없으면 6시간으로
+    const rule = /^PRESSURE_HIGH_(R\d+)$/.exec(text)?.[1];   // 'PRESSURE_HIGH_R2' → 'R2'
+    if (rule) return { horizon: 'rule', rule, title: `고압 규칙 경보 ${rule} 발령` };
+    if (text.startsWith('P2')) return { horizon: 'day', title: '12시간 위험 경보 발령' };
+    return { horizon: 'six', title: '3시간 위험 경보 발령' };   // P1 또는 알 수 없으면 3시간으로
   }
 
   // /api/tools 의 장비 1대 → 2안 모듈 모양 { id, status, six, day, alarm, alarmState, ... }
@@ -94,25 +100,31 @@
     const module = {
       id: tool.tool_id,
       status: STATUS_MAP[tool.status] ?? 'idle',          // 모르는 상태값은 대기로
-      six: toPercent(tool.p1_prob),                         // 6시간 위험도 (%)
-      day: toPercent(tool.p2_prob),                         // 24시간 위험도 (%)
+      six: toPercent(tool.p1_prob),                         // 3시간 위험도 (%)
+      day: toPercent(tool.p2_prob),                         // 12시간 위험도 (%)
       history: [],
       apiRaw: tool                                          // 원본 응답 (확인용)
     };
     const active = tool.active_alarm;
     if (active?.alarm_id != null) {
       const info = tierInfo(active.alarm_tier);
+      const isRule = info.horizon === 'rule';
       module.alarm = {
         id: active.alarm_id,
         firedAt: toKst(active.fired_ts),
-        six: toPercent(active.alarm_prob),                 // 화면 표기: 발령 당시 위험도
+        // 화면 표기: 발령 당시 위험도 (P2 경보면 12시간 값). 고압 규칙 경보는 확률 경보가 아니므로 비운다 → '당시 n시간 %' 가 붙지 않음
+        six: isRule ? null : toPercent(active.alarm_prob),
+        horizon: info.horizon,                              // 이 경보의 예측 구간 (six = 3시간, day = 12시간, rule = 고압 규칙). 문구가 이 값을 따른다
         title: info.title,
         tier: active.alarm_tier
       };
-      // 경보 유지 종료 시각: P1 → 6시간 줄, P2 → 24시간 줄
-      module.alarmState = info.horizon === 'six'
-        ? { p1ActiveUntil: toKst(active.active_until) }
-        : { p2ActiveUntil: toKst(active.active_until) };
+      if (isRule) module.alarm.rule = info.rule;            // 'R2' / 'R4'
+      // 경보 유지 종료 시각: P1 → 3시간 줄, P2 → 12시간 줄, 고압 규칙 → 규칙 줄(R2·R4 관찰)
+      module.alarmState = isRule
+        ? { [`${info.rule.toLowerCase()}ActiveUntil`]: toKst(active.active_until) }   // r2ActiveUntil / r4ActiveUntil
+        : info.horizon === 'six'
+          ? { p1ActiveUntil: toKst(active.active_until) }
+          : { p2ActiveUntil: toKst(active.active_until) };
     }
     return module;
   }
@@ -120,6 +132,14 @@
   // 한 행의 값: fresh=false 행은 서버가 대기 중에 직전 값을 이어 쓴 것이라 실제 예측이 아니다 → 값 없음(null, 대기)으로 본다
   function pointValue(point, key) {
     return point?.fresh === false ? null : toPercent(point?.[key]);
+  }
+
+  // 같은 규칙의 원래 정밀도 0~1 확률 (연속 초과 판정용). % 반올림을 하지 않는다.
+  function rawPointValue(point, key) {
+    if (point?.fresh === false) return null;
+    const value = point?.[key];
+    const number = value === null || value === undefined || value === '' ? NaN : Number(value);
+    return Number.isFinite(number) ? number : null;
   }
 
   // 예측 추이 응답 → 퍼센트 배열 (응답 간격 그대로). 빈 값(null)·fresh=false 행은 null 로 둔다.
@@ -131,18 +151,19 @@
   // 예측 추이 응답 → 기준 시각(as_of)에 맞춘 고정 간격 칸 배열 (오래된 칸 → 최신 칸, 마지막 칸 = as_of).
   // 서버는 설비가 쉬던(대기) 구간을 행 누락 또는 fresh=false 행(값 이어 쓰기)으로 보낸다. 받은 순서대로 늘어놓으면
   // 선이 대기 구간을 건너 이어지고 시각도 밀린다. 그래서 시각으로 칸을 맞추고, 행이 없거나 값이 없거나 fresh=false 인 칸은 null 로 둔다.
-  function toGrid(prediction, key, stepMinutes) {
+  // valueOf: 칸 값 계산 함수 (기본 = 화면용 %, rawPointValue = 판정용 원래 확률)
+  function toGrid(prediction, key, stepMinutes, valueOf = pointValue) {
     const points = Array.isArray(prediction?.points) ? prediction.points : [];
     const asOf = Date.parse(prediction?.as_of ?? '');
-    if (!Number.isFinite(asOf)) return toSeries(prediction, key);    // 기준 시각을 모르면 예전처럼 받은 순서대로
-    const hours = prediction?.hours ?? TREND_HOURS;
-    // 서버 구간은 (as_of-24h, as_of] 라 시작 시각 칸은 오지 않는다 → 끝만 포함한 칸 수 (24시간 · 10분 → 144칸).
-    // 첫 칸 = as_of-23h50m. 차트는 칸 간격(seriesStepMinutes)으로 x 위치를 계산하므로 왼쪽 끝 10분은 비워 둔다.
+    if (!Number.isFinite(asOf)) return points.map(point => valueOf(point, key));    // 기준 시각을 모르면 예전처럼 받은 순서대로
+    const hours = prediction?.hours ?? trendHours();
+    // 서버 구간은 (as_of-12h, as_of] 라 시작 시각 칸은 오지 않는다 → 끝만 포함한 칸 수 (12시간 · 10분 → 72칸).
+    // 첫 칸 = as_of-11h50m. 차트는 칸 간격(seriesStepMinutes)으로 x 위치를 계산하므로 왼쪽 끝 10분은 비워 둔다.
     const count = Math.round(hours * 60 / stepMinutes);
     const byMinute = new Map();                                      // 분 단위 시각 → 값
     points.forEach(point => {
       const time = Date.parse(point.ts ?? '');
-      if (Number.isFinite(time)) byMinute.set(Math.round(time / 60000), pointValue(point, key));
+      if (Number.isFinite(time)) byMinute.set(Math.round(time / 60000), valueOf(point, key));
     });
     return Array.from({ length: count }, (_, index) => {
       const minute = Math.round((asOf - (count - 1 - index) * stepMinutes * 60000) / 60000);
@@ -150,7 +171,7 @@
     });
   }
 
-  // 그래프용: 마지막 점부터 거꾸로 1시간마다 한 점씩 골라 시간 순으로 돌려준다 (화면은 25점, 1시간 간격 가정)
+  // 위험도 변화 카드용: 마지막 점부터 거꾸로 1시간마다 한 점씩 골라 시간 순으로 돌려준다 (12시간 · 10분 칸 → 12점, 1시간 간격)
   function toHourly(values, stepMinutes) {
     const every = Math.max(1, Math.round(60 / (stepMinutes || 60)));
     const picked = [];
@@ -159,6 +180,7 @@
   }
 
   // 마지막부터 연속으로 기준 이상인 횟수 (최대 limit). 화면의 '기준 초과 n/2회' 표시에 쓴다.
+  // 원래 정밀도 확률과 정확한 임계값(thr_p1·thr_p2)으로 비교한다 (소수 1자리 % 반올림은 표시 전용).
   function trailingOver(values, threshold, limit) {
     let count = 0;
     for (let index = values.length - 1; index >= 0 && count < limit; index -= 1) {
@@ -183,7 +205,9 @@
   function toAlarmHistory(marker, module) {
     const isActive = module.alarm?.id === marker.alarm_id;
     const info = tierInfo(marker.alarm_tier);
-    const detail = isActive && Number.isFinite(module.alarm.six) ? `발령 당시 위험도 ${module.alarm.six.toFixed(1)}%` : `경보 #${marker.alarm_id}`;
+    // 고압 규칙 경보: 확률(%) 대신 규칙 이름만 적는다
+    const detail = info.horizon === 'rule' ? `고압 재가동 규칙 ${info.rule} · 경보 #${marker.alarm_id}`
+      : isActive && Number.isFinite(module.alarm.six) ? `발령 당시 ${alarmHorizonText(module.alarm)} 위험도 ${module.alarm.six.toFixed(1)}%` : `경보 #${marker.alarm_id}`;
     return [toKst(marker.fired_ts), info.title, detail, isActive ? module.alarm : null, { operator: '시스템', kind: 'alarm', alarmId: marker.alarm_id }];
   }
 
@@ -245,6 +269,26 @@
       throw error;
     } finally {
       clearTimeout(timer);
+    }
+  }
+
+  // ===== 모델 정보 창용 조회 (DB models · evaluation_metrics) =====
+  // 로컬 시험 API(wafers-core api/app/routers/models.py)에만 있는 경로라, 실패해도 알림 줄에 올리지 않고 null 을 돌려준다.
+  // 성능은 시험 구간 전체 20대 · 경보 통합(P1_OR_P2) 행만 쓴다 (화면 카드 4개와 같은 기준).
+  async function loadModel() {
+    // 서버 데이터로 열렸을 때만 묻는다. 예시 데이터로 떨어졌는데 모델만 서버 값이면 헤더 버전과 화면 데이터가 어긋난다
+    if (!enabled || state.mode !== 'server') return null;
+    try {
+      const active = await getJson('/api/models/active');
+      let metrics = [];
+      try {
+        const body = await getJson(`/api/models/${encodeURIComponent(active.model_version)}/metrics`,
+          { eval_suite: 'test_70_100', subset: 'all_20', track: 'P1_OR_P2' });
+        metrics = Array.isArray(body.metrics) ? body.metrics : [];
+      } catch { /* 지표 경로가 없으면 성능은 고정값 */ }
+      return { active, metrics };
+    } catch {
+      return null;   // 모델 경로가 없는 서버 (develop API·운영 중계 등)
     }
   }
 
@@ -314,7 +358,7 @@
   let pending = 0;                // 진행 중인 조회 수 (재생 막대가 틱을 건너뛸 때 확인)
 
   const replayQuery = m => (m === null || m === undefined ? {} : { replay_minutes: m });
-  const predictionQuery = m => ({ hours: TREND_HOURS, step_minutes: TREND_STEP_MINUTES, ...replayQuery(m) });
+  const predictionQuery = m => ({ hours: trendHours(), step_minutes: TREND_STEP_MINUTES, ...replayQuery(m) });
 
   // 조회 작업을 줄 세워 실행 (재생 중 모듈을 눌러도 순서가 꼬이지 않게)
   function enqueue(job) {
@@ -355,6 +399,11 @@
     module.hourlyDay = toHourly(module.seriesDay, step);
     module.alarmMarkers = prediction.alarms ?? [];
     module.limits = { six: toPercent(prediction.thr_p1), day: toPercent(prediction.thr_p2) };
+    module.rawSix = toGrid(prediction, 'p1', step, rawPointValue);   // 같은 칸의 원래 확률 (연속 초과 판정용, 대기 = null)
+    module.rawDay = toGrid(prediction, 'p2', step, rawPointValue);
+    const rawP1 = prediction.thr_p1 == null ? NaN : Number(prediction.thr_p1);
+    const rawP2 = prediction.thr_p2 == null ? NaN : Number(prediction.thr_p2);
+    module.rawLimits = Number.isFinite(rawP1) && Number.isFinite(rawP2) ? { six: rawP1, day: rawP2 } : null;
   }
 
   // 조치 기록 줄: 추이 구간의 경보 + 활성 경보 + 정비 기록
@@ -372,7 +421,9 @@
     const detail = module.alarm ? alarmCache.get(module.alarm.id) : null;
     if (!detail) return;
     const factors = toFactors(detail);
-    if (factors.length) ctx.demoFactors[module.id] = { [tierInfo(module.alarm.tier).horizon]: factors };
+    const horizon = tierInfo(module.alarm.tier).horizon;
+    // 근거 창은 3시간·12시간 위험도 칸에만 있다. 고압 규칙 경보(rule)의 요인은 어느 칸에도 넣지 않는다
+    if (factors.length && horizon !== 'rule') ctx.demoFactors[module.id] = { [horizon]: factors };
     const top = [...(detail.subsystems ?? [])].sort((a, b) => (b.risk_share_pct ?? 0) - (a.risk_share_pct ?? 0))[0];
     if (top) module.action = `${top.subsystem} · ${top.top_action ?? '점검'}`;
     module.apiSubsystems = detail.subsystems ?? [];   // 부위별 집계 원본 (추후 화면용)
@@ -390,12 +441,22 @@
   }
 
   // 연속 초과 횟수: 서버가 직접 주지 않으므로 10분 간격 추이의 마지막 점들로 센다
+  // 원래 확률 vs 정확한 임계값으로 비교 (예: 0.08130 은 화면에 8.1% 로 보여도 0.081336 미만이라 초과가 아님)
   function applyConsec(module) {
     if (!module.seriesSix) return;
     const steps = ctx.demo.model.debounceSteps ?? 2;
+    const shown = ctx.demo.limits;
+    // 기준값: 이 모듈의 서버 원값 → 다른 모듈에서 받은 서버 기준(%) 순. 둘 다 없으면 연속 초과를 세지 않는다 (예시 기준값으로 판정하지 않음)
+    const limits = module.rawLimits ?? (Number.isFinite(shown?.six) && Number.isFinite(shown?.day) ? { six: shown.six / 100, day: shown.day / 100 } : null);
+    if (!limits) {
+      module.alarmState = { ...module.activeState };
+      return;
+    }
+    const six = module.rawSix ?? module.seriesSix.map(value => (Number.isFinite(value) ? value / 100 : null));
+    const day = module.rawDay ?? module.seriesDay.map(value => (Number.isFinite(value) ? value / 100 : null));
     module.alarmState = {
-      p1Consec: trailingOver(module.seriesSix, ctx.demo.limits.six, steps),
-      p2Consec: trailingOver(module.seriesDay, ctx.demo.limits.day, steps),
+      p1Consec: trailingOver(six, limits.six, steps),
+      p2Consec: trailingOver(day, limits.day, steps),
       ...module.activeState
     };
   }
@@ -419,11 +480,19 @@
   }
 
   // 받은 모듈 목록을 2안 데이터 객체에 그 자리에서 반영한다 (화면 코드는 같은 객체를 그대로 읽음)
+  // 화면 기준값(%): 서버 추이 응답의 thr_p1·thr_p2. 받은 모듈이 하나도 없으면 비워 둔다(null → 화면 '—', '기준값 없음').
+  // 예전에는 예시 기준값(8.1%·12.8%)이 그대로 남아 서버 데이터와 섞였다.
+  function applyLimits(modules) {
+    const limits = modules.find(module => Number.isFinite(module.limits?.six) && Number.isFinite(module.limits?.day))?.limits;
+    const changed = limits ? (ctx.demo.limits.six !== limits.six || ctx.demo.limits.day !== limits.day) : Number.isFinite(ctx.demo.limits.six);
+    ctx.demo.limits = limits ? { ...limits } : { six: null, day: null };
+    return changed;
+  }
+
   function commit(modules, toolsBody) {
     const { demo, demoFactors } = ctx;
     Object.keys(demoFactors).forEach(key => delete demoFactors[key]);   // 예시 요인은 서버 모드에서 쓰지 않음
-    const limits = modules.find(module => Number.isFinite(module.limits?.six) && Number.isFinite(module.limits?.day))?.limits;
-    if (limits) demo.limits = { ...limits };
+    applyLimits(modules);
     if (toolsBody.model_version) demo.model.version = toolsBody.model_version;
     modules.forEach(module => {
       buildHistory(module);
@@ -447,9 +516,13 @@
   // /api/tools → 모듈 목록 (정렬, 활성 경보 유지 시각 보관)
   async function fetchModules(m) {
     const toolsBody = await getJson('/api/tools', replayQuery(m));
-    const tools = Array.isArray(toolsBody?.tools) ? toolsBody.tools : [];
-    if (!tools.length) throw Object.assign(new Error('서버 장비 목록이 비어 있음'), { empty: true });
-    const modules = tools.map(toModule).sort((a, b) => a.id.localeCompare(b.id));
+    const all = Array.isArray(toolsBody?.tools) ? toolsBody.tools : [];
+    // 장비 번호가 없는 행(null·빈 값)은 화면에 둘 자리가 없으므로 빼고 알린다. 한 행 때문에 전체가 예시 모드로 떨어지지 않게
+    const tools = all.filter(tool => typeof tool?.tool_id === 'string' && tool.tool_id.trim() !== '');
+    const skipped = `장비 번호가 없는 행 ${all.length - tools.length}건은 제외`;
+    if (tools.length < all.length && !state.warnings.includes(skipped)) state.warnings.push(skipped);   // 재생할 때마다 같은 경고가 쌓이지 않게
+    if (!tools.length) throw Object.assign(new Error(all.length ? '서버 장비 목록에 장비 번호가 없음' : '서버 장비 목록이 비어 있음'), { empty: true, noId: all.length > 0 });
+    const modules = tools.map(toModule).sort((a, b) => String(a.id).localeCompare(String(b.id)));
     modules.forEach(module => { module.activeState = module.alarmState; });   // 경보 유지 시각 (연속 초과와 합칠 때 씀)
     return { toolsBody, modules };
   }
@@ -488,9 +561,11 @@
           await fetchLogs(module, warnings);
           buildHistory(module);
           applyAlarmDetail(module);
-          applyConsec(module);
         }));
       }
+      // 처음 모듈에서 기준값을 못 받았으면 뒤에서 받은 모듈의 기준값을 쓰고, 그 기준으로 연속 초과를 다시 센다
+      applyLimits(ctx.demo.modules);
+      ctx.demo.modules.forEach(applyConsec);
       state.warnings.push(...warnings);
       reportWarnings(state.warnings, '서버 데이터로 표시 중');
       if (rest.length) window.wafersBoard?.refresh();   // 다 받은 뒤 한 번 다시 그림 (고른 모듈·필터는 유지)
@@ -530,11 +605,15 @@
       state.mode = 'fallback';
       state.error = error.message;
       setSourceLabel('예시 데이터', `서버 연결 실패: ${error.message}`);
+      // 연결 실패·서버 오류는 getJson 이 일반 Error 로 바꿔 던진다. 그 밖의 TypeError 등은 응답을 화면 값으로 바꾸다 난 오류다
+      const convertFailed = error instanceof TypeError || error instanceof RangeError;
       showBanner(error.empty ? 'warn' : 'error', error.empty
-        ? '서버에 연결됐지만 장비 목록이 비어 있어 예시 데이터로 표시합니다'
+        ? `서버에 연결됐지만 ${error.noId ? '장비 목록에 장비 번호가 없어' : '장비 목록이 비어 있어'} 예시 데이터로 표시합니다`
         : error.httpStatus
           ? `서버가 오류로 응답해 예시 데이터로 표시합니다 · ${error.message}`   // 연결은 됐지만 서버가 오류를 돌려줌
-          : `서버에 연결하지 못해 예시 데이터로 표시합니다 · ${error.message}`);
+          : convertFailed
+            ? `서버 응답을 화면 값으로 바꾸지 못해 예시 데이터로 표시합니다 · ${error.message}`
+            : `서버에 연결하지 못해 예시 데이터로 표시합니다 · ${error.message}`);
       console.warn('[api-adapter] 예시 모드로 전환:', error);
       document.dispatchEvent(new CustomEvent('wafers-api:fallback', { detail: { reason: error.message } }));   // 재생 막대가 안내만 표시
     }
@@ -663,9 +742,9 @@
 
   // 화면에서 쓰는 입구. 변환 함수는 확인·테스트용으로 함께 내보낸다.
   window.wafersApi = {
-    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, loadReplayState, loginStamp, canWrite, createMaintenanceLog,
+    API_BASE, enabled, state, load, seek, onSelect, REPLAY_KEY, loadModel, loadReplayState, loginStamp, canWrite, createMaintenanceLog,
     alarmAdvice: id => toAdvice(alarmCache.get(id)),   // 활성 경보가 아닌 경보의 점검 내용 (받아 둔 경우만)
     get busy() { return pending > 0; },      // 조회 중이면 true (재생 막대가 틱을 건너뜀)
     get minutes() { return minutes; },       // 현재 재생 시점 (null = 마지막 시점)
-    transforms: { toPercent, toKst, toModule, toSeries, toGrid, toHourly, trailingOver, toHistory, toFactors, tierInfo } };
+    transforms: { toPercent, toKst, toModule, toSeries, toGrid, rawPointValue, toHourly, trailingOver, toHistory, toFactors, tierInfo } };
 })();

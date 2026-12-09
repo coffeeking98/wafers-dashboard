@@ -1,8 +1,9 @@
-// 모델 정보 창: 개요·경보 판정 규칙·성능·학습 구성.
+// 모델 정보 창 (간소화판): 지금 쓰는 모델 · 경보 기준 · 성능 4개, 나머지는 접힌 '상세 보기'.
 // 일반 script(전역 범위 공유): 최상위 이름이 다른 파일과 겹치면 안 된다. 로드 순서는 index.html 참고.
+// 값 출처: 버전·기준값 = 서버(DB models → /api/tools), 성능·구성 = model-catalog.js(버전별 고정값),
+//          레지스트리 버전 표 = mlops-panel.js(/api/v1/models, 상세 보기 안 #model-registry-slot 에 들어감)
 'use strict';
 
-// ===== 모델 정보 (models) =====
 function fillFacts(list, rows) {
   // [이름, 값] 목록을 dt/dd로 채운다. 값이 노드면 그대로 붙인다.
   list.replaceChildren(...rows.flatMap(([name, value]) => {
@@ -12,85 +13,206 @@ function fillFacts(list, rows) {
   }));
 }
 
-// ===== 모델 성능 (evaluation_metrics) =====
-function metricText(kind, value) {
-  // 지표 형식에 맞춰 숫자를 글자로 바꾼다
-  if (kind === 'rate') return `${(value * 100).toFixed(1)}%`;
-  if (kind === 'hours') return `${value}시간`;
-  if (kind === 'perWeek') return `주 ${value.toFixed(2)}회`;
-  return value.toFixed(3);
+// ===== 서버(DB) 모델 정보 =====
+// api-adapter.js 의 loadModel(): /api/models/active + /api/models/{버전}/metrics. 경로가 없는 서버면 null 로 남고 고정값을 쓴다.
+let modelServer = null;
+let modelServerAsked = false;
+
+function requestServerModel() {
+  // 처음 그릴 때 한 번만 묻는다. 받으면 판정 설정을 DB 값으로 바꾸고 다시 그린다.
+  if (modelServerAsked || !window.wafersApi?.loadModel) return;
+  modelServerAsked = true;
+  window.wafersApi.loadModel().then(result => {
+    if (!result?.active) return;
+    modelServer = result;
+    const active = result.active;
+    if (Number.isFinite(active.debounce_steps)) demo.model.debounceSteps = active.debounce_steps;
+    if (Number.isFinite(active.cooldown_hours)) demo.model.cooldownHours = active.cooldown_hours;
+    if (typeof active.is_active === 'boolean') demo.model.isActive = active.is_active;
+    renderModelInfo();
+    renderModelPerf();
+  });
 }
 
-function perfCell(kind, value) {
-  const cell = element('td', 'series-six');
-  cell.append(element('span', 'perf-value', metricText(kind, value)));
-  if (kind === 'rate') {
-    // 비율 지표만 0~100% 막대 위에 값(세로선)과 채움을 그린다 (신뢰구간 띠는 값이 없어 그리지 않음)
-    const bar = element('div', 'perf-bar');
-    bar.setAttribute('aria-hidden', 'true');
-    const fill = element('span');
-    fill.style.left = '0';
-    fill.style.width = `${value * 100}%`;
-    const mark = element('i');
-    mark.style.left = `calc(${value * 100}% - 1px)`;
-    bar.append(fill, mark);
-    cell.append(bar);
+// DB 성능 지표 행 → 카드 값. 카드 4개 + F2 가 모두 있어야 쓴다 (일부만 있으면 고정값과 섞지 않음)
+function serverMetrics() {
+  const rows = modelServer?.metrics ?? [];
+  if (!rows.length) return null;
+  const pick = name => rows.find(row => row.metric_name === name)?.metric_value;
+  const values = { recall: pick('recall_observed'), precision: pick('precision'), faPerWeek: pick('fa_per_week'),
+    leadHours: pick('lead_median_hours'), f2: pick('f2_observed') };
+  if (Object.values(values).some(value => !Number.isFinite(value))) return null;
+  const target = Number(/FA_([\d.]+)/.exec(rows[0].operating_point ?? '')?.[1]);   // 운영점 이름 FA_1.5 → 목표 1.5회/주
+  return { ...values, faTarget: Number.isFinite(target) ? target : null };
+}
+
+// 카드에 쓸 성능: DB 값 우선, 없으면 버전별 고정값. 건수는 DB 비율이 고정값과 같을 때만 붙인다 (DB 에 건수가 없음)
+function modelMetrics() {
+  const fixed = modelCatalogEntry()?.metrics ?? null;
+  const server = serverMetrics();
+  if (!server) return fixed ? { ...fixed, source: 'fixed' } : null;
+  const same = (a, b) => Number.isFinite(b) && Math.abs(a - b) < 0.0005;
+  return { ...server, source: 'db',
+    recallCounts: same(server.recall, fixed?.recall) ? fixed.recallCounts : null,
+    precisionCounts: same(server.precision, fixed?.precision) ? fixed.precisionCounts : null,
+    faTarget: server.faTarget ?? fixed?.faTarget ?? null };
+}
+
+// ===== 지금 쓰는 모델 판별 =====
+// 서버 API(/api/tools)는 모델 버전 이름을 주지 않는다. 그래서 다음 순서로 정한다.
+//  1) DB models (로컬 시험 API 의 /api/models/active)
+//  2) 예측 응답의 기준값(thr_p1·thr_p2)과 같은 기준값을 가진 버전 (model-catalog.js)
+//  3) 예시 모드면 board-data.js 의 예시 버전
+// how: 'db' | 'threshold' | 'example' | 'unknown'
+function resolveModel() {
+  const active = modelServer?.active;
+  if (active?.model_version) return { version: active.model_version, entry: MODEL_CATALOG[active.model_version] ?? null, how: 'db' };
+  const raw = demo.modules.find(module => module.rawLimits)?.rawLimits;
+  if (raw) {
+    const near = (a, b) => Math.abs(Number(a) - b) < 5e-7;
+    const hit = Object.entries(MODEL_CATALOG).find(([, item]) => near(item.thresholdExact.six, raw.six) && near(item.thresholdExact.day, raw.day));
+    return hit ? { version: hit[0], entry: hit[1], how: 'threshold' } : { version: null, entry: null, how: 'unknown' };
   }
-  return cell;
+  return { version: demo.model.version, entry: MODEL_CATALOG[demo.model.version] ?? null, how: 'example' };
 }
 
+// 지금 모델의 고정 설명값 (목록에 없으면 null)
+function modelCatalogEntry() {
+  return resolveModel().entry;
+}
+
+// 예측 구간 [짧은, 긴]: 목록 값이 있으면 그 값, 없으면 화면 문구 기준
+function modelHorizons() {
+  return modelCatalogEntry()?.horizons ?? SCREEN_HORIZONS;
+}
+
+// 정밀 기준값: DB models(thr_p1·thr_p2) → 예측 응답 원값 → 버전별 고정값 순서
+function exactThresholds() {
+  const active = modelServer?.active;
+  if (Number.isFinite(active?.thr_p1) && Number.isFinite(active.thr_p2)) {
+    return { six: active.thr_p1.toFixed(6), day: active.thr_p2.toFixed(6) };
+  }
+  const raw = demo.modules.find(module => module.rawLimits)?.rawLimits;
+  if (raw) return { six: raw.six.toFixed(6), day: raw.day.toFixed(6) };
+  return modelCatalogEntry()?.thresholdExact ?? demo.model.thresholdExact;
+}
+
+// 굵게 표시할 조각을 섞어 문장을 만든다: ['보통 글', ['굵게'], ...]
+function richText(parts) {
+  const span = element('span');
+  span.append(...parts.map(part => Array.isArray(part) ? element('b', null, part[0]) : part));
+  return span;
+}
+
+// ===== 성능 카드 4개 =====
 function renderModelPerf() {
-  const value = key => metricDefs.find(([name]) => name === key)[4];
-  // 한 줄 요약: 쉬운 말로 풀어 쓴다
-  byId('model-perf-lead').replaceChildren('관측된 냉각 고장 175건 중 ', element('strong', null, '123건(70.3%)'),
-    `을 보통(중앙값) ${value('leadHours')}시간 전에 경보했고, 경보 출동 431건 중 191건(44.3%)이 실제 고장이었습니다.`);
-  byId('model-perf-rows').replaceChildren(...metricDefs.map(([, name, help, kind, metric, basis]) => {
-    const row = element('tr');
-    const head = element('th', null, name);
-    head.scope = 'row';
-    head.append(element('small', null, help));
-    row.append(head, perfCell(kind, metric), element('td', 'perf-basis', basis || '—'));
-    return row;
+  const entry = modelCatalogEntry();
+  const m = modelMetrics();
+  const box = byId('model-kpis');
+  const scope = byId('model-perf-scope');
+  if (!m) {
+    // 목록에 없는 버전: 다른 모델 숫자를 보여주지 않는다
+    box.replaceChildren(element('p', 'model-empty', '이 버전의 성능 정보는 아직 화면에 등록되지 않았습니다.'));
+    scope.textContent = '';
+    return;
+  }
+  const pct = value => `${(value * 100).toFixed(1)}%`;
+  // 고정값 중 출처를 아직 확인하지 못한 항목 (model-catalog.js 의 unverified). DB 값을 쓸 때는 표시하지 않는다
+  const unverified = new Set(m.source === 'fixed' ? entry?.unverified ?? [] : []);
+  // 비율로 계산한 건수 (model-catalog.js 의 estimatedCounts). DB 값이어도 건수는 고정값을 붙이므로 출처와 무관하게 표시한다
+  const estimated = new Set(entry?.estimatedCounts ?? []);
+  const about = key => (estimated.has(key) ? '약 ' : '');   // 계산값이면 '약 ' 을 붙여 확정 건수처럼 보이지 않게
+  const cards = [
+    ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${about('recall')}${m.recallCounts[0]}건을 미리 경보${estimated.has('recall') ? ' (비율로 계산)' : ''}` : '실제 고장 중 미리 경보한 비율'],
+    ['precision', '출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${about('precision')}${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
+    ['faPerWeek', '오경보', `주 ${m.faPerWeek.toFixed(2)}회`, Number.isFinite(m.faTarget) ? `장비 1대 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '장비 1대 기준'],
+    // 용어는 '중앙값'으로 통일 (DB 지표 이름 lead_median_hours). 출처 확인 전이면 같은 줄에 '출처 확인 중'을 함께 적는다
+    ['leadHours', '미리 알린 시간', `${m.leadHours.toFixed(1)}시간`, `경보부터 고장까지 중앙값${unverified.has('leadHours') ? ' · 출처 확인 중' : ''}`]
+  ];
+  box.replaceChildren(...cards.map(([key, name, value, note]) => {
+    const card = element('div', 'model-kpi');
+    const title = element('span', null, name);
+    if (unverified.has(key)) {
+      // 값은 그대로 두고 '확인 중' 표시만 붙인다 (값을 지어내지 않음)
+      const badge = element('em', 'model-kpi-check', '확인 중');
+      badge.title = '출처(wafers-core 평가 결과)를 확인하고 있는 값입니다';
+      title.append(' ', badge);
+    }
+    card.append(title, element('strong', null, value), element('small', null, note));
+    return card;
   }));
-  byId('model-perf-meta').textContent = `${demoMetrics.evalSuite} · ${demoMetrics.counting} · ${demoMetrics.source}`;
+  // 출처: DB 성능 기록이면 그렇다고 적고, 고정값이면 평가 범위만 적는다
+  const basis = m.source === 'db' ? 'DB 성능 기록(시험 구간 70~100% · 장비 20대)' : (entry?.evalScope.split(' · ').slice(0, 3).join(' · ') ?? '');
+  const estimatedShown = [...estimated].some(key => m[`${key}Counts`]);   // '약 n건' 이 실제로 화면에 나왔는지
+  scope.textContent = `${basis} 기준 · 고장을 놓치지 않는 쪽(포착률)을 우선해 기준을 정했습니다.${unverified.size ? ' ‘확인 중’ 표시 값은 출처를 확인하고 있습니다.' : ''}${estimatedShown ? ' ‘약’ 건수는 비율로 계산한 값입니다.' : ''}`;
+  // 창 맨 아래 출처 문구: 성능을 DB 에서 받았는지 고정값인지에 맞춘다
+  const footnote = document.querySelector('#model-dialog .model-footnote');
+  if (footnote) footnote.textContent = m.source === 'db' ? '버전·경보 기준값과 성능은 서버(DB) 값, 구성은 버전별 고정 값입니다.' : '버전·경보 기준값은 서버(DB) 값, 성능·구성은 버전별 고정 값입니다.';
 }
 
+// ===== 지금 쓰는 모델 · 경보 기준 · 상세 =====
 function renderModelInfo() {
+  requestServerModel();
   const model = demo.model;
+  const resolved = resolveModel();
+  const entry = resolved.entry;
+  model.version = resolved.version ?? '확인 불가';            // 헤더·창에 보일 버전 (DB 버전 이름 기준)
+  const [short, long] = modelHorizons();
+  const minutes = model.debounceSteps * model.stepMinutes;   // 연속 판정에 걸리는 시간 (분)
   byId('header-model-version').textContent = model.version;
-  const active = element('span', 'model-active', model.isActive ? '운영 중' : '비활성');
-  fillFacts(byId('model-overview'), [
-    ['모델 이름', model.name],
-    ['버전', model.version],
-    ['상태', active],
-    ['모델 구성', model.structure],
-    ['확률 결합', model.blending],
-    ['모델 크기', model.footprint],
-    ['예측 간격', `${model.stepMinutes}분마다 향후 6시간·24시간 위험도 계산`]
-  ]);
-  // 경보 판정 규칙: 값과 함께 화면의 어느 표시에 쓰이는지 적는다.
+
+  // 지금 쓰는 모델: 한글 이름(고정) · DB 버전(서버) · 상태
+  byId('model-name').textContent = model.name;
+  byId('model-version').textContent = model.version;
+  byId('model-state').textContent = model.isActive ? '운영 중' : '비활성';
+  byId('model-desc').replaceChildren(richText([`${model.stepMinutes}분마다 장비별로 `, [`향후 ${short}시간`], '·', [`향후 ${long}시간`], ' 안에 냉각 고장이 날 위험도를 계산합니다.']));
+  // 버전이 화면 문구와 다른 예측 구간이거나 목록에 없으면 한 줄 알린다
+  const notice = byId('model-notice');
+  notice.hidden = true;
+  if (resolved.how === 'unknown') {
+    notice.textContent = '서버 기준값과 맞는 모델 정보를 찾지 못해 버전·성능을 비워 둡니다.';
+    notice.hidden = false;
+  } else if (!entry) {
+    notice.textContent = '이 버전의 구성·성능 정보가 화면에 등록되지 않아 일부 값을 비워 둡니다.';
+    notice.hidden = false;
+  } else if (entry.horizons.join() !== SCREEN_HORIZONS.join()) {
+    notice.textContent = `이 버전은 ${short}시간·${long}시간 예측 모델입니다. 화면의 '${SCREEN_HORIZONS[0]}시간·${SCREEN_HORIZONS[1]}시간' 문구와 예측 구간이 다릅니다.`;
+    notice.hidden = false;
+  }
+
+  // 경보 기준: 운영자가 읽는 문장 4줄
   const rules = [
-    ['6시간 경보 기준', `${riskText(demo.limits.six)} (${model.thresholdExact.six})`, '그래프 6시간 기준선, 우선 점검 판정 · 보정 구간 55~70%에서 결정'],
-    ['24시간 경보 기준', `${riskText(demo.limits.day)} (${model.thresholdExact.day})`, '그래프 24시간 기준선, 관찰 판정 · 보정 구간 55~70%에서 결정'],
-    ['헛경보 예산', model.falseAlarmBudget, '기준값을 정할 때 맞춘 목표'],
-    ['연속 판정', `${model.debounceSteps}회 (${model.debounceSteps * model.stepMinutes}분)`, '위험도 아래 기준 초과 n/2회'],
-    ['판단 대상', model.freshness, '오래된 장비는 대기(판단 보류)로 표시'],
-    ['경보 유지', `발령 후 ${model.cooldownHours}시간 재알림 억제`, '위험도 아래 경보 유지 시각'],
-    ['24시간 → 6시간 승격', model.p1Escalation ? '사용 (24시간 경보 중 6시간 긴급 승격)' : '사용 안 함', '경보 상세의 승격 표시'],
-    ['고압 재가동 규칙', model.pressureRules.join(' · '), '경보 줄 아래 규칙 관찰 표시']
+    ['priority', '우선 점검', [`${short}시간 위험도가 `, [riskText(demo.limits.six)], ' 이상으로 ', [`${minutes}분`], `(${model.debounceSteps}회 연속) 이어질 때`]],
+    ['watch', '관찰', [`${long}시간 위험도가 `, [riskText(demo.limits.day)], ' 이상으로 ', [`${minutes}분`], ' 이어질 때 · 고압 재가동 규칙(R2·R4)에 걸릴 때']],
+    ['etc', '재알림 억제', ['한 번 울린 경보는 ', [`${model.cooldownHours}시간`], ' 동안 다시 울리지 않습니다']],
+    ['etc', '대기', [`최근 ${model.freshMinutes}분 안에 기록이 없는 장비는 판단하지 않고 대기로 표시합니다`]]
   ];
-  byId('model-rules').replaceChildren(...rules.map(([name, value, use]) => {
-    const row = document.createElement('tr');
-    row.append(element('th', '', name), element('td', 'mono', value), element('td', '', use));
-    row.firstChild.scope = 'row';
-    return row;
+  byId('model-rules').replaceChildren(...rules.map(([kind, label, parts]) => {
+    const item = element('li');
+    const tagCell = element('span');
+    tagCell.append(element('span', `model-tag model-tag-${kind}`, label));
+    item.append(tagCell, richText(parts));
+    return item;
   }));
-  fillFacts(byId('model-config'), [
-    ['운영 기준점', model.operatingPoint],
-    ['학습 방식', model.training],
-    ['입력 피처', `${model.featureCount}개 (${model.featureGroups})`],
-    ['고장 유형 구분 (Stage 2)', `${model.stage2Status} · 저압·누출을 냉각 손실로 통합 표시`],
-    ['데이터 분할', model.dataSplit]
+
+  // 상세 보기: 판정 세부 · 모델 구성
+  const exact = exactThresholds();
+  fillFacts(byId('model-detail-rules'), [
+    ['정밀 기준값', element('span', 'mono', `${short}시간 ${exact.six} · ${long}시간 ${exact.day}`)],
+    ['오경보 예산', entry?.falseAlarmBudget ?? '—'],
+    [`${long}시간 → ${short}시간 승격`, model.p1Escalation ? `사용 (관찰 중 ${short}시간 기준을 넘으면 우선 점검으로)` : '사용 안 함'],
+    ['고압 재가동 규칙', model.pressureRules.join(' · ')]
+  ]);
+  const f2 = modelMetrics()?.f2;
+  const dbName = modelServer?.active?.model_name ?? null;
+  const howText = { db: 'DB models 테이블', threshold: '경보 기준값으로 판별 (서버가 버전 이름을 주지 않음)', example: '예시 데이터', unknown: '확인 불가' }[resolved.how];
+  fillFacts(byId('model-detail-config'), [
+    ['버전 확인 방법', howText],
+    ...(dbName ? [['DB 모델 이름', element('span', 'mono', dbName)]] : []),   // manifest.model_name (DB models.model_name)
+    ['F2 점수', Number.isFinite(f2) ? `${f2.toFixed(3)} (포착률에 무게를 둔 종합 점수, 0~1)` : '—'],
+    ['모델 구성', entry?.structure ?? '—'],
+    ['입력 피처', entry?.features ?? '—'],
+    ['평가 데이터', entry?.evalScope ?? '—']
   ]);
 }
 

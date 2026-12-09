@@ -26,7 +26,12 @@ function showModule(module, announce = true) {
   const alarmTime = byId('trend-alarm-time');
   alarmTime.dateTime = alarm?.firedAt ?? '';
   alarmTime.textContent = alarm ? kstTime.format(Date.parse(alarm.firedAt)) : '';
-  byId('trend-alarm-risk').textContent = alarm ? riskText(alarm.six) : '';
+  // 고압 규칙 경보(R2·R4)는 '고압 규칙 경보 R2 발령' 만 적고 '당시 n시간 %' 부분은 숨긴다
+  const ruleAlarm = isRuleAlarm(alarm);
+  byId('trend-alarm-kind').textContent = ruleAlarm ? `고압 규칙 경보${alarm.rule ? ` ${alarm.rule}` : ''} 발령` : '경보 발령';
+  byId('trend-alarm-issued').hidden = ruleAlarm;
+  byId('trend-alarm-horizon').textContent = alarmHorizonText(alarm);   // P2(12시간) 경보면 '12시간'
+  byId('trend-alarm-risk').textContent = alarm && !ruleAlarm ? riskText(alarm.six) : '';
   byId('trend-alarm').hidden = !alarm;
   renderAlarmAck(alarm);
 
@@ -38,10 +43,10 @@ function showModule(module, announce = true) {
   trendTitleTools.hidden = !hasRisk;
   const emptyMessage = module ? '예측 데이터 없음' : '표시할 모듈이 없습니다.';
   const summary = hasRisk ? [
-    `${module.id} 최근 24시간 냉각 고장 위험 추이.`,
-    `향후 6시간 위험도 ${hasSix ? riskText(module.six) : '데이터 없음'}, 향후 24시간 위험도 ${hasDay ? riskText(module.day) : '데이터 없음'}.`,
-    hasSix ? `6시간 기준 ${riskText(demo.limits.six)}.` : '',
-    hasDay ? `24시간 기준 ${riskText(demo.limits.day)}.` : ''
+    `${module.id} 최근 ${CHART_HOURS}시간 냉각 고장 위험 추이.`,
+    `${horizonLabels.six} 위험도 ${hasSix ? riskText(module.six) : '데이터 없음'}, ${horizonLabels.day} 위험도 ${hasDay ? riskText(module.day) : '데이터 없음'}.`,
+    hasSix ? `${HORIZON_HOURS.six}시간 기준 ${riskText(demo.limits.six)}.` : '',
+    hasDay ? `${HORIZON_HOURS.day}시간 기준 ${riskText(demo.limits.day)}.` : ''
   ].filter(Boolean).join(' ') : module ? `${module.id} ${emptyMessage}` : emptyMessage;
   canvas.hidden = !hasRisk;
   alarmTrigger.disabled = !canMarkTime(alarm?.firedAt);
