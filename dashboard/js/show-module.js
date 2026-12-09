@@ -26,8 +26,12 @@ function showModule(module, announce = true) {
   const alarmTime = byId('trend-alarm-time');
   alarmTime.dateTime = alarm?.firedAt ?? '';
   alarmTime.textContent = alarm ? kstTime.format(Date.parse(alarm.firedAt)) : '';
+  // 고압 규칙 경보(R2·R4)는 '고압 규칙 경보 R2 발령' 만 적고 '당시 n시간 %' 부분은 숨긴다
+  const ruleAlarm = isRuleAlarm(alarm);
+  byId('trend-alarm-kind').textContent = ruleAlarm ? `고압 규칙 경보${alarm.rule ? ` ${alarm.rule}` : ''} 발령` : '경보 발령';
+  byId('trend-alarm-issued').hidden = ruleAlarm;
   byId('trend-alarm-horizon').textContent = alarmHorizonText(alarm);   // P2(12시간) 경보면 '12시간'
-  byId('trend-alarm-risk').textContent = alarm ? riskText(alarm.six) : '';
+  byId('trend-alarm-risk').textContent = alarm && !ruleAlarm ? riskText(alarm.six) : '';
   byId('trend-alarm').hidden = !alarm;
   renderAlarmAck(alarm);
 

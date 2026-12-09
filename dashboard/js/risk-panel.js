@@ -147,7 +147,9 @@ function renderRiskBrief(module) {
   const firedAt = Date.parse(alarm?.firedAt ?? '');
   if (alarm && Number.isFinite(firedAt)) {
     alarmText.append(element('strong', null, `발령 후 ${elapsedText(snapshotAt - firedAt)} 경과`),
-      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${Number.isFinite(alarm.six) ? ` · 당시 ${alarmHorizonText(alarm)} ${riskText(alarm.six)}` : ''}`));   // P2 경보면 '당시 12시간'
+      element('div', 'muted', `${alarm.id != null ? `경보 #${alarm.id} · ` : ''}${stampText(firedAt)} 발령${isRuleAlarm(alarm)
+        ? ` · 고압 재가동 규칙${alarm.rule ? ` ${alarm.rule}` : ''}`                                           // 고압 규칙 경보: 확률(%) 없이 규칙 이름만
+        : Number.isFinite(alarm.six) ? ` · 당시 ${alarmHorizonText(alarm)} ${riskText(alarm.six)}` : ''}`));   // P2 경보면 '당시 12시간'
   } else if (module?.status === 'idle') {
     alarmText.append(element('span', 'muted', serverMode ? '30분 이상 비가동 · 경보 판단 보류' : '비가동 · 경보 판단 보류'));
   } else {
@@ -170,6 +172,7 @@ function renderRiskBrief(module) {
   empty.textContent = !module ? '선택할 수 있는 모듈이 없습니다.'
     : module.status === 'idle' && !alarm ? '비가동이라 위험도 판단을 보류한 모듈입니다. 권장 조치가 없습니다.'
     : !alarm ? '활성 경보가 없어 권장 조치가 없습니다. 경보가 발령되면 경보 상세의 원인 부위와 권장 조치를 보여 줍니다.'
+    : isRuleAlarm(alarm) && !items.length ? '고압 재가동 규칙 경보는 위험도(%) 예측 경보가 아니어서 원인 부위별 권장 조치가 없습니다.'
     : !Array.isArray(advice) ? '경보 상세를 아직 받지 못해 권장 조치를 표시할 수 없습니다.'
     : '경보 상세에 위험을 올린 원인 부위(요인)가 없어 권장 조치를 정할 수 없습니다.';
 }
