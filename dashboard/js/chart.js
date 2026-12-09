@@ -42,22 +42,52 @@ function clearMarker(redraw = true) {
 
 function getChartTrends(module) {
   // 추이 데이터가 없으면 현재값 표시(끝점)만 그린다. (예전의 상태별 비율 곡선은 legacy/removed-cards/misc.js)
+  // 서버 모드는 시각에 맞춘 10분 칸(seriesSix·seriesDay, 대기 = null)을 그대로 그려 대기 시작·끝이 정확히 보이게 한다.
+  // 예시 데이터에는 10분 칸이 없으므로 1시간 칸(hourlySix·hourlyDay)을 쓴다.
+  // slotMinutes: 칸 간격. 마지막 칸 = 기준 시각이고, 칸 i 의 시각은 기준 시각 - (끝까지 남은 칸 수 × 간격).
+  // (서버 144칸은 as_of-23h50m 부터라 왼쪽 끝 10분이 비고, 예시 25칸은 정확히 24시간을 채운다)
+  const slotMinutes = module.seriesSix ? (module.seriesStepMinutes ?? 10) : 60;
   return [
     {
-      horizon: 'day', latest: module.day, values: module.hourlyDay,
+      horizon: 'day', latest: module.day, values: module.seriesDay ?? module.hourlyDay,
       tone: color('--day'), shape: 'diamond', fill: color('--day-fill'),
       limit: demo.limits.day, limitTone: color('--limit-day'), dash: [2, 5]
     },
     {
-      horizon: 'six', latest: module.six, values: module.hourlySix,
+      horizon: 'six', latest: module.six, values: module.seriesSix ?? module.hourlySix,
       tone: color('--six'), shape: 'circle', fill: color('--six-fill'),
       limit: demo.limits.six, limitTone: color('--limit-six'), dash: [6, 5]
     }
   ].map(trend => {
     const values = trend.values;
     const finite = values?.filter(Number.isFinite).length ?? 0;              // 실제 값이 있는 점 수
-    return { ...trend, values: values?.length >= 2 && finite >= 1 ? values : [] };   // 빈 값이 섞여도 버리지 않음
+    return { ...trend, slotMinutes, values: values?.length >= 2 && finite >= 1 ? values : [] };   // 빈 값이 섞여도 버리지 않음
   }).filter(trend => Number.isFinite(trend.latest) || trend.values.length);   // 현재값도 추이도 없으면 뺌
+  // → 그래프 구간 전체가 null 이고 현재값도 없을 때만 차트 대신 '예측 데이터 없음' 문구가 나온다 (show-module.js)
+}
+
+// 설비 대기 구간: 값이 한 번이라도 들어온 뒤, 그리는 선 모두가 빈 칸(null)인 연속 구간.
+// [{ start, end, open }] (칸 번호, open = 지금까지 대기 중). 데이터가 오기 전의 앞쪽 빈 칸은 대기로 보지 않는다.
+function standbyRuns(valueLists) {
+  if (!valueLists.length) return [];
+  const length = valueLists[0].length;
+  if (length < 2 || valueLists.some(values => values.length !== length)) return [];   // 칸 수가 다르면 시각을 맞출 수 없음
+  const runs = [];
+  let seenData = false;
+  let run = null;
+  for (let index = 0; index < length; index += 1) {
+    const empty = valueLists.every(values => !Number.isFinite(values[index]));
+    if (!empty) {
+      seenData = true;
+      if (run) runs.push(run);
+      run = null;
+    } else if (seenData) {
+      if (run) run.end = index;
+      else run = { start: index, end: index };
+    }
+  }
+  if (run) runs.push({ ...run, open: true });   // 마지막 칸까지 비어 있음 = 지금 대기 중
+  return runs;
 }
 
 function drawChart() {
@@ -110,6 +140,12 @@ function drawChart() {
   const trends = getChartTrends(selected);
   const trendsWithHistory = trends.filter(({ values }) => values.length);
 
+  // 칸 번호 → 시각·x 위치. 마지막 칸이 기준 시각(오른쪽 끝)이고 칸 간격(slotMinutes)만큼 왼쪽으로 간다.
+  const slotCount = trendsWithHistory[0]?.values.length ?? 0;
+  const slotMs = (trendsWithHistory[0]?.slotMinutes ?? 60) * 60000;
+  const slotTime = index => snapshotAt - (slotCount - 1 - index) * slotMs;
+  const slotX = index => xAt(Math.min(1, Math.max(0, (slotTime(index) - from) / (snapshotAt - from))));
+
   // 빈 값(null)을 경계로 선을 나눈 구간들: [[x, y], ...] 의 배열
   function segments(values) {
     const parts = [];
@@ -120,7 +156,7 @@ function drawChart() {
         current = [];
         return;
       }
-      current.push([xAt(index / (values.length - 1)), yAt(value)]);
+      current.push([slotX(index), yAt(value)]);
     });
     if (current.length) parts.push(current);
     return parts;
@@ -181,9 +217,80 @@ function drawChart() {
     context.stroke();
   }
 
+  // 설비 대기 구간: 옅은 바탕 + 양쪽 점선 + '대기 중' 문구. 선은 대기 앞에서 끝나고 재개 지점부터 새로 시작한다(segments).
+  const runs = standbyRuns(trendsWithHistory.map(({ values }) => values));
+  byId('limit-standby').hidden = !runs.length;   // 범례 '설비 대기'는 대기 구간이 있을 때만
+
+  function standbyBand({ start, end, open }) {
+    const x1 = slotX(start - .5);                  // 마지막 값과 첫 빈 칸 사이부터
+    const x2 = open ? plot.right : slotX(end + .5);
+    context.fillStyle = color('--standby-fill');
+    context.fillRect(x1, plot.top, x2 - x1, plot.bottom - plot.top);
+    const edge = color('--standby-line');
+    line(x1, plot.top, x1, plot.bottom, edge, 1, [3, 3]);
+    if (!open) line(x2, plot.top, x2, plot.bottom, edge, 1, [3, 3]);
+  }
+
+  // 대기 구간 문구 (선을 그린 뒤 맨 위에 얹는다)
+  // 실제 서버는 짧은 대기가 잦게 끊겨 오므로, 문구 폭보다 좁은 닫힌 구간이나 앞 문구와 겹치는 문구는 생략한다
+  // (옅은 바탕·점선과 범례 '설비 대기'로 구간은 계속 보인다). 지금 대기 중인 열린 구간 문구는 늘 그린다.
+  function standbyLabels() {
+    // 구간마다 문구 상자 계산: 구간 가운데에 두되 그래프 밖으로 나가면 안쪽으로 밀어 넣는다
+    const boxes = runs.map(({ start, end, open }) => {
+      const x1 = slotX(start - .5);
+      const x2 = open ? plot.right : slotX(end + .5);
+      const title = open ? '대기 중' : '설비 대기';
+      const period = open ? `${kstTime.format(slotTime(start))}~` : `${kstTime.format(slotTime(start))}~${kstTime.format(slotTime(end))}`;
+      const width = Math.max(context.measureText(title).width, context.measureText(period).width) + 10;
+      const center = Math.max(plot.left + width / 2, Math.min((x1 + x2) / 2, plot.right - width / 2));
+      return { open, lines: [title, period], width, center, left: center - width / 2, right: center + width / 2, fits: x2 - x1 >= width };
+    });
+    const kept = boxes.filter(box => box.open);   // 열린 구간을 먼저 자리 잡게 한다
+    boxes.filter(box => !box.open && box.fits).forEach(box => {
+      if (kept.every(other => box.right + 4 <= other.left || box.left >= other.right + 4)) kept.push(box);
+    });
+    // 바탕을 깔아 선·눈금 위에서도 읽히게 한다
+    kept.forEach(box => label(box.lines, box.center, plot.top + 3, box.width, 'center'));
+    if (runs.some(run => run.open)) label([`${kstTime.format(snapshotAt)} 현재 · 값 없음`], plot.right - 4, plot.bottom - 21, null, 'right');   // 지금 시점에는 값이 없음
+  }
+
+  // 옅은 바탕 위 회색 글자 여러 줄 (align: center = x 가 가운데, right = x 가 오른쪽 끝)
+  function label(lines, x, top, width, align) {
+    const boxWidth = width ?? Math.max(...lines.map(text => context.measureText(text).width)) + 10;
+    const left = align === 'right' ? x - boxWidth : x - boxWidth / 2;
+    context.fillStyle = color('--plot');
+    context.globalAlpha = .82;
+    context.fillRect(left, top, boxWidth, lines.length * 16 + 2);
+    context.globalAlpha = 1;
+    context.fillStyle = color('--muted');
+    context.textAlign = 'center';
+    lines.forEach((text, index) => context.fillText(text, left + boxWidth / 2, top + 9 + index * 16));
+  }
+
+  // 대기 직전 마지막 점과 재개 첫 점에 속이 빈 동그라미 (선이 끊긴 자리를 분명히)
+  function gapEnds(values, tone) {
+    const ends = [];
+    runs.forEach(({ start, end, open }) => {
+      if (Number.isFinite(values[start - 1])) ends.push(start - 1);
+      if (!open && Number.isFinite(values[end + 1])) ends.push(end + 1);
+    });
+    ends.forEach(index => {
+      context.beginPath();
+      context.arc(slotX(index), yAt(values[index]), 3.5, 0, 2 * Math.PI);
+      context.fillStyle = color('--plot');
+      context.fill();
+      context.strokeStyle = tone;
+      context.lineWidth = 2;
+      context.stroke();
+    });
+  }
+
+  runs.forEach(standbyBand);
   trendsWithHistory.forEach(({ values, fill }) => shade(values, fill));
   trends.forEach(({ limit, limitTone, dash }) => line(plot.left, yAt(limit), plot.right, yAt(limit), limitTone, 1.3, dash));
   trendsWithHistory.forEach(({ values, tone }) => series(values, tone));
+  trendsWithHistory.forEach(({ values, tone }) => gapEnds(values, tone));
+  standbyLabels();
   trends.filter(({ latest }) => Number.isFinite(latest)).forEach(({ latest, tone, shape }) => endMarker(latest, tone, shape));   // 현재값이 있을 때만 끝점
 
   if (marker) {
