@@ -24,6 +24,7 @@
   --error-text: #ffad9d;                   /* 입력 오류·삭제 글자 */
   --limit-six: #9aab83; --limit-day: #a2aebb;   /* 차트 기준선 */
   --six-fill: rgba(215, 246, 138, .17); --day-fill: rgba(159, 200, 252, .22);   /* 차트 선 아래 채움 */
+  --standby-fill: rgba(170, 178, 165, .1); --standby-line: rgba(170, 178, 165, .45);   /* 차트 설비 대기 구간 */
   --backdrop: rgb(0 0 0 / .65);            /* 창 뒤 어둡게 */
   --shadow: rgb(0 0 0 / .4);
   /* 상태 칸: 바탕·테두리·글자 */
@@ -49,6 +50,7 @@ html[data-theme="light"] {
   --error-text: #a31c32;
   --limit-six: #a1ab73; --limit-day: #8aa2bf;
   --six-fill: rgba(84, 104, 16, .16); --day-fill: rgba(43, 91, 152, .14);
+  --standby-fill: rgba(83, 85, 68, .08); --standby-line: rgba(83, 85, 68, .4);
   --backdrop: rgb(40 38 25 / .38); --shadow: rgb(40 38 25 / .16);
   --normal-tile: #dbead6; --normal-border: #4d8a5c; --normal-signal: #1a5530;
   --watch-tile: #f5e0b9; --watch-border: #b47a26; --watch-signal: #694109;

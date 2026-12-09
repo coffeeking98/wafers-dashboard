@@ -64,6 +64,9 @@ canvas { display: block; width: 100%; height: clamp(218px, 18.5vw, 280px); }
 .thresholds li { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .thresholds li::before { display: block; width: 18px; border-top: 2px dashed var(--limit-six); content: ""; }
 .thresholds li + li::before { border-top: 2px dotted var(--limit-day); }
+/* 설비 대기 구간 범례: 차트의 옅은 대기 바탕과 같은 칸 */
+.thresholds .legend-standby::before { width: 14px; height: 10px; border: 1px dashed var(--standby-line); background: var(--standby-fill); }
+.thresholds .legend-standby[hidden] { display: none; }
 .marker-note { margin-top: 9px; color: var(--text); font-size: 12px; }
 .chart-dialog { width: min(1720px, calc(100% - 16px)); max-width: none; max-height: calc(100dvh - 16px); padding: clamp(12px, 2vw, 24px); border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); }
 .chart-dialog::backdrop { background: var(--backdrop); }

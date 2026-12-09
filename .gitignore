@@ -245,3 +245,7 @@ _backup/
 
 # 화면에서 뺀 카드 코드 보관 (로컬에만, GitHub에 올리지 않음)
 /legacy/removed-cards/
+
+# 퀵가이드 테스트 시안 폴더 전체 (로컬에만, GitHub에 올리지 않음)
+# /mockups/quickguide/
+# /mockups/login-guide/

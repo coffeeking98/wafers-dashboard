@@ -42,14 +42,23 @@ wafers-dashboard-live-data/
 │   ├── index.html        # 현황 화면 (마크업만)
 │   ├── css/              # 화면 스타일 (layout → board → detail → evidence-panel → responsive, 그 뒤 절면도·모델 버전 표)
 │   ├── js/               # 화면 스크립트 (theme, api-adapter, replay-bar, evidence, history, bootstrap 등)
-│   └── assets/           # 근거 창에서 쓰는 절면도 v3
+│   └── assets/           # 근거 창에서 쓰는 절면도 v3 (ion-mill-v3.html)
 ├── proxy/                # 읽기 전용 중계와 실행 파일 (start_board.bat, start_local_board.bat, run_proxy.bat)
+├── deploy/               # EC2 배포용 Nginx 설정 (nginx.conf)
+├── docker-compose.yml    # EC2 배포: Nginx 컨테이너로 dashboard/ 제공, /api/·/health는 core로 전달
+├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml)
 ├── legacy/               # 기존 실행 대시보드 (FastAPI, python preview.py)
-├── docs/                 # 상세 문서, DB 명세, API 예시
-└── data/demo/            # 기존 대시보드 데모 데이터 (demo_fleet.json)
+│   └── unused/           # 지금은 쓰지 않는 예전 파일 보관
+├── docs/                 # 상세 문서, DB 명세, API 예시 (api/)
+├── data/demo/            # 기존 대시보드 데모 데이터 (demo_fleet.json)
+├── mockups/              # 화면 시안·안내 자료
+│   ├── login-guide/      # 기능 안내 캡처와 생성 스크립트
+│   ├── overlay/          # 화면 위 안내(오버레이) 시안, 단계별 캡처(steps/)와 생성 스크립트
+│   └── quickguide/       # 퀵가이드 팝업 시안과 알람 확인 장면(gif·mp4)
+└── standby-gap-mockup.png  # 설비 대기 구간 그래프 공백 처리 시안 이미지
 ```
 
-`_backup/`(수정 전 백업)과 `legacy/removed-cards/`(화면에서 뺀 카드 보관)는 `.gitignore` 대상이라 로컬에만 있습니다.
+`_backup/`(수정 전 백업), `legacy/removed-cards/`(화면에서 뺀 카드 보관), `team-workspace/`(작업용 백업·캐시만 들어 있음)는 `.gitignore` 대상이라 로컬에만 있습니다.
 
 ## 주요 설정
 
