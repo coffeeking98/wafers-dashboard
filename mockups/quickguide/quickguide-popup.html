@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>퀵가이드 팝업 시안 - 경보 확인하기</title>
+<!-- 퀵가이드 팝업 모양 목업. 같은 폴더의 alarm-ack.gif 를 띄운다. 실제 대시보드와 연결되지 않는다. -->
+<style>
+  :root { --page:#141714; --surface:#191d19; --text:#f4f1e7; --muted:#aab2a5; --faint:#869283; --line:#343e34; --six:#d7f68a;
+          --sans:"Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  * { box-sizing:border-box; margin:0; }
+  body { min-height:100vh; background:var(--page); color:var(--text); font-family:var(--sans); }
+  /* 대시보드 위에 덮이는 어두운 막 */
+  .dim { position:fixed; inset:0; background:rgba(0,0,0,.62); display:flex; align-items:center; justify-content:center; padding:16px; }
+  .pop { width:min(760px, 100%); background:var(--surface); border:1px solid var(--line); border-radius:8px; box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  .head { display:flex; align-items:center; gap:10px; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .head .tag { font-size:11px; color:var(--six); border:1px solid var(--six); padding:1px 6px; border-radius:3px; }
+  .head h1 { font-size:17px; letter-spacing:-.4px; }
+  .head .page { margin-left:auto; font-size:12px; color:var(--faint); }
+  .head .x { background:none; border:0; color:var(--muted); font-size:20px; cursor:pointer; margin-left:8px; }
+  /* GIF 자리: 비율 16:9 고정 → 로딩 전에도 팝업 높이가 흔들리지 않는다 */
+  .media { padding:16px 18px 0; }
+  .media img { display:block; width:100%; aspect-ratio:720/405; border:1px solid var(--line); border-radius:4px; background:#0d0f0d; }
+  .note { padding:12px 18px 0; font-size:13px; color:var(--muted); line-height:1.6; }
+  .foot { display:flex; align-items:center; gap:8px; padding:14px 18px 16px; }
+  .foot label { font-size:12px; color:var(--faint); display:flex; gap:6px; align-items:center; }
+  .foot .dots { margin-left:auto; display:flex; gap:5px; margin-right:10px; }
+  .foot .dots i { width:7px; height:7px; border-radius:50%; background:var(--line); }
+  .foot .dots i.on { background:var(--six); }
+  button.b { font-family:var(--sans); font-size:13px; padding:7px 14px; border-radius:4px; border:1px solid var(--line); background:transparent; color:var(--text); cursor:pointer; }
+  button.b.main { background:var(--six); color:#141714; border-color:var(--six); font-weight:700; }
+</style>
+</head>
+<body>
+<div class="dim">
+  <div class="pop" role="dialog" aria-labelledby="qgTitle">
+    <div class="head">
+      <span class="tag">퀵 가이드</span>
+      <h1 id="qgTitle">경보 확인하기</h1>
+      <span class="page">2 / 5</span>
+      <button class="x" aria-label="닫기">×</button>
+    </div>
+    <div class="media">
+      <!-- 10초 반복 GIF (alt 는 화면낭독기용 단계 설명) -->
+      <img src="alarm-ack.gif" alt="1. 상태판의 빨간 우선 칸을 누른다. 2. 오른쪽 카드의 경보 확인을 누른다. 3. 확인한 사람과 시각이 기록된다.">
+    </div>
+    <p class="note">경보를 봤다는 표시입니다. 확인을 눌러도 '우선' 상태와 조치할 일은 그대로 남습니다.</p>
+    <div class="foot">
+      <label><input type="checkbox"> 다시 보지 않기</label>
+      <span class="dots"><i></i><i class="on"></i><i></i><i></i><i></i></span>
+      <button class="b">이전</button>
+      <button class="b main">다음</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

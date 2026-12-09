@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>퀵가이드 장면 - 경보 확인하기</title>
+<!--
+  퀵가이드 GIF 원본 장면 (경보 확인하기, 10초 반복)
+  - 브라우저로 열면 그대로 반복 재생된다.
+  - 캡처 스크립트는 window.render(t) 를 초 단위로 호출해 프레임을 뽑는다.
+  - 실제 대시보드 코드와 연결되지 않은 그림용 목업이다.
+-->
+<style>
+  /* 대시보드(option-2-split.html)와 같은 색 변수 */
+  :root {
+    --page:#141714; --surface:#191d19; --text:#f4f1e7; --muted:#aab2a5; --faint:#869283;
+    --line:#343e34; --six:#d7f68a; --day:#9fc8fc;
+    --mono:"Cascadia Mono", Consolas, "JetBrains Mono", monospace;
+    --sans:"Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  }
+  * { box-sizing:border-box; margin:0; }
+  html,body { width:720px; height:405px; overflow:hidden; background:var(--page); color:var(--text); font-family:var(--sans); }
+  #stage { position:relative; width:720px; height:405px; }
+
+  /* 왼쪽: 설비 상태판 */
+  .board { position:absolute; left:16px; top:16px; width:330px; height:318px; background:var(--surface); border:1px solid var(--line); padding:14px; }
+  .board h2, .card h2 { font-size:19px; font-weight:700; letter-spacing:-.5px; }
+  .board .sub { color:var(--faint); font-size:11px; margin:3px 0 10px; }
+  .bays { display:grid; grid-template-columns:repeat(5,1fr); gap:6px 6px; }
+  .bay-name { font-family:var(--mono); font-size:11px; color:var(--muted); }
+  .tile { font-family:var(--mono); font-size:11px; line-height:1.35; padding:4px 6px; border:1px solid; height:38px; }
+  .t-ok   { background:#15382c; border-color:#5a9876; color:#aaf5c9; }
+  .t-idle { background:#282c37; border-color:#818999; color:#cad4e3; border-style:dashed; }
+  .t-warn { background:#503513; border-color:#c48a40; color:#ffdb92; }
+  .t-pri  { background:#5b222d; border-color:#e57585; color:#ffc4cc; position:relative; }
+  .tile b { font-weight:700; color:var(--text); display:block; }
+
+  /* 오른쪽: 위험 추이 카드 */
+  .card { position:absolute; left:360px; top:16px; width:344px; height:318px; background:var(--surface); border:1px solid var(--line); padding:16px; }
+  .card .empty { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--faint); font-size:13px; }
+  .card .body { position:absolute; inset:16px; }
+  .meta { font-family:var(--mono); font-size:11px; color:var(--faint); margin-top:4px; }
+  .mod { margin-top:12px; font-family:var(--mono); font-weight:700; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .badge { font-family:var(--sans); font-size:11px; font-weight:700; padding:1px 6px; background:#5b222d; border:1px solid #e57585; color:#ffc4cc; }
+  .alarm-line { font-family:var(--mono); font-size:11px; color:#ff9aa8; margin-top:6px; }
+  .nums { display:flex; gap:22px; margin-top:16px; }
+  .nums .k { font-size:11px; color:var(--muted); }
+  .nums .v { font-family:var(--mono); font-size:30px; font-weight:700; }
+  .ackrow { position:absolute; left:0; right:0; top:178px; height:34px; display:flex; align-items:center; gap:10px; font-size:12px; }
+  .dot { width:7px; height:7px; border-radius:50%; background:#ffb3c0; }
+  .ackbtn { font-family:var(--sans); font-size:12px; font-weight:700; color:var(--text); background:#211a1c; border:1px solid #ffb3c0; padding:6px 12px; border-radius:4px; position:relative; }
+  .acked { color:var(--text); font-size:12px; }
+  .acked u { color:var(--muted); margin-left:8px; }
+  .spark { position:absolute; left:0; right:0; top:226px; height:70px; }
+
+  /* 하단 안내 자막 */
+  .cap { position:absolute; left:16px; right:16px; bottom:14px; height:48px; display:flex; align-items:center; gap:12px; padding:0 14px; background:#0d0f0d; border:1px solid var(--line); }
+  .num { width:24px; height:24px; border-radius:50%; background:var(--six); color:#141714; font-family:var(--mono); font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .cap .txt { font-size:15px; font-weight:700; letter-spacing:-.3px; }
+  .cap .steps { margin-left:auto; display:flex; gap:5px; }
+  .cap .steps i { width:18px; height:4px; background:var(--line); }
+  .cap .steps i.on { background:var(--six); }
+
+  /* 강조 링, 클릭 물결, 커서 */
+  .ring { position:absolute; border:2px solid var(--six); border-radius:6px; pointer-events:none; }
+  .ripple { position:absolute; border-radius:50%; border:2px solid var(--six); pointer-events:none; }
+  #cursor { position:absolute; width:20px; height:24px; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <section class="board">
+    <h2>설비 상태판</h2>
+    <div class="sub">전체 · 10호기, 모듈 20개 (일부만 표시)</div>
+    <div class="bays" id="bays"></div>
+  </section>
+
+  <section class="card">
+    <div class="empty" id="empty">상태판에서 칸을 누르면 여기에 열립니다</div>
+    <div class="body" id="cardBody">
+      <h2>냉각 고장 위험 추이</h2>
+      <div class="meta">09:00 예측 · KST</div>
+      <div class="mod">03M02 <span class="badge">우선</span></div>
+      <div class="alarm-line">02:00 경보 발령 · 당시 6시간 44.7%</div>
+      <div class="nums">
+        <div><div class="k">○ 향후 6시간</div><div class="v" style="color:var(--six)">48.3%</div></div>
+        <div><div class="k">◇ 향후 24시간</div><div class="v" style="color:var(--day)">60.1%</div></div>
+      </div>
+      <div class="ackrow" id="ackBefore"><span class="dot"></span><span style="color:var(--muted)">미확인 경보</span><span class="ackbtn" id="ackBtn">경보 확인</span></div>
+      <div class="ackrow acked" id="ackAfter">확인 · 운영 책임자 · 12/09 09:23 KST<u>확인 취소</u></div>
+      <svg class="spark" viewBox="0 0 312 70" preserveAspectRatio="none">
+        <!-- 위험 추이 작은 그래프(장식용) -->
+        <polyline fill="none" stroke="#9fc8fc" stroke-width="2" points="0,52 40,50 80,44 120,42 160,36 200,30 240,26 280,20 312,18"/>
+        <polyline fill="none" stroke="#d7f68a" stroke-width="2" points="0,64 40,60 80,58 120,54 160,50 200,44 240,40 280,34 312,32"/>
+        <line x1="0" x2="312" y1="56" y2="56" stroke="#869283" stroke-dasharray="4 4"/>
+      </svg>
+    </div>
+  </section>
+
+  <div class="cap"><span class="num" id="capNum">1</span><span class="txt" id="capTxt"></span>
+    <span class="steps"><i id="s1"></i><i id="s2"></i><i id="s3"></i></span></div>
+
+  <div class="ring" id="ring"></div>
+  <div class="ripple" id="ripple"></div>
+  <svg id="cursor" viewBox="0 0 20 24"><path d="M2 2 L2 19 L6.5 15 L9.5 22 L12.5 20.8 L9.6 14 L16 14 Z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>
+</div>
+
+<script>
+  // ===== 상태판 칸 만들기 =====
+  // [호기, M01 상태, M02 상태] — 03호기 M02 만 '우선'
+  const BAYS = [['01','idle','ok'],['02','ok','ok'],['03','ok','pri'],['04','ok','ok'],['05','idle','ok'],
+                ['06','ok','ok'],['07','warn','ok'],['08','ok','ok'],['09','ok','ok'],['10','idle','ok']];
+  const LABEL = { ok:'정상', idle:'대기', warn:'관찰', pri:'우선' };
+  const bays = document.getElementById('bays');
+  // 5칸씩 두 줄: 호기 이름 줄 → M01 줄 → M02 줄
+  for (let row = 0; row < 2; row++) {
+    const part = BAYS.slice(row * 5, row * 5 + 5);
+    part.forEach(b => bays.insertAdjacentHTML('beforeend', `<div class="bay-name">${b[0]}호기</div>`));
+    part.forEach(b => bays.insertAdjacentHTML('beforeend', `<div class="tile t-${b[1]}"><b>M01</b>${LABEL[b[1]]}</div>`));
+    part.forEach(b => bays.insertAdjacentHTML('beforeend',
+      `<div class="tile t-${b[2]}" ${b[2] === 'pri' ? 'id="priTile"' : ''}><b>M02</b>${LABEL[b[2]]}</div>`));
+  }
+
+  const $ = id => document.getElementById(id);
+  const stage = $('stage').getBoundingClientRect();
+  // 요소 중심 좌표(무대 기준)
+  function center(el) {
+    const r = el.getBoundingClientRect();
+    return { x: r.left - stage.left + r.width / 2, y: r.top - stage.top + r.height / 2, r };
+  }
+  const lerp = (a, b, k) => a + (b - a) * k;
+  const clamp = k => Math.max(0, Math.min(1, k));
+  const ease = k => (k = clamp(k), k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+
+  // ===== 시간표(초) — 전체 10초 반복 =====
+  const T = { moveTile:[0.9, 1.9], clickTile:2.0, moveBtn:[3.3, 4.4], clickBtn:4.6, moveAway:[5.4, 6.3], end:10 };
+  const START = { x: 640, y: 300 };   // 커서 시작 위치
+
+  // t초 시점의 화면을 그린다 (캡처 스크립트도 이 함수를 쓴다)
+  // 버튼은 확인 뒤 숨겨지므로 보일 때 잰 위치를 기억해 둔다
+  let BTN = null;
+  window.render = function (t) {
+    const tile = center($('priTile'));
+    const selected = t >= T.clickTile;          // 칸 누른 뒤
+    const acked = t >= T.clickBtn;              // 경보 확인 누른 뒤
+
+    // 오른쪽 카드: 칸을 누르기 전에는 빈 안내, 누른 뒤 내용 표시
+    $('empty').style.opacity = selected ? 0 : 1;
+    $('cardBody').style.opacity = selected ? clamp((t - T.clickTile) / 0.25) : 0;
+    $('ackBefore').style.display = acked ? 'none' : 'flex';
+    $('ackAfter').style.display = acked ? 'flex' : 'none';
+    // 확인 직후 기록 줄을 잠깐 밝게 강조
+    $('ackAfter').style.background = acked && t < T.clickBtn + 1.2
+      ? `rgba(215,246,138,${0.18 * (1 - (t - T.clickBtn) / 1.2)})` : 'transparent';
+
+    // 우선 칸: 선택 전에는 깜빡임(주의 끌기), 선택 후에는 흰 테두리
+    const pt = $('priTile');
+    pt.style.boxShadow = selected ? '0 0 0 2px #f4f1e7'
+      : `0 0 0 ${2 + 3 * (0.5 + 0.5 * Math.sin(t * 6))}px rgba(229,117,133,.55)`;
+
+    if (!acked || !BTN) BTN = center($('ackBtn'));
+    const btn = BTN;
+
+    // 커서 위치: 시작 → 우선 칸 → 경보 확인 버튼
+    let p;
+    if (t < T.moveTile[0]) p = START;
+    else if (t < T.moveBtn[0]) {
+      const k = ease((t - T.moveTile[0]) / (T.moveTile[1] - T.moveTile[0]));
+      p = { x: lerp(START.x, tile.x, k), y: lerp(START.y, tile.y, k) };
+    } else if (t < T.moveAway[0]) {
+      const k = ease((t - T.moveBtn[0]) / (T.moveBtn[1] - T.moveBtn[0]));
+      p = { x: lerp(tile.x, btn.x, k), y: lerp(tile.y, btn.y, k) };
+    } else {
+      // 확인 뒤에는 기록 줄을 가리지 않도록 커서를 시작 자리로 비킨다
+      const k = ease((t - T.moveAway[0]) / (T.moveAway[1] - T.moveAway[0]));
+      p = { x: lerp(btn.x, START.x, k), y: lerp(btn.y, START.y, k) };
+    }
+    // 누르는 순간 커서를 살짝 작게
+    const press = [T.clickTile, T.clickBtn].some(c => t >= c - 0.08 && t < c + 0.12);
+    $('cursor').style.transform = `translate(${p.x - 2}px, ${p.y - 2}px) scale(${press ? 0.85 : 1})`;
+
+    // 클릭 물결
+    const rp = $('ripple');
+    const click = [T.clickTile, T.clickBtn].find(c => t >= c && t < c + 0.5);
+    if (click !== undefined) {
+      const k = (t - click) / 0.5, s = 8 + 34 * k;
+      rp.style.cssText = `left:${p.x - s / 2}px;top:${p.y - s / 2}px;width:${s}px;height:${s}px;opacity:${1 - k}`;
+    } else rp.style.opacity = 0;
+
+    // 강조 링: 단계 2(칸 누른 뒤 ~ 버튼 누르기 전)에 버튼 둘레
+    const ring = $('ring');
+    if (selected && !acked) {
+      const g = 4 + 2 * (0.5 + 0.5 * Math.sin(t * 7));
+      ring.style.cssText = `left:${btn.r.left - stage.left - g}px;top:${btn.r.top - stage.top - g}px;` +
+        `width:${btn.r.width + g * 2}px;height:${btn.r.height + g * 2}px;opacity:1`;
+    } else ring.style.opacity = 0;
+
+    // 하단 자막: 단계 번호·문장·진행 막대
+    const step = acked ? 3 : selected ? 2 : 1;
+    const TXT = {
+      1: "빨간 '우선' 칸을 누릅니다",
+      2: "오른쪽 카드에서 '경보 확인'을 누릅니다",
+      3: "확인한 사람과 시각이 남습니다 · 잘못 눌렀으면 '확인 취소'",
+    };
+    $('capNum').textContent = step;
+    $('capTxt').textContent = TXT[step];
+    [1, 2, 3].forEach(i => $('s' + i).className = i <= step ? 'on' : '');
+
+    // 끝 0.4초는 어둡게 → 처음으로 자연스럽게 이어지게
+    $('stage').style.opacity = t > T.end - 0.4 ? 1 - 0.7 * (t - (T.end - 0.4)) / 0.4 : 1;
+  };
+
+  // 캡처 중이 아니면(브라우저로 직접 열면) 10초 반복 재생
+  if (!location.search.includes('capture')) {
+    const t0 = performance.now();
+    const loop = now => { window.render(((now - t0) / 1000) % T.end); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  } else window.render(0);
+</script>
+</body>
+</html>
