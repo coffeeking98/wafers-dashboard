@@ -62,9 +62,10 @@ function modelMetrics() {
 // 다음 순서로 정한다.
 //  1) DB models (로컬 시험 API 의 /api/models/active)
 //  2) 예측 응답(/api/tools/{id}/predictions)의 model_version — 서버가 버전 이름을 직접 준다
-//  3) 예측 응답의 기준값(thr_p1·thr_p2)과 같은 기준값을 가진 버전 (model-catalog.js, 버전 이름이 없는 옛 서버용)
-//  4) 예시 모드면 board-data.js 의 예시 버전
-// how: 'db' | 'api' | 'threshold' | 'example' | 'unknown'
+//  3) /api/tools 응답의 model_version — 예측 응답에 이름이 없을 때 쓰는 서버 버전 이름
+//  4) 예측 응답의 기준값(thr_p1·thr_p2)과 같은 기준값을 가진 버전 (model-catalog.js, 버전 이름이 없는 옛 서버용)
+//  5) 예시 모드면 board-data.js 의 예시 버전
+// how: 'db' | 'api' | 'tools' | 'threshold' | 'example' | 'unknown'
 function resolveModel() {
   const active = modelServer?.active;
   if (active?.model_version) return { version: active.model_version, entry: MODEL_CATALOG[active.model_version] ?? null, how: 'db' };
@@ -73,6 +74,9 @@ function resolveModel() {
   demo.modules.forEach(module => { if (module.modelVersion) counts.set(module.modelVersion, (counts.get(module.modelVersion) ?? 0) + 1); });
   const named = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   if (named) return { version: named, entry: MODEL_CATALOG[named] ?? null, how: 'api' };
+  // 예측 응답에 이름이 없으면 /api/tools 의 버전 이름을 쓴다 (기준값이 목록에 없어도 '확인 불가'로 떨어지지 않게)
+  const toolsName = demo.model.toolsVersion;
+  if (toolsName) return { version: toolsName, entry: MODEL_CATALOG[toolsName] ?? null, how: 'tools' };
   const raw = demo.modules.find(module => module.rawLimits)?.rawLimits;
   if (raw) {
     const near = (a, b) => Math.abs(Number(a) - b) < 5e-7;   // 소수 6자리 고정값과 원값 비교
@@ -211,7 +215,7 @@ function renderModelInfo() {
   ]);
   const f2 = modelMetrics()?.f2;
   const dbName = modelServer?.active?.model_name ?? null;
-  const howText = { db: 'DB models 테이블', api: '서버 예측 응답의 버전 이름 (model_version)', threshold: '경보 기준값으로 판별 (서버가 버전 이름을 주지 않음)', example: '예시 데이터', unknown: '확인 불가' }[resolved.how];
+  const howText = { db: 'DB models 테이블', api: '서버 예측 응답의 버전 이름 (model_version)', tools: '서버 설비 목록 응답의 버전 이름 (/api/tools model_version)', threshold: '경보 기준값으로 판별 (서버가 버전 이름을 주지 않음)', example: '예시 데이터', unknown: '확인 불가' }[resolved.how];
   fillFacts(byId('model-detail-config'), [
     ['버전 확인 방법', howText],
     ...(dbName ? [['DB 모델 이름', element('span', 'mono', dbName)]] : []),   // manifest.model_name (DB models.model_name)

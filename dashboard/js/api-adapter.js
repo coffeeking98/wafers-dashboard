@@ -505,6 +505,8 @@
     Object.keys(demoFactors).forEach(key => delete demoFactors[key]);   // 예시 요인은 서버 모드에서 쓰지 않음
     applyLimits(modules);
     if (toolsBody.model_version) demo.model.version = toolsBody.model_version;
+    // /api/tools 가 준 버전 이름은 따로 둔다 (model-info.js 가 demo.model.version 을 화면 표시값으로 덮어쓰므로). 없으면 null
+    demo.model.toolsVersion = toolsBody.model_version ?? null;
     modules.forEach(module => {
       buildHistory(module);
       applyAlarmDetail(module);
