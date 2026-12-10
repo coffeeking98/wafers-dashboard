@@ -59,17 +59,23 @@ function modelMetrics() {
 }
 
 // ===== 지금 쓰는 모델 판별 =====
-// 서버 API(/api/tools)는 모델 버전 이름을 주지 않는다. 그래서 다음 순서로 정한다.
+// 다음 순서로 정한다.
 //  1) DB models (로컬 시험 API 의 /api/models/active)
-//  2) 예측 응답의 기준값(thr_p1·thr_p2)과 같은 기준값을 가진 버전 (model-catalog.js)
-//  3) 예시 모드면 board-data.js 의 예시 버전
-// how: 'db' | 'threshold' | 'example' | 'unknown'
+//  2) 예측 응답(/api/tools/{id}/predictions)의 model_version — 서버가 버전 이름을 직접 준다
+//  3) 예측 응답의 기준값(thr_p1·thr_p2)과 같은 기준값을 가진 버전 (model-catalog.js, 버전 이름이 없는 옛 서버용)
+//  4) 예시 모드면 board-data.js 의 예시 버전
+// how: 'db' | 'api' | 'threshold' | 'example' | 'unknown'
 function resolveModel() {
   const active = modelServer?.active;
   if (active?.model_version) return { version: active.model_version, entry: MODEL_CATALOG[active.model_version] ?? null, how: 'db' };
+  // 예측 응답에 실린 버전 이름 (장비마다 다를 수 있어 가장 많은 버전을 고른다)
+  const counts = new Map();
+  demo.modules.forEach(module => { if (module.modelVersion) counts.set(module.modelVersion, (counts.get(module.modelVersion) ?? 0) + 1); });
+  const named = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (named) return { version: named, entry: MODEL_CATALOG[named] ?? null, how: 'api' };
   const raw = demo.modules.find(module => module.rawLimits)?.rawLimits;
   if (raw) {
-    const near = (a, b) => Math.abs(Number(a) - b) < 5e-7;
+    const near = (a, b) => Math.abs(Number(a) - b) < 5e-7;   // 소수 6자리 고정값과 원값 비교
     const hit = Object.entries(MODEL_CATALOG).find(([, item]) => near(item.thresholdExact.six, raw.six) && near(item.thresholdExact.day, raw.day));
     return hit ? { version: hit[0], entry: hit[1], how: 'threshold' } : { version: null, entry: null, how: 'unknown' };
   }
@@ -205,7 +211,7 @@ function renderModelInfo() {
   ]);
   const f2 = modelMetrics()?.f2;
   const dbName = modelServer?.active?.model_name ?? null;
-  const howText = { db: 'DB models 테이블', threshold: '경보 기준값으로 판별 (서버가 버전 이름을 주지 않음)', example: '예시 데이터', unknown: '확인 불가' }[resolved.how];
+  const howText = { db: 'DB models 테이블', api: '서버 예측 응답의 버전 이름 (model_version)', threshold: '경보 기준값으로 판별 (서버가 버전 이름을 주지 않음)', example: '예시 데이터', unknown: '확인 불가' }[resolved.how];
   fillFacts(byId('model-detail-config'), [
     ['버전 확인 방법', howText],
     ...(dbName ? [['DB 모델 이름', element('span', 'mono', dbName)]] : []),   // manifest.model_name (DB models.model_name)
