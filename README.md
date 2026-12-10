@@ -1,5 +1,8 @@
 # WAFERS 팀별 업무 대시보드
 
+> **온라인 체험판 (예시 데이터)**: [**대시보드 바로 열어보기**](https://posco-knda-da3-wafers.github.io/wafers-dashboard/login.html?api=off)
+> 로그인 화면에서 **운영으로 로그인 / 설비로 로그인**을 누르면 백엔드 서버 없이 예시 데이터로 화면을 바로 체험할 수 있습니다.
+
 설비 모듈의 냉각 고장 위험도를 보여 주고, 경보 확인부터 조치 기록까지 운영팀과 설비팀의 업무를 한 화면에서 이어 주는 대시보드입니다.
 
 | 구분 | 위치 | 상태 |
@@ -60,7 +63,7 @@ wafers-dashboard-live-data/
 ├── proxy/                # 읽기 전용 중계와 실행 파일 (start_board.bat, start_local_board.bat, run_proxy.bat)
 ├── deploy/               # EC2 배포용 Nginx 설정 (nginx.conf.template, 환경변수 채움)
 ├── docker-compose.yml    # EC2 배포: Nginx 컨테이너로 dashboard/ 제공, /api/·/health는 core로 전달
-├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml)
+├── .github/workflows/    # CI(ci.yml), main 머지 시 EC2 자동 배포(deploy.yml), GitHub Pages 체험판 배포(pages.yml)
 ├── legacy/               # 기존 실행 대시보드 (FastAPI, python preview.py)
 │   └── unused/           # 지금은 쓰지 않는 예전 파일 보관
 ├── docs/                 # 상세 문서, DB 명세, API 예시 (api/)
