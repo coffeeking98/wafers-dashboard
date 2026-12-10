@@ -414,6 +414,7 @@
     const rawP1 = prediction.thr_p1 == null ? NaN : Number(prediction.thr_p1);
     const rawP2 = prediction.thr_p2 == null ? NaN : Number(prediction.thr_p2);
     module.rawLimits = Number.isFinite(rawP1) && Number.isFinite(rawP2) ? { six: rawP1, day: rawP2 } : null;
+    module.modelVersion = prediction.model_version ?? null;   // 이 시점 활성 버전 이름 (wafers-core 예측 응답 model_version)
   }
 
   // 조치 기록 줄: 추이 구간의 경보 + 활성 경보 + 정비 기록
