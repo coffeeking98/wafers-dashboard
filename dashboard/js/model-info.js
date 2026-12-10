@@ -260,6 +260,7 @@ function renderModelInfo() {
   // 버전이 화면 문구와 다른 예측 구간이거나 목록에 없으면 한 줄 알린다
   const notice = byId('model-notice');
   notice.hidden = true;
+  notice.classList?.remove('is-info');   // 회색 안내(기록 없는 설비) 표시는 매번 지우고 다시 정한다
   if (resolved.how === 'unknown') {
     notice.textContent = '서버 기준값과 맞는 모델 정보를 찾지 못해 버전·성능을 비워 둡니다.';
     notice.hidden = false;
@@ -270,11 +271,27 @@ function renderModelInfo() {
     notice.textContent = `이 버전은 ${short}시간·${long}시간 예측 모델입니다. 화면의 '${SCREEN_HORIZONS[0]}시간·${SCREEN_HORIZONS[1]}시간' 문구와 예측 구간이 다릅니다.`;
     notice.hidden = false;
   }
-  // 설비마다 쓰는 버전이 섞여 있으면 함께 알린다 (서버 active_tools / tool_count)
-  if (listed?.is_active && num(listed.active_tools) !== null && num(listed.tool_count) !== null && listed.active_tools > 0 && listed.active_tools < listed.tool_count) {
-    const mixed = `설비 ${listed.tool_count}대 중 ${listed.active_tools}대가 이 버전을 쓰고, 나머지는 다른 버전 값입니다.`;
-    notice.textContent = notice.hidden ? mixed : `${notice.textContent} ${mixed}`;
-    notice.hidden = false;
+  // 설비별 버전 안내 (서버 active_tools · available_tools · tool_count)
+  //  - active_tools    : 이 시점에 이 버전 예측 기록이 있는 설비 수
+  //  - available_tools : 이 시점에 예측 기록이 있는 설비 수 (버전 무관)
+  //  - tool_count      : 전체 설비 수
+  // 기록이 아직 없는 설비(재생 초반 등)는 '다른 버전'이 아니므로 경고하지 않고, 기록이 있는데 다른 버전인 설비가 있을 때만 노란 경고를 띄운다.
+  const activeTools = num(listed?.active_tools);
+  const availableTools = num(listed?.available_tools);
+  const toolCount = num(listed?.tool_count);
+  if (listed?.is_active && activeTools !== null && toolCount !== null) {
+    // available_tools 를 주지 않는 옛 서버면 기록 있는 설비 수를 알 수 없으므로 전체 설비 수로 본다 (예전 동작과 같음)
+    const withData = availableTools ?? toolCount;
+    if (activeTools > 0 && activeTools < withData) {
+      const mixed = `기록이 있는 설비 ${withData}대 중 ${activeTools}대가 이 버전을 쓰고, 나머지 ${withData - activeTools}대는 다른 버전 값입니다.`;
+      notice.textContent = notice.hidden ? mixed : `${notice.textContent} ${mixed}`;
+      notice.hidden = false;
+    } else if (notice.hidden && availableTools !== null && availableTools < toolCount) {
+      // 다른 경고가 없을 때만 회색 한 줄로 알린다 (경고가 아니라 이 시점 데이터 범위 안내)
+      notice.textContent = `이 시점에 예측 기록이 있는 설비는 ${toolCount}대 중 ${availableTools}대입니다. 나머지 설비는 아직 기록이 없습니다.`;
+      notice.classList?.add('is-info');
+      notice.hidden = false;
+    }
   }
   // 경보 기준 문장의 기준값: 서버 목록 값이 있으면 그 값(%), 없으면 예측 응답에서 받은 값
   const ruleLimits = num(listed?.thr_p1) !== null && num(listed?.thr_p2) !== null
