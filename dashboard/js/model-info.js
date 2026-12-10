@@ -205,6 +205,8 @@ function renderModelPerf() {
   // 서버 값이 일부 비어 있으면 그 카드만 '—'
   const pct = value => (Number.isFinite(value) ? `${(value * 100).toFixed(1)}%` : '—');
   const fix = (value, digits) => (Number.isFinite(value) ? value.toFixed(digits) : '—');
+  // 단위를 붙이는 값: 값이 없으면 단위 없이 '—' 만 ('—시간'·'주 —회' 처럼 보이지 않게)
+  const withUnit = (value, digits, before, after) => (Number.isFinite(value) ? `${before}${value.toFixed(digits)}${after}` : '—');
   // 고정값 중 출처를 아직 확인하지 못한 항목 (model-catalog.js 의 unverified). DB 값을 쓸 때는 표시하지 않는다
   const unverified = new Set(m.source === 'fixed' ? entry?.unverified ?? [] : []);
   // 비율로 계산한 건수 (model-catalog.js 의 estimatedCounts). DB 값이어도 건수는 고정값을 붙이므로 출처와 무관하게 표시한다
@@ -213,9 +215,9 @@ function renderModelPerf() {
   const cards = [
     ['recall', '고장 포착률', pct(m.recall), m.recallCounts ? `실제 고장 ${m.recallCounts[1]}건 중 ${about('recall')}${m.recallCounts[0]}건을 미리 경보${estimated.has('recall') ? ' (비율로 계산)' : ''}` : '실제 고장 중 미리 경보한 비율'],
     ['precision', '출동 적중률', pct(m.precision), m.precisionCounts ? `경보 ${m.precisionCounts[1]}건 중 ${about('precision')}${m.precisionCounts[0]}건이 실제 고장` : '경보 중 실제 고장으로 이어진 비율'],
-    ['faPerWeek', '오경보', `주 ${fix(m.faPerWeek, 2)}회`, Number.isFinite(m.faTarget) ? `장비 1대 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '장비 1대 기준'],
+    ['faPerWeek', '오경보', withUnit(m.faPerWeek, 2, '주 ', '회'), Number.isFinite(m.faTarget) ? `장비 1대 기준 · 목표 주 ${m.faTarget.toFixed(1)}회 이하` : '장비 1대 기준'],
     // 용어는 '중앙값'으로 통일 (DB 지표 이름 lead_median_hours). 출처 확인 전이면 같은 줄에 '출처 확인 중'을 함께 적는다
-    ['leadHours', '미리 알린 시간', `${fix(m.leadHours, 1)}시간`, `경보부터 고장까지 중앙값${unverified.has('leadHours') ? ' · 출처 확인 중' : ''}`]
+    ['leadHours', '미리 알린 시간', withUnit(m.leadHours, 1, '', '시간'), `경보부터 고장까지 중앙값${unverified.has('leadHours') ? ' · 출처 확인 중' : ''}`]
   ];
   box.replaceChildren(...cards.map(([key, name, value, note]) => {
     const card = element('div', 'model-kpi');
