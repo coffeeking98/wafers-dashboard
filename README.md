@@ -108,7 +108,7 @@ legacy/, data/demo/     예전 대시보드와 데모 데이터
 
 ## 체험판 배포
 
-- `develop`에 `dashboard/` 변경이 반영되면 GitHub Pages 체험판이 자동으로 배포됩니다.
+- `main`에 `dashboard/` 변경이 반영되면 GitHub Pages 체험판이 자동으로 배포됩니다.
 - 수동 배포는 Actions → Deploy GitHub Pages (Demo) → Run workflow에서 합니다.
 - `develop`이나 `main`으로 PR을 열면 CI가 compose·Nginx·JS 문법과 Nginx 연결을 검사합니다.
 
